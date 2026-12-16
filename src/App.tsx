@@ -583,37 +583,10 @@ function ShapeEditor({
   )
 }
 
-function quote(value: string) {
-  return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
-}
-
-function exportShape(shape: ChordShape) {
-  const lines = [
-    '  {',
-    `    id: ${quote(shape.id)},`,
-    `    chord: ${quote(shape.chord)},`,
-    `    name: ${quote(shape.name)},`,
-  ]
-  if (shape.technique) lines.push(`    technique: ${quote(shape.technique)},`)
-  lines.push(
-    '    voicings: [',
-    ...shape.voicings.map((voicing) => `      { stacks: [${voicing.stacks.map(quote).join(', ')}] },`),
-    '    ],',
-    '  },',
-  )
-  return lines.join('\n')
-}
-
 function ExportDialog({ deletedIds, onClose, shapes }: { deletedIds: string[], onClose: () => void, shapes: ChordShape[] }) {
   const [copied, setCopied] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
-  const deletedSource = deletedIds.length
-    ? `// Delete entries with these ids from chordShapes:\n${deletedIds.map((id) => `// - ${id}`).join('\n')}\n\n`
-    : ''
-  const editedSource = shapes.length
-    ? `// Replace matching ids and append new entries in chordShapes.\n${shapes.map(exportShape).join('\n')}`
-    : ''
-  const source = `${deletedSource}${editedSource}`.trim()
+  const source = JSON.stringify({ shapes, deletedIds }, null, 2)
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
@@ -637,7 +610,7 @@ function ExportDialog({ deletedIds, onClose, shapes }: { deletedIds: string[], o
         <button aria-label="Close export" className="dialog-close" onClick={onClose}>×</button>
         <p className="eyebrow">Local library changes</p>
         <h2 id="export-title">Copy edited entries</h2>
-        <p>Apply these changes to <code>chordShapes</code> in <code>src/data/chords.ts</code>. Existing ids replace matching entries, new ids can be appended, and deleted ids should be removed.</p>
+        <p>In <code>content/chords/voicings.json</code>, replace or append entries from <code>shapes</code> by ID. Remove entries listed in <code>deletedIds</code>.</p>
         <textarea aria-label="Edited chord entries" readOnly ref={textarea} value={source} />
         <div className="editor-actions">
           <button className="secondary-action" onClick={onClose}>Close</button>

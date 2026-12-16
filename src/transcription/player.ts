@@ -1,4 +1,4 @@
-import { samples } from '../ear-training/samples'
+import { samples } from '../data/samples'
 import type { SampleManifest } from '../ear-training/player'
 import { MAX_BPM, MIN_BPM } from './model'
 
@@ -73,7 +73,6 @@ export class ChordPlayer {
   private disposed = false
 
   constructor(manifest: SampleManifest = samples) {
-    // Read the quiz's existing manifest without changing its player or sample bank.
     this.piano = Object.entries(manifest)
       .filter(([key]) => /^0:(?:0|[1-9]\d*)$/.test(key) && Number(key.slice(2)) <= 127)
       .map(([key, path]) => ({ midi: Number(key.slice(2)), path }))

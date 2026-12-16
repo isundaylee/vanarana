@@ -9,7 +9,7 @@ import FeatureApp from '../src/FeatureApp.tsx'
 import { initialRound, initialShuffledRound, roundReducer, shuffledStudies } from '../src/ear-training/round.ts'
 import { studies } from '../src/ear-training/studies.ts'
 import { sequences } from '../src/ear-training/sequences.ts'
-import { samples } from '../src/ear-training/samples.ts'
+import { samples } from '../src/data/samples.ts'
 
 test('round reducer guards repeated answers, navigation, completion, review and restart', () => {
   let round = initialRound(studies)

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "ear-training",
+    "title": "Ear training",
+    "quizzes": [
+      {
+        "id": "picardy-thirds",
+        "title": "Picardy Thirds",
+        "href": "#quizzes/ear-training/picardy-thirds",
+        "detail": "8 examples · About 8 seconds each"
+      }
+    ]
+  }
+]

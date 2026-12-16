@@ -3,7 +3,7 @@ import { studies, type Answer, type Study } from './studies'
 import { initialShuffledRound, roundReducer, shuffledStudies } from './round'
 import { QuizPlayer, type PlayerState } from './player'
 import { sequences } from './sequences'
-import { samples } from './samples'
+import { samples } from '../data/samples'
 import './ear-training.css'
 
 const names = { minor: 'Minor tonic', picardy: 'Picardy third' }

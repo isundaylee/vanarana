@@ -1,0 +1,32 @@
+[
+  {
+    "id": "minor",
+    "label": "Minor",
+    "shortLabel": "min",
+    "description": "Minor colors, extensions, and open structures"
+  },
+  {
+    "id": "major",
+    "label": "Major",
+    "shortLabel": "maj",
+    "description": "Major sevenths, sixths, ninths, and sharp elevens"
+  },
+  {
+    "id": "half-diminished",
+    "label": "Half-diminished",
+    "shortLabel": "m7b5",
+    "description": "Half-diminished colors and inversions"
+  },
+  {
+    "id": "dominant",
+    "label": "Dominant",
+    "shortLabel": "dom",
+    "description": "Altered dominants, suspended colors, and upper structures"
+  },
+  {
+    "id": "suspended",
+    "label": "Suspended",
+    "shortLabel": "sus",
+    "description": "Suspended-second and suspended-fourth colors"
+  }
+]
