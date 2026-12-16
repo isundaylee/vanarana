@@ -807,3 +807,25 @@ test('editing a key change keeps degrees, updates later audition and supports re
     assert.equal(byLabel('Select bar 3').textContent, 'E/G#')
   } finally { await editor.close() }
 })
+
+test('Delete confirms the selected chart, keeps its neighbors and handles an empty library', async () => {
+  const first = createChart('First')
+  const second = createChart('Second')
+  const editor = await mountAutoGrowthEditor([first, second])
+  const { click, window, saved, byLabel } = editor
+  const remove = () => [...document.querySelectorAll('.tx-backups button')].find(button => button.textContent === 'Delete')
+  try {
+    window.confirm = message => { assert.match(message, /First/); return false }
+    await click(remove())
+    assert.deepEqual(saved(), [first, second])
+    window.confirm = () => true
+    await click(remove())
+    assert.equal(byLabel('Transcriptions').value, second.id)
+    await editor.reload()
+    assert.deepEqual(saved(), [second])
+    await click(remove())
+    assert.deepEqual(saved(), [])
+    assert.equal(remove().disabled, true)
+    assert.equal(byLabel('Transcription title'), null)
+  } finally { await editor.close() }
+})

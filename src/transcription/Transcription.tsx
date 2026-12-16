@@ -298,6 +298,16 @@ export default function Transcription({ active }: { active: boolean }) {
     audition(value)
     if (bar && canLeaveDraft() && updateBar(current => ({ ...current, chords: [...current.chords, value] }))) clearDraft()
   }
+  const deleteChart = () => {
+    if (!chart || !canLeaveDraft()) return
+    if (!window.confirm(`Delete “${chart.name}” and its recorded melody from this browser? This cannot be undone.`)) return
+    const index = charts.indexOf(chart)
+    const remaining = charts.filter(item => item.id !== chart.id)
+    if (!commitCharts(remaining)) return
+    chooseChart(remaining[index]?.id ?? remaining[index - 1]?.id ?? '')
+    if (!storageFailed) setMessage('')
+    setAudioError('')
+  }
   const exportFile = () => {
     if (!canLeaveDraft()) return
     const url = URL.createObjectURL(new Blob([serializeCharts(charts)], { type: 'application/json' }))
@@ -327,7 +337,12 @@ export default function Transcription({ active }: { active: boolean }) {
       <form className="tx-create" onSubmit={event => { event.preventDefault(); if (!name.trim() || !canLeaveDraft()) return; const next = createChart(name.trim()); if (commitCharts([...charts, next])) { chooseChart(next.id); setName('') } }}>
         <label>New transcription<input aria-label="New transcription name" value={name} maxLength={120} onChange={event => setName(event.target.value)} placeholder="Song title" required /></label><button className="tx-primary" type="submit">Create</button>
       </form>
-      <div className="tx-backups"><button disabled={!charts.length} onClick={exportFile}>Export</button><button onClick={() => fileInput.current?.click()}>Import</button><input ref={fileInput} type="file" accept=".json,application/json" aria-label="Import transcription backup" hidden onChange={event => void importFile(event.target.files?.[0])} /></div>
+      <div className="tx-backups">
+        <button disabled={!charts.length} onClick={exportFile}>Export</button>
+        <button onClick={() => fileInput.current?.click()}>Import</button>
+        <button className="tx-delete" disabled={!chart} onClick={deleteChart}>Delete</button>
+        <input ref={fileInput} type="file" accept=".json,application/json" aria-label="Import transcription backup" hidden onChange={event => void importFile(event.target.files?.[0])} />
+      </div>
     </fieldset>
     {message && <p className="tx-notice" role="status">{message}<button aria-label="Dismiss notice" onClick={() => setMessage('')}>×</button></p>}
     {chart ? <>

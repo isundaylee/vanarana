@@ -12,7 +12,9 @@
 .tx-library > label { flex: 1; min-width: 190px; }
 .tx-create { display: flex; align-items: flex-end; gap: 8px; flex: 1.4; }
 .tx-create label { flex: 1; }
-.tx-backups { display: flex; gap: 7px; }
+.tx-backups { display: flex; flex-wrap: wrap; gap: 7px; }
+.tx-backups .tx-delete { color: #a34e3c; border-color: #d8b7b1; }
+.tx-backups .tx-delete:hover:enabled { background: #a34e3c; border-color: #a34e3c; color: white; }
 .tx-chart, .tx-audition { border: 1px solid var(--line); background: var(--paper); border-radius: 12px; margin-top: 20px; padding: 22px; }
 .tx-settings { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; gap: 12px; margin-bottom: 18px; }
 .tx-settings.with-target { grid-template-columns: repeat(6, minmax(0, 1fr)); }
