@@ -79,3 +79,6 @@
 .transcription fieldset.tx-settings { margin-inline: 0; margin-top: 0; }
 @media (max-width: 760px) { .transcription .tx-recording-rate select { font-size: 16px; } }
 .transcription .tx-settings .tx-chart-actions button { padding-inline: 6px; font-size: 14px; white-space: nowrap; }
+.transcription .tx-key-picker { grid-column: 1 / -1; flex-direction: row; align-items: center; font-size: 13px; }
+.tx-key-picker select { width: auto; }
+.tx-key-change { display: block; color: var(--green); font-size: 12px; }

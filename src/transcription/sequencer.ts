@@ -1,4 +1,4 @@
-import { chordMidi, DEFAULT_BPM, MAX_BARS_PER_CHART, MAX_BPM, MIN_BPM, type Chart } from './model'
+import { barKeys, chordMidi, DEFAULT_BPM, MAX_BARS_PER_CHART, MAX_BPM, MIN_BPM, type Chart } from './model'
 import type { ChordPlayer } from './player'
 
 export interface ChartPlaybackState {
@@ -268,8 +268,9 @@ function snapshot(chart: Chart, key: number, startBarId: string | undefined, opt
   }
   let previousMidi: number[] | null = null
   let sound: Sound | null = null
-  for (const bar of bars.slice(0, first)) {
-    for (const chord of bar.chords) if (!chord.hold) previousMidi = chordMidi(chord, key)
+  const keys = barKeys(bars, key)
+  for (let i = 0; i < first; i++) {
+    for (const chord of bars[i].chords) if (!chord.hold) previousMidi = chordMidi(chord, keys[i])
   }
   bars.slice(first).forEach((bar, barIndex) => {
     const start = barIndex * barDuration
@@ -281,7 +282,7 @@ function snapshot(chart: Chart, key: number, startBarId: string | undefined, opt
     }
     bar.chords.forEach((chord, chordIndex) => {
       const slotEnd = chordIndex === bar.chords.length - 1 ? end : start + (chordIndex + 1) * barDuration / bar.chords.length
-      if (!chord.hold) { previousMidi = chordMidi(chord, key); sound = { midi: previousMidi, end: slotEnd } }
+      if (!chord.hold) { previousMidi = chordMidi(chord, keys[first + barIndex]); sound = { midi: previousMidi, end: slotEnd } }
       else if (sound) sound.end = slotEnd
       else if (previousMidi) sound = { midi: previousMidi, end: slotEnd }
       slots.push({ barId: bar.id, barIndex: first + barIndex, chordId: chord.id, sound, end: slotEnd })

@@ -335,3 +335,21 @@ test('recording speed is optional and only supports full or half speed', () => {
   for (const recordingRate of [1, 0.5]) assert.equal(parseCharts(serializeCharts([{ ...chart, recordingRate }]))[0].recordingRate, recordingRate)
   for (const recordingRate of [0, 2, 0.25, '0.5', NaN, null]) assert.throws(() => serializeCharts([{ ...chart, recordingRate }]), /Recording speed/)
 })
+
+test('backup validation rejects invalid key offsets and inconsistent slash spellings', () => {
+  for (const keyOffset of [-1, 12, null, 1.5, '1']) {
+    const song = chart()
+    song.bars[0].keyOffset = keyOffset
+    assert.throws(() => parseCharts(envelope([song])), /key offset/)
+  }
+  assert.throws(() => parseCharts(malformedChord({ bass: 7, bassSpelling: '#5' })), /bass spelling/)
+})
+
+test('extended chart chords retain their suffixes and intervals', () => {
+  const chords = parseBarText('5sus4 3/#5 b79 6m9')
+  assert.equal(barText({ chords }), '5sus4 3/#5 b79 6m9')
+  assert.deepEqual(chords.map(value => chordLabel(value, 'letters', 2)), ['Asus4', 'F#/A#', 'C9', 'Bm9'])
+  assert.deepEqual(chords.map(value => chordMidi(value, 2)), [
+    [69, 74, 76], [58, 66, 70, 73], [60, 64, 67, 70, 74], [71, 74, 78, 81, 85],
+  ])
+})

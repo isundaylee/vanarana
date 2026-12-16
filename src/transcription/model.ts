@@ -1,11 +1,12 @@
 /** Roots and slash basses are semitones relative to the chart's tonic. */
-export type Quality = 'major' | 'minor' | 'half-diminished' | 'diminished7' | 'dominant'
+export type Quality = 'major' | 'minor' | 'half-diminished' | 'diminished7' | 'dominant' | 'sus4' | 'dominant9' | 'minor9'
 
 export interface Chord {
   id: string
   root: number
   quality: Quality
   bass?: number
+  bassSpelling?: '#5'
   /** A timed continuation slot. Pitch fields are inert when this is true. */
   hold?: true
 }
@@ -27,6 +28,8 @@ export interface Bar {
   id: string
   chords: Chord[]
   melody?: MelodyNote[]
+  /** From this bar onward, semitones above the chart tonic. Zero restores it. */
+  keyOffset?: number
   section?: string
   time?: string
 }
@@ -39,6 +42,14 @@ export interface Chart {
   metronome?: boolean
   recordingRate?: 1 | 0.5
   bars: Bar[]
+}
+
+export function barKeys(bars: readonly Bar[], tonic: number): number[] {
+  let offset = 0
+  return bars.map(bar => {
+    offset = bar.keyOffset ?? offset
+    return (tonic + offset) % 12
+  })
 }
 
 export interface QualityDefinition {
@@ -56,6 +67,14 @@ export const QUALITIES: QualityDefinition[] = [
   { id: 'dominant', label: 'Dominant seventh', suffix: '7', intervals: [0, 4, 7, 10] },
 ]
 
+// Keep the audition grid compact while allowing richer chords in chart text.
+const chartQualities: QualityDefinition[] = [
+  ...QUALITIES,
+  { id: 'sus4', label: 'Suspended fourth', suffix: 'sus4', intervals: [0, 5, 7] },
+  { id: 'dominant9', label: 'Dominant ninth', suffix: '9', intervals: [0, 4, 7, 10, 14] },
+  { id: 'minor9', label: 'Minor ninth', suffix: 'm9', intervals: [0, 3, 7, 10, 14] },
+]
+
 /** The array index is the absolute pitch class of the key. */
 export const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
 
@@ -63,8 +82,8 @@ const DEGREES = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'
 const DEGREE_LETTERS = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6]
 const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const NATURAL_PITCHES = [0, 2, 4, 5, 7, 9, 11]
-const QUALITY_BY_ID = new Map(QUALITIES.map(quality => [quality.id, quality]))
-const QUALITY_BY_SUFFIX = new Map(QUALITIES.map(quality => [quality.suffix, quality.id]))
+const QUALITY_BY_ID = new Map(chartQualities.map(quality => [quality.id, quality]))
+const QUALITY_BY_SUFFIX = new Map(chartQualities.map(quality => [quality.suffix, quality.id]))
 
 export const DEFAULT_BPM = 120
 export const MIN_BPM = 40
@@ -100,11 +119,11 @@ export function degreeName(root: number): string {
 }
 
 /** Spell each degree against the selected tonic, including accidentals in that key. */
-export function noteName(relative: number, key: number): string {
+export function noteName(relative: number, key: number, letterOffset = DEGREE_LETTERS[relative]): string {
   pitchClass(relative, 'Relative note')
   pitchClass(key, 'Key')
   const tonicLetter = LETTERS.indexOf(KEYS[key][0])
-  const letter = (tonicLetter + DEGREE_LETTERS[relative]) % 7
+  const letter = (tonicLetter + letterOffset) % 7
   const absolute = (key + relative) % 12
   const difference = ((absolute - NATURAL_PITCHES[letter] + 18) % 12) - 6
   const accidental = difference < 0 ? 'b'.repeat(-difference) : '#'.repeat(difference)
@@ -115,7 +134,13 @@ export function chordLabel(chord: Chord, mode: 'degrees' | 'letters', key: numbe
   if (chord.hold) return '.'
   const quality = qualityDefinition(chord.quality)
   const name = (root: number) => mode === 'degrees' ? degreeName(root) : noteName(root, key)
-  return `${name(chord.root)}${quality.suffix}${chord.bass === undefined ? '' : `/${name(chord.bass)}`}`
+  const symbol = name(chord.root) + quality.suffix
+  if (chord.bass === undefined) return symbol
+  // A raised fifth uses the fifth's letter even when its pitch equals a flat sixth.
+  const bass = chord.bassSpelling === '#5'
+    ? mode === 'degrees' ? '#5' : noteName(chord.bass, key, 4)
+    : name(chord.bass)
+  return `${symbol}/${bass}`
 }
 
 /** Fixed root-position chord tones, with an optional slash bass below the chord. */
@@ -144,17 +169,19 @@ export function parseBarText(text: string): Chord[] {
   return tokens.map((token, index) => {
     if (token === '.') return { id: makeId(), root: 0, quality: 'major', hold: true }
     // Consume the entire token: an unfinished slash or quality is never silently saved.
-    const match = /^([b#♭♯]?)([1-7])(m7b5|dim7|m|7)?(?:\/([b#♭♯]?)([1-7]))?$/u.exec(token)
-    if (!match) {
+    const match = /^([b#♭♯]?)([1-7])([a-z0-9]*)(?:\/([b#♭♯]?)([1-7]))?$/u.exec(token)
+    const quality = match && QUALITY_BY_SUFFIX.get(match[3])
+    if (!match || !quality) {
       const label = token.length > 32 ? `${token.slice(0, 32)}…` : token
-      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality (m, m7b5, dim7, 7), a slash bass, or . to hold.`)
+      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality (m, m7b5, dim7, 7, sus4, 9, m9), a slash bass, or . to hold.`)
     }
     const chord: Chord = {
       id: makeId(),
       root: parseDegree(match[1], match[2]),
-      quality: QUALITY_BY_SUFFIX.get(match[3] ?? '')!,
+      quality,
     }
     if (match[5] !== undefined) chord.bass = parseDegree(match[4], match[5])
+    if (match[5] === '5' && (match[4] === '#' || match[4] === '♯')) chord.bassSpelling = '#5'
     return chord
   })
 }
@@ -243,6 +270,7 @@ function validateCharts(value: unknown): Chart[] {
       const barLabel = `${label}, bar ${barIndex + 1}`
       const inputBar = record(barValue, barLabel)
       const bar: Bar = { id: id(inputBar.id, barLabel), chords: [] }
+      if (inputBar.keyOffset !== undefined) bar.keyOffset = pitchClass(inputBar.keyOffset, `${barLabel} key offset`)
       if (inputBar.section !== undefined) bar.section = boundedText(inputBar.section, `${barLabel} section`, 120)
       if (inputBar.time !== undefined) bar.time = boundedText(inputBar.time, `${barLabel} time`, 32)
       bar.chords = list(inputBar.chords, `${barLabel} chords`, MAX_CHORDS_PER_BAR).map((chordValue, chordIndex) => {
@@ -257,6 +285,10 @@ function validateCharts(value: unknown): Chart[] {
           quality: inputChord.quality as Quality,
         }
         if (inputChord.bass !== undefined) chord.bass = pitchClass(inputChord.bass, `${chordLabel} slash bass`)
+        if (inputChord.bassSpelling !== undefined) {
+          if (inputChord.bassSpelling !== '#5' || chord.bass !== 8) throw new Error(`${chordLabel} has an invalid bass spelling.`)
+          chord.bassSpelling = inputChord.bassSpelling
+        }
         if (inputChord.hold !== undefined) {
           if (inputChord.hold !== true) throw new Error(`${chordLabel} hold must be true when present.`)
           chord.hold = true

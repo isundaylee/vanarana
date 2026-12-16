@@ -770,3 +770,37 @@ test('the metronome defaults on and its per-chart toggle survives reloads', asyn
     assert.equal(editor.byLabel('Metronome').checked, true, 'the on setting is restored from storage')
   } finally { await editor.close() }
 })
+
+test('editing a key change keeps degrees, updates later audition and supports removal after reload', async () => {
+  const song = createChart('Modulation')
+  song.sourceKey = 2
+  const editor = await mountAutoGrowthEditor([song])
+  const { byLabel, click, saved, enter, window } = editor
+  const select = (label, value) => act(async () => {
+    const field = byLabel(label)
+    field.value = value
+    field.dispatchEvent(new window.Event('change', { bubbles: true }))
+  })
+  try {
+    await click(byLabel('Select bar 1'))
+    await enter('3/#5')
+    await click(byLabel('Select bar 2'))
+    await select('Key from this bar', '3')
+    await click(byLabel('Select bar 3'))
+    await enter('3/#5')
+    assert.equal(saved()[0].bars[1].keyOffset, 1)
+    await editor.reload()
+    assert.equal(byLabel('Select bar 3').textContent, '3/#5')
+    await select('Notation', 'letters')
+    assert.equal(byLabel('Select bar 1').textContent, 'F#/A#')
+    assert.equal(byLabel('Select bar 3').textContent, 'G/B')
+    await click(byLabel('Select bar 3'))
+    assert.ok(byLabel('Play and add Eb'))
+    await select('Render and play in', '0')
+    assert.ok(byLabel('Play and add Db'))
+    await click(byLabel('Select bar 2'))
+    await select('Key from this bar', '')
+    assert.equal(saved()[0].bars[1].keyOffset, undefined)
+    assert.equal(byLabel('Select bar 3').textContent, 'E/G#')
+  } finally { await editor.close() }
+})

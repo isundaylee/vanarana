@@ -971,3 +971,20 @@ test('out-of-range transposition fails before activation and synth errors cancel
   assert.equal(timers.size, 0)
   assert.equal(melodyStopped.length, stops + 1)
 })
+
+test('key changes follow transposition and selected starts, with zero restoring the tonic', async t => {
+  const { sequencer, played, clock } = setup(t)
+  const song = chart([
+    { id: 'a', chords: [chord('a1')] },
+    { id: 'b', keyOffset: 1, chords: [chord('b1')] },
+    { id: 'c', chords: [chord('c1', 4, 'major', 8)] },
+    { id: 'd', keyOffset: 0, chords: [chord('d1')] },
+  ], 120)
+  await sequencer.play(song, 2)
+  clock.tick(6000)
+  assert.deepEqual(played.map(item => item.midi), [
+    [62, 66, 69], [63, 67, 70], [59, 67, 71, 74], [62, 66, 69],
+  ])
+  await sequencer.play(song, 11, 'c')
+  assert.deepEqual(played.at(-1).midi, [56, 64, 68, 71])
+})

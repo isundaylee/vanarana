@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
+import { barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
 import { replaceMelodyTake, sourceMelodyPitch, type RecordedMelodyNote } from './melody'
@@ -30,7 +30,7 @@ function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   let empty = 0
   for (let index = end - 1; index >= 0; index--) {
     const bar = chart.bars[index]
-    if (bar.chords.length || melodyBars.has(bar.id) || bar.section || bar.time) break
+    if (bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.section || bar.time) break
     empty++
   }
   const protectedIndex = chart.bars.findIndex(bar => bar.id === protectedId)
@@ -124,6 +124,10 @@ export default function Transcription({ active }: { active: boolean }) {
   const bar = chart ? visibleBars.find(item => item.id === selectedBar) : undefined
   const melodyBars = melodyCoverage(chart?.bars ?? [])
   const key = mode === 'letters' ? targetKey ?? chart?.sourceKey ?? 0 : chart?.sourceKey ?? 0
+
+  const keys = barKeys(visibleBars, key)
+  const selectedIndex = bar ? visibleBars.indexOf(bar) : -1
+  const auditionKey = keys[selectedIndex] ?? key
 
   useEffect(() => {
     if (storageFailed) return
@@ -269,11 +273,24 @@ export default function Transcription({ active }: { active: boolean }) {
       setDraftError(''); clearDraftWarning()
     } catch (error) { setDraftError(error instanceof Error ? error.message : 'Check the chord text.') }
   }
+  const changeKey = (value: string) => {
+    if (!bar || !canLeaveDraft()) return
+    update(current => ({
+      ...current,
+      bars: current.bars.map(item => {
+        if (item.id !== bar.id) return item
+        const next = { ...item }
+        if (value === '') delete next.keyOffset
+        else next.keyOffset = (Number(value) - key + 12) % 12
+        return next
+      }),
+    }))
+  }
   const audition = (value: Chord) => {
     if (playback.playing || recording) return
     player.current ??= new ChordPlayer()
     setAudioError('')
-    void player.current.play(chordMidi(value, key)).catch(error => setAudioError(error instanceof Error ? error.message : 'Audio could not play. Try again.'))
+    void player.current.play(chordMidi(value, auditionKey)).catch(error => setAudioError(error instanceof Error ? error.message : 'Audio could not play. Try again.'))
   }
   const addChord = (root: number, quality: Quality) => {
     if (playback.playing || recording) return
@@ -298,8 +315,10 @@ export default function Transcription({ active }: { active: boolean }) {
     } catch (error) { setMessage(error instanceof Error ? error.message : 'That backup could not be imported.') }
     if (fileInput.current) fileInput.current.value = ''
   }
-  const renderEntries = (item: Bar, hidden = false) => <span className="tx-bar-entries" aria-hidden={hidden || undefined}>{item.chords.length
-    ? item.chords.flatMap((value, index) => [<span className={playback.chordId === value.id ? 'is-sounding' : ''} key={value.id}>{chordLabel(value, mode, key)}</span>, index < item.chords.length - 1 ? ' ' : ''])
+  const renderEntries = (item: Bar, barKey: number, hidden = false) => <span className="tx-bar-entries" aria-hidden={hidden || undefined}>
+    {item.keyOffset !== undefined && <strong className="tx-key-change">1={KEYS[barKey]}</strong>}
+    {item.chords.length
+    ? item.chords.flatMap((value, index) => [<span className={playback.chordId === value.id ? 'is-sounding' : ''} key={value.id}>{chordLabel(value, mode, barKey)}</span>, index < item.chords.length - 1 ? ' ' : ''])
     : <span className="tx-blank" aria-hidden="true">—</span>}</span>
   return <main className="transcription content">
     <header className="page-heading"><div><p className="eyebrow">Listen · Find · Write</p><h1>Transcription</h1><p className="lede">Build a chord chart, one bar at a time.</p></div></header>
@@ -335,13 +354,21 @@ export default function Transcription({ active }: { active: boolean }) {
           <button ref={recordButton} className="tx-primary" disabled={!bar || Boolean(draftError) || playback.playing || recording} onClick={startRecording}>Record melody</button>
           <button disabled={!bar || playback.playing || recording} onClick={() => chooseBar(null)}>Done editing</button>
           <button disabled={!undoTake || playback.playing || recording} onClick={() => { if (!undoTake) return; stopPlayback(); setCharts(undoTake); setUndoTake(null); setRecordingNotice('Previous melody restored.') }}>Undo take</button>
+          {bar && (selectedIndex > 0 || bar.keyOffset !== undefined) && <label className="tx-key-picker">
+            Key from bar {selectedIndex + 1}
+            <select aria-label="Key from this bar" value={bar.keyOffset === undefined ? '' : auditionKey}
+              disabled={playback.playing || Boolean(draftError)} onChange={event => changeKey(event.target.value)}>
+              <option value="">Continue in {KEYS[keys[selectedIndex - 1] ?? key]}</option>
+              {KEYS.map((name, index) => <option key={name} value={index}>1={name}</option>)}
+            </select>
+          </label>}
           <span>{storageFailed ? 'Not saved · export a backup' : 'Saved in this browser'}</span>
         </div>
         </fieldset>
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
         <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && !playback.playing && !recording
           ? <div className={`tx-bar is-selected ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} aria-label={`Bar ${index + 1} editor`}>
-              {renderEntries(item, true)}
+              {renderEntries(item, keys[index], true)}
               <textarea ref={focusEditor} aria-label="Bar chord text" aria-describedby={`tx-inline-help${draftError ? ' tx-text-error' : ''}`} aria-invalid={Boolean(draftError)}
                 value={draft ?? barText(item)} onInput={event => editBarText(event.currentTarget.value)} rows={1} maxLength={4096} spellCheck={false} autoCapitalize="off" autoCorrect="off"
                 placeholder="1 . 5/7 6m" onKeyDown={event => {
@@ -351,7 +378,7 @@ export default function Transcription({ active }: { active: boolean }) {
           : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
               disabled={playback.playing || recording} aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={() => chooseBar(item.id)}>
-              {renderEntries(item)}
+              {renderEntries(item, keys[index])}
             </button>)}</div>
         <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees: 1 . 5/7 6m. A dot holds the previous chord. Enter to finish.</p>
         {draftError && <p id="tx-text-error" className="tx-text-error" role="alert">{draftError} Last valid bar saved.<button onClick={clearDraft}>Discard unfinished edit</button></p>}
@@ -373,8 +400,8 @@ export default function Transcription({ active }: { active: boolean }) {
     </> : <div className="tx-welcome"><h2>Start with a song title</h2><p>Create a transcription above, or audition chords below.</p></div>}
     <section className="tx-audition" aria-label="Chord audition grid"><div className="tx-grid-heading"><div><h2>Find a chord</h2><p>{playback.playing ? 'Chart playback is running. Stop to audition or edit chords.' : bar ? `Editing bar ${visibleBars.indexOf(bar) + 1}: each chord you play is also added.` : 'Audition only. Select a bar to add chords as you play.'}</p></div><button onClick={stopPlayback}>Stop sound</button></div>
       {audioError && <p role="alert" className="tx-notice">{audioError}</p>}
-      <div className="tx-grid-scroll"><table className="tx-grid"><thead><tr><th scope="col">Root</th>{QUALITIES.map(q => <th scope="col" key={q.id}>{q.label}</th>)}</tr></thead><tbody>{KEYS.map((_, root) => <tr key={root}><th scope="row">{mode === 'degrees' ? degreeName(root) : noteName(root, key)}</th>{QUALITIES.map(q => { const value = { id: '', root, quality: q.id }; return <td key={q.id}><button disabled={playback.playing || recording} aria-label={`${bar ? 'Play and add' : 'Play'} ${chordLabel(value, mode, key)}`} onClick={() => addChord(root, q.id)}>{chordLabel(value, mode, key)}</button></td> })}</tr>)}</tbody></table></div>
-      <p className="tx-footnote">Grid chords use root position. Audio follows {KEYS[key]} major. Play your reference track separately.</p>
+      <div className="tx-grid-scroll"><table className="tx-grid"><thead><tr><th scope="col">Root</th>{QUALITIES.map(q => <th scope="col" key={q.id}>{q.label}</th>)}</tr></thead><tbody>{KEYS.map((_, root) => <tr key={root}><th scope="row">{mode === 'degrees' ? degreeName(root) : noteName(root, auditionKey)}</th>{QUALITIES.map(q => { const value = { id: '', root, quality: q.id }; return <td key={q.id}><button disabled={playback.playing || recording} aria-label={`${bar ? 'Play and add' : 'Play'} ${chordLabel(value, mode, auditionKey)}`} onClick={() => addChord(root, q.id)}>{chordLabel(value, mode, auditionKey)}</button></td> })}</tr>)}</tbody></table></div>
+      <p className="tx-footnote">Grid chords use root position. Audio follows {KEYS[auditionKey]} major. Play your reference track separately.</p>
     </section>
   </main>
 }
