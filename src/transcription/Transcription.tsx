@@ -315,10 +315,10 @@ export default function Transcription({ active }: { active: boolean }) {
     } catch (error) { setMessage(error instanceof Error ? error.message : 'That backup could not be imported.') }
     if (fileInput.current) fileInput.current.value = ''
   }
-  const renderEntries = (item: Bar, barKey: number, hidden = false) => <span className="tx-bar-entries" aria-hidden={hidden || undefined}>
-    {item.keyOffset !== undefined && <strong className="tx-key-change">1={KEYS[barKey]}</strong>}
+  const renderEntries = (item: Bar, barIndex: number, hidden = false) => <span className="tx-bar-entries" aria-hidden={hidden || undefined}>
+    {(barIndex === 0 || item.keyOffset !== undefined) && <strong className="tx-key-change">1={KEYS[keys[barIndex]]}</strong>}
     {item.chords.length
-    ? item.chords.flatMap((value, index) => [<span className={playback.chordId === value.id ? 'is-sounding' : ''} key={value.id}>{chordLabel(value, mode, barKey)}</span>, index < item.chords.length - 1 ? ' ' : ''])
+    ? item.chords.flatMap((value, index) => [<span className={playback.chordId === value.id ? 'is-sounding' : ''} key={value.id}>{chordLabel(value, mode, keys[barIndex])}</span>, index < item.chords.length - 1 ? ' ' : ''])
     : <span className="tx-blank" aria-hidden="true">—</span>}</span>
   return <main className="transcription content">
     <header className="page-heading"><div><p className="eyebrow">Listen · Find · Write</p><h1>Transcription</h1><p className="lede">Build a chord chart, one bar at a time.</p></div></header>
@@ -368,7 +368,7 @@ export default function Transcription({ active }: { active: boolean }) {
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
         <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && !playback.playing && !recording
           ? <div className={`tx-bar is-selected ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} aria-label={`Bar ${index + 1} editor`}>
-              {renderEntries(item, keys[index], true)}
+              {renderEntries(item, index, true)}
               <textarea ref={focusEditor} aria-label="Bar chord text" aria-describedby={`tx-inline-help${draftError ? ' tx-text-error' : ''}`} aria-invalid={Boolean(draftError)}
                 value={draft ?? barText(item)} onInput={event => editBarText(event.currentTarget.value)} rows={1} maxLength={4096} spellCheck={false} autoCapitalize="off" autoCorrect="off"
                 placeholder="1 . 5/7 6m" onKeyDown={event => {
@@ -378,7 +378,7 @@ export default function Transcription({ active }: { active: boolean }) {
           : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
               disabled={playback.playing || recording} aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={() => chooseBar(item.id)}>
-              {renderEntries(item, keys[index])}
+              {renderEntries(item, index)}
             </button>)}</div>
         <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees: 1 . 5/7 6m. A dot holds the previous chord. Enter to finish.</p>
         {draftError && <p id="tx-text-error" className="tx-text-error" role="alert">{draftError} Last valid bar saved.<button onClick={clearDraft}>Discard unfinished edit</button></p>}
