@@ -8,9 +8,8 @@
 .transcription label { display: flex; flex-direction: column; gap: 7px; min-width: 0; font-size: 11px; color: var(--muted); }
 .transcription h2 { margin-bottom: 7px; font-family: Georgia, serif; font-size: 24px; font-weight: 500; }
 .transcription .tx-primary { background: var(--green); border-color: var(--green); color: white; }
-.content.transcription { padding-top: 20px; }
 .tx-header { display: flex; gap: 10px; align-items: center; }
-.tx-header h1 { margin: 0 auto 0 0; font-size: 34px; letter-spacing: -1px; }
+.tx-header h1 { margin-right: auto; }
 .tx-header :is(select, button) { height: 44px; }
 .transcription .tx-header select {
   -webkit-appearance: none; appearance: none;
@@ -65,7 +64,7 @@
 .tx-welcome { margin: 30px 0; padding: 25px 0; }
 @media (max-width: 760px) {
   .tx-header { flex-wrap: wrap; }
-  .tx-header h1 { width: 100%; font-size: 28px; }
+  .tx-header h1 { width: 100%; }
   .transcription .tx-header select { flex: 1; font-size: 16px; }
   .tx-create { flex-basis: 100%; }
   .tx-chart, .tx-audition { padding: 14px; }

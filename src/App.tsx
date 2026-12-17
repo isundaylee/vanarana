@@ -767,11 +767,7 @@ function App() {
       <main>
         <div className="content">
           <section className="page-heading">
-            <div>
-              <p className="eyebrow">Vanarana</p>
-              <h1>Chords by top note</h1>
-              <p className="lede">Find the shape you need by the note you want to sing on top.</p>
-            </div>
+            <h1>Chords by top note</h1>
             <div className="summary-card">
               <div><strong>{shapes.length}</strong><span>chord shapes</span></div>
               <i />
