@@ -123,9 +123,22 @@
 .tx-chart .tx-minor { color: #704509; background: #ffedbe; border-bottom: 2px dotted; }
 .tx-chart .tx-major { color: #872735; background: #ffdedf; border-bottom: 2px solid; }
 .tx-bar-entries > span:has(del) { white-space: normal; }
-.tx-review { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin: 12px 0; font-size: 14px; }
-.tx-review label { cursor: pointer; font-weight: 700; }
-.tx-review input { accent-color: var(--green); vertical-align: middle; }
+.transcription .tx-review {
+  flex-direction: row; align-items: center; width: fit-content; min-height: 32px;
+  margin: 4px 0 4px auto; cursor: pointer; font-size: 13px; color: var(--ink);
+}
+.tx-review input[type=checkbox] {
+  appearance: none; width: 30px; height: 18px; min-height: 0; margin: 0; padding: 2px;
+  border: 0; border-radius: 10px; background: var(--muted); cursor: pointer;
+}
+.tx-review input::before { content: ''; display: block; width: 14px; height: 14px; border-radius: 50%; background: white; }
+.tx-review input:checked { background: var(--green); }
+.tx-review input:checked::before { transform: translateX(12px); }
+.tx-review:has(:disabled) { opacity: .5; }
+@media (forced-colors: active) {
+  .tx-review input[type=checkbox] { appearance: auto; }
+  .tx-review input::before { display: none; }
+}
 
 @media (max-width: 420px) {
   .tx-grid thead th:nth-child(5) { width: 21%; }

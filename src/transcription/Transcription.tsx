@@ -582,13 +582,11 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)}
           save={next => { if (canLeaveDraft()) update(() => next) }} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
-        {reviewed && <div className="tx-review">
-          <label><input type="checkbox" checked={showAnswers} disabled={recording || !!draftError}
-            onChange={event => { stopPlayback(); chooseBar(null); setShowAnswers(event.target.checked) }} /> Show answers</label>
-          <span><span className="tx-minor">Minor</span> Bass or extension</span>
-          <span><span className="tx-major">Major</span> Root, triad or rhythm</span>
-          <span>{hints ? 'Playing your original chords. Reveal answers to edit.' : <><del>Original</del> → Revised chords</>}</span>
-        </div>}
+        {reviewed && <label className="tx-review">
+          Show answers
+          <input type="checkbox" role="switch" checked={showAnswers} disabled={recording || !!draftError}
+            onChange={event => { stopPlayback(); chooseBar(null); setShowAnswers(event.target.checked) }} />
+        </label>}
         <div className="tx-bars">{visibleBars.map((item, index) => !hints && item.id === selectedBar && !playback.playing && !recording
           ? <div className={`tx-bar is-selected ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} aria-label={`Bar ${index + 1} editor`}>
               {renderEntries(item, index, true)}
