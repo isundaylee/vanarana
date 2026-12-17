@@ -308,9 +308,11 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     setMessage(DRAFT_WARNING)
     return false
   }
+  const pendingJump = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const chooseBar = (id: string | null, edit = false) => {
     if (!canLeaveDraft()) return
-    if (!readOnly && selectedBar && chart) {
+    clearTimeout(pendingJump.current)
+    if (!playback.playing && !readOnly && selectedBar && chart) {
       const trimmed = trimTrailingBars(chart, id)
       if (trimmed !== chart) commitCharts(charts.map(item => item.id === chartId ? trimmed : item))
     }
@@ -355,12 +357,13 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       return { ...current, bars }
     })
   }
-  const pendingJump = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(pendingJump.current), [active, chartId, playback.playing, playback.paused, selectedBar, chart])
+  useEffect(() => () => clearTimeout(pendingJump.current), [active, chartId, playback.playing, playback.paused, chart])
   const clickBar = (item: Bar, index: number, clicks: number) => {
     clearTimeout(pendingJump.current)
     if (clicks > 1) return
     if (!playback.playing) return chooseBar(item.id === selectedBar ? null : item.id)
+    if (draftError) { setMessage(DRAFT_WARNING); return }
+    chooseBar(item.id)
     if (!clicks) return playChart(index)
     // Leave time for the second click before seeking the recording.
     pendingJump.current = setTimeout(() => playChart(index), 280)
@@ -563,7 +566,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
               title={`Bar ${index + 1} · Double-click to edit`}
-              onDoubleClick={() => { clearTimeout(pendingJump.current); chooseBar(item.id, true) }}
+              onDoubleClick={() => chooseBar(item.id, true)}
               onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); chooseBar(item.id, true) } }}
               aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={event => clickBar(item, index, event.detail)}>
               {renderEntries(item, index)}

@@ -247,8 +247,8 @@ test('chart transport starts at the selected bar, preserves selection and stops 
     assert.equal(document.querySelector('[aria-label="Bar chord text"]'), null)
     await click(button('Stop playback'))
     assert.ok(metronomeStops > stopsBeforeToggle, 'changing the toggle also cancels scheduled metronome beats')
-    assert.ok(button('Play from bar 2'))
-    await click(button('Play from bar 2'))
+    assert.ok(button('Play from bar 3'))
+    await click(button('Play from bar 3'))
     assert.equal(metronomeStarts.length, 2, 'playback with the toggle off does not start another metronome')
     assert.equal(document.querySelectorAll('.tx-bar.is-playing').length, 1, 'the chart still plays when the metronome is off')
     await act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: false })))
@@ -953,5 +953,30 @@ test('changing bar one leaves later explicit keys at the same pitch', async () =
     assert.equal(editor.saved()[0].sourceKey, 5)
     assert.equal(editor.saved()[0].bars[2].keyOffset, 10)
     assert.equal(editor.byLabel('Select bar 3').querySelector('.tx-key-change').textContent, '1=Eb')
+  } finally { await editor.close() }
+})
+
+test('a paused jump moves the selection and sets the next playback start', async () => {
+  const chart = createChart('Paused selection')
+  chart.timing = { version: 1, title: 'Study', duration: 8, end: 8,
+    bars: chart.bars.map((bar, i) => ({ id: bar.id, start: i * 2 })) }
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, click, window } = editor
+  try {
+    await click(byLabel('Select bar 2'))
+    const seek = byLabel('Recording position')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(seek, '3')
+      seek.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    assert.equal(document.querySelector('.tx-play').textContent, 'Resume')
+    await act(async () => byLabel('Select bar 4').dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 1 })))
+    assert.equal(document.querySelector('.tx-bar.is-selected'), byLabel('Select bar 4'))
+    assert.equal(byLabel('Select bar 2').getAttribute('aria-pressed'), 'false')
+    await act(async () => new Promise(resolve => setTimeout(resolve, 320)))
+    assert.equal(seek.value, '6')
+    await click(document.querySelector('.tx-stop'))
+    assert.equal(document.querySelector('.tx-play').textContent, 'Play from bar 4')
+    assert.equal(editor.writes.length, 0)
   } finally { await editor.close() }
 })
