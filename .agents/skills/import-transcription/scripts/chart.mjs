@@ -1,0 +1,35 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+const root = process.env.VANARANA_ROOT || fileURLToPath(new URL('../../../../', import.meta.url))
+const { parseCharts, serializeCharts, parseBarText, barText, makeId } = await import(pathToFileURL(resolve(root, 'src/transcription/model.ts')))
+const input = readFileSync(process.argv[2], 'utf8')
+const data = JSON.parse(input)
+function tonic(name) {
+  const match = /^([A-G])([#b♭♯]?)$/.exec(name)
+  if (!match) throw Error('Unsupported tonic ' + name)
+  return ('C D EF G A B'.indexOf(match[1]) + (match[2] ? '#♯'.includes(match[2]) ? 1 : -1 : 0) + 12) % 12
+}
+function convert({name, rows, keys, times = {}, sections = {}}) {
+  if (!keys?.[1] || !Array.isArray(rows) || !rows.every(Array.isArray)) throw Error('Supply keys[1] and a grid of rows')
+  const sourceKey = tonic(keys[1])
+  const bars = rows.flat().map((cell, i) => {
+    const n = i + 1
+    try {
+      const chords = parseBarText(cell, true)
+      const canonical = barText({chords})
+      if (canonical !== cell.trim()) console.error('Bar', n, 'check spelling:', cell, '→', canonical)
+      return { id: makeId(), chords, time: times[n], section: sections[n],
+        keyOffset: keys[n] ? (tonic(keys[n]) - sourceKey + 12) % 12 : undefined }
+    } catch (error) { throw Error('Bar ' + n + ': ' + error.message) }
+  })
+  for (const obj of [keys, times, sections]) for (const n of Object.keys(obj)) {
+    if (!bars[Number(n)-1]) throw Error('Invalid bar reference: ' + n)
+  }
+  return [{id:makeId(), name, sourceKey, bars}]
+}
+const charts = data.charts ? parseCharts(input) : convert(data)
+if (charts.length !== 1 || !charts[0].bars.length) throw Error('Expected one nonempty chart')
+console.error(charts[0].name, charts[0].bars.length, 'bars')
+charts[0].bars.forEach((b,i) => { if (b.time || b.section || b.keyOffset !== undefined) console.error(i+1, b.time ?? '', b.section ?? '', 'key offset', b.keyOffset ?? '') })
+console.log(serializeCharts(charts))

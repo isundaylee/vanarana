@@ -1,0 +1,4 @@
+interface:
+  display_name: "Import Transcription"
+  short_description: "Sync a Vanarana chord chart to its recording"
+  default_prompt: "Use $import-transcription to turn this chart and recording into a synchronized Vanarana ZIP."
