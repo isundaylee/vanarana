@@ -7,7 +7,7 @@
 @media (max-width: 1050px) { .feature-nav-inner { padding-inline: 30px; } }
 @media (max-width: 760px) { .feature-nav-inner { padding-inline: 18px; } }
 .quiz-hub { width: min(1280px, 100%); margin: 0 auto; padding: 20px 42px 70px; }
-.quiz-category-list { display: grid; gap: 36px; margin-top: 16px; }
+.quiz-category-list { display: grid; gap: 36px; }
 .quiz-category-list h2 { font-family: Georgia, serif; font-weight: 500; font-size: 24px; margin-bottom: 8px; }
 .quiz-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 380px)); gap: 16px; }
 .quiz-card { display: block; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); text-decoration: none; color: var(--ink); }

@@ -1,8 +1,7 @@
 import { quizCategories } from './ear-training/quizRegistry'
 
 export default function QuizHub() {
-  return <main className="quiz-hub">
-    <h1>Quizzes</h1>
+  return <main className="quiz-hub" aria-label="Quizzes">
     <div className="quiz-category-list">{quizCategories.map(category => <section key={category.id} aria-labelledby={`category-${category.id}`}>
       <h2 id={`category-${category.id}`}>{category.title}</h2>
       <div className="quiz-card-grid">{category.quizzes.map(quiz => <a className="quiz-card" href={quiz.href} key={quiz.id}>
