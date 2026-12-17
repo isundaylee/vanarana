@@ -1,3 +1,4 @@
+import { phrase, pianoQuizzes, questions } from '../src/ear-training/pianoQuizzes.ts'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import test from 'node:test'
@@ -25,4 +26,41 @@ test('instrument manifest matches the bundled recordings', () => {
   const files = readdirSync(new URL('../public/audio/instruments/', import.meta.url))
   const paths = files.filter(name => name.endsWith('.wav')).map(name => '/audio/instruments/' + name)
   assert.deepEqual(Object.values(samples).sort(), paths.sort())
+})
+
+test('piano rounds use eight distinct keys and four voicings without tying answers to a key', () => {
+  for (const quiz of Object.values(pianoQuizzes)) {
+    const round = questions(quiz)
+    assert.equal(round.length, 8)
+    assert.equal(new Set(round.map(q => q.shift)).size, 8)
+    assert.equal(new Set(round.map(q => q.voicing)).size, 4)
+    assert.equal(new Set(round.map(q => q.label + '/' + q.voicing)).size, 8)
+  }
+})
+
+test('piano comparisons preserve bass, chord tones and shared resolution in every context', () => {
+  const pitchClasses = [
+    [[2, 7, 11], [2, 5, 9, 11]],
+    [[0, 4, 7, 10], [0, 2, 4, 7, 10], [0, 1, 4, 7, 10], [0, 3, 4, 7, 10],
+      [0, 4, 6, 7, 10], [0, 4, 7, 8, 10], [0, 1, 4, 8, 10], [0, 3, 4, 8, 10]],
+  ]
+  const quizzes = [pianoQuizzes['5-over-7-vs-7m7b5'], pianoQuizzes['dominant-colors']]
+  quizzes.forEach((quiz, index) => {
+    for (let shift = -6; shift <= 5; shift++) {
+      const classes = notes => [...new Set(notes.map(note => (note - shift) % 12))].sort((a, b) => a - b)
+      quiz.choices.forEach((choice, i) => {
+        const openings = new Set()
+        for (let voicing = 0; voicing < 4; voicing++) {
+          const context = { shift, voicing }
+          const [first, ...ending] = phrase(quiz, choice, context)
+          openings.add(first.join())
+          assert.equal((Math.min(...first) - shift) % 12, index === 0 ? 11 : 0)
+          assert.deepEqual(classes(first), pitchClasses[index][i], choice.label)
+          assert.deepEqual(ending.map(classes), index === 0 ? [[2, 4, 8, 11], [0, 4, 9]] : [])
+          assert.deepEqual(ending, phrase(quiz, quiz.choices[0], context).slice(1))
+        }
+        assert.equal(openings.size, 4)
+      })
+    }
+  })
 })

@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChordPlayer } from '../transcription/player'
 import { shuffledStudies } from './round'
-import type { PianoQuiz } from './pianoQuizzes'
+import { KEYS } from '../transcription/model'
+import { phrase, questions, type PianoQuiz } from './pianoQuizzes'
 
 type Choice = PianoQuiz['choices'][number]
-
-function questions(quiz: PianoQuiz) {
-  return shuffledStudies(Array.from({ length: 8 }, (_, i) => quiz.choices[i % quiz.choices.length]))
-}
 
 export default function PianoQuizView({ title, quiz }: { title: string; quiz: PianoQuiz }) {
   const [order, setOrder] = useState(() => questions(quiz))
@@ -28,13 +25,13 @@ export default function PianoQuizView({ title, quiz }: { title: string; quiz: Pi
     return () => { piano.dispose(); player.current = null }
   }, [])
 
-  async function play(choice: Choice) {
+  async function play(choice: Choice, context = target) {
     const piano = player.current
     if (!piano) return
     setError('')
     setLoading(true)
     try {
-      await piano.playPhrase([choice.notes, ...quiz.resolution])
+      await piano.playPhrase(phrase(quiz, choice, context))
       setHeard(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not play the piano. Try again.')
@@ -43,7 +40,7 @@ export default function PianoQuizView({ title, quiz }: { title: string; quiz: Pi
     }
   }
 
-  function start(next: Choice[]) {
+  function start(next: typeof order) {
     player.current?.stop()
     setOrder(next)
     setIndex(0)
@@ -57,7 +54,7 @@ export default function PianoQuizView({ title, quiz }: { title: string; quiz: Pi
     setIndex(index + 1)
     setHeard(false)
     setError('')
-    if (next) void play(next)
+    if (next) void play(next, next)
     else player.current?.stop()
   }
 
@@ -76,7 +73,7 @@ export default function PianoQuizView({ title, quiz }: { title: string; quiz: Pi
         <h2>{quiz.prompt}</h2>
         <div className="ear-player ear-player-row">
           <button className="ear-play" disabled={loading} onClick={() => play(target)}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
-          <span>{quiz.context} · Piano</span>
+          <span>{quiz.resolution.length ? 'Key of' : 'Root'} {KEYS[(12 + target.shift) % 12]} · Piano</span>
         </div>
         {error && <p className="ear-error" role="alert">{error}</p>}
         <div className={quiz.resolution.length ? 'ear-answers' : 'ear-answers piano-colors'}>
