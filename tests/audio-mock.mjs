@@ -11,6 +11,7 @@ export function installAudioMock(target, options = {}) {
   const fetches = []
   const param = () => ({
     value: 1, events: [],
+    cancelScheduledValues(time) { this.events.push(['cancel', time]) },
     setValueAtTime(value, time) { this.events.push(['set', value, time]) },
     linearRampToValueAtTime(value, time) { this.events.push(['ramp', value, time]) },
   })
@@ -45,7 +46,7 @@ export function installAudioMock(target, options = {}) {
     }
     createBufferSource() {
       const source = {
-        ...node(), context: this, buffer: null, onended: null, starts: [], stops: [],
+        ...node(), playbackRate: param(), context: this, buffer: null, onended: null, starts: [], stops: [],
         start(when = 0, offset = 0) { this.starts.push({ when, offset }) },
         stop(when) { this.stops.push(when); if (when === undefined) this.stopped = true },
       }

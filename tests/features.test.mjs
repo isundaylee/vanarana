@@ -94,7 +94,7 @@ test('feature navigation and quiz DOM interactions preserve the chords feature',
     assert.ok(document.querySelector('.quiz-hub'))
     assert.equal(document.querySelector('.feature-nav a[aria-current]').textContent, 'Quizzes')
     assert.equal(document.querySelector('.quiz-card').getAttribute('href'), '#quizzes/ear-training/picardy-thirds')
-    assert.equal(document.querySelectorAll('.quiz-card').length, 1, 'only implemented quizzes listed')
+    assert.equal(document.querySelectorAll('.quiz-card').length, 3, 'only implemented quizzes listed')
     assert.ok(firstSources.every(source => source.stopped), 'quiz hub stops all scheduled voices')
     await navigate('#transcription')
     assert.ok(document.querySelector('.transcription'))
@@ -236,4 +236,51 @@ test('fixed MIDI data and sample mapping preserve all eight answers and timing',
   }
   const css = readFileSync(new URL('../src/ear-training/ear-training.css', import.meta.url), 'utf8')
   assert.equal(/(^|\n)(body|:root|button|h1|h2|\*)\s*\{/.test(css), false)
+})
+
+test('piano quizzes grade once, allow comparison, review misses and stop on navigation', async () => {
+  const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes' })
+  const { window } = dom
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const audio = installAudioMock(window)
+  const root = createRoot(document.getElementById('root'))
+  const click = async selector => act(async () => { document.querySelector(selector).click() })
+  const open = async id => act(async () => {
+    window.location.hash = document.querySelector(`a[href$="/${id}"]`).hash
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'))
+  })
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    await open('easily-confused-progressions')
+    assert.equal(document.querySelector('.ear-answer').disabled, true)
+    await click('.ear-play')
+    assert.equal(audio.sources.length, 12)
+    for (let i = 0; i < 8; i++) {
+      await click('.ear-answer')
+      const score = document.querySelector('.ear-meta').textContent
+      await click('.ear-answer:last-child')
+      assert.equal(document.querySelector('.ear-meta').textContent, score)
+      await click('.ear-primary')
+    }
+    assert.equal(document.querySelector('.ear-score').textContent, '4 / 8')
+    await click('.ear-primary')
+    assert.match(document.querySelector('.ear-meta').textContent, /1 \/ 4/)
+    await click('.ear-play')
+    await act(async () => {
+      window.location.hash = '#quizzes'
+      window.dispatchEvent(new window.HashChangeEvent('hashchange'))
+    })
+    assert.equal(audio.contexts[0].state, 'closed')
+    assert.ok(audio.sources.slice(-12).every(source => source.stopped))
+    await open('dominant-colors')
+    assert.equal(document.querySelectorAll('.ear-answer').length, 8)
+    await click('.ear-play')
+    await click('.ear-answer')
+    assert.ok(document.querySelector('.ear-answer.correct'))
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
 })

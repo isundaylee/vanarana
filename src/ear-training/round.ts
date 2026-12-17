@@ -2,7 +2,7 @@ import type { Answer, Study } from './studies'
 export type Round = { order: Study[]; index: number; responses: { question: Study; choice: Answer; correct: boolean }[]; finished: boolean; review: boolean; session: number }
 export type RoundAction = { type: 'answer'; choice: Answer; questionId?: number } | { type: 'next'; questionId?: number } | { type: 'start'; order: Study[]; review: boolean }
 export const initialRound = (order: Study[]): Round => ({ order, index: 0, responses: [], finished: false, review: false, session: 0 })
-export function shuffledStudies(items: Study[], random: () => number = Math.random): Study[] {
+export function shuffledStudies<T>(items: T[], random: () => number = Math.random): T[] {
   const order = [...items]
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))

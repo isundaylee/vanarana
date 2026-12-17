@@ -44,3 +44,8 @@
 
 .ear-autoplay { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -10px 0 12px; font-size: 12px; color: var(--muted); }
 .ear-autoplay input { width: 18px; height: 18px; accent-color: var(--green); }
+
+.piano-quiz .ear-answer:disabled { opacity: .65; }
+.piano-quiz .ear-answer span { color: var(--green); font-size: 12px; }
+.piano-colors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.piano-colors .ear-answer { min-height: 48px !important; padding: 10px 12px; }
