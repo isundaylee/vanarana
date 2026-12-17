@@ -17,7 +17,16 @@ Open **Library** to create, import, export or delete a chart. Choose a song from
 
 On a plain chart, click a bar to edit its scale-degree chords. On a synchronized or reviewed chart, click to select a bar, then use **Edit bar**, double-click the cell or press F2 while the cell has focus. Press **Tab** to edit the next bar or **Shift+Tab** for the previous bar. The entire destination bar is selected for replacement. Enter or Escape closes a valid edit. Incomplete text stays in the editor until you fix or discard it. The last valid chart stays saved.
 
-Enter chords such as `1 . 5/7 6m`. A dot holds a chord across slots or bars. Use `m`, `m7`, `maj7`, `m7b5`, `dim7`, `7`, `7b9`, `7#9`, `7#11`, `7b13`, `sus4`, `9`, `9b13`, `13` or `m9` for chord qualities and `/` for slash bass. On plain charts, filling the last bar adds eight more bars. Empty trailing blocks are trimmed automatically.
+Enter chords such as `1 . 5/7 6m`. A dot holds a chord across slots or bars. Build a chord from a degree, optional quality and extension, then modifiers and a slash bass.
+
+- Use a bare degree for major, or append `m`, `dim` or `aug`. Put `sus2` or `sus4` after the extension, as in `57sus4`.
+- Extensions include `6`, `6/9`, `7`, `9`, `11` and `13`. Use `maj` for a major seventh family (`1maj9`) and `mM` for minor with a major seventh (`2mM7`, `2mM9`, `2mM13`). A diminished seventh is `7dim7`, half-diminished is `7m7b5`.
+- Combine `b5`, `#5`, `b9`, `#9`, `#11`, `b13`, `add9`, `add11`, `add13`, `no3` and `no5`. Alterations replace the natural tone. Examples include `57b9b13`, `513#11` and `4maj9#11no5`.
+- Put the bass last. In `16/9/3`, `6/9` is the extension and `/3` is the bass.
+
+Equivalent chord spellings grade alike. The piano can omit the implied ninth of a thirteenth or the natural fifth of a dense voicing. Grading uses the full chord.
+
+On plain charts, filling the last bar adds eight more bars. Empty trailing blocks are trimmed automatically.
 
 Prefix a bar with `^` to start a new row, as in `^ 6m` or `^ 1=Eb 6m`. Remove the prefix to wrap automatically. Row breaks do not add time to playback.
 

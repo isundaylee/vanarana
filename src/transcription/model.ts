@@ -1,6 +1,7 @@
-/** Roots and slash basses are semitones relative to the chart's tonic. */
-export type Quality = 'major' | 'minor' | 'half-diminished' | 'diminished7' | 'dominant' | 'sus4' | 'dominant9' | 'dominant9Flat13' | 'dominant13' | 'dominantFlat9' | 'dominantSharp9' | 'dominantSharp11' | 'dominantFlat13' | 'minor9' | 'minor7' | 'major7'
+import { parseQuality, qualityDefinition, validQuality, type Quality } from './qualities.ts'
+export { QUALITIES, qualityDefinition, type Quality } from './qualities.ts'
 
+/** Roots and slash basses are semitones relative to the chart's tonic. */
 export interface Chord {
   id: string
   root: number
@@ -58,37 +59,6 @@ export function barKeys(bars: readonly Bar[], tonic: number): number[] {
   })
 }
 
-export interface QualityDefinition {
-  id: Quality
-  label: string
-  suffix: string
-  intervals: number[]
-}
-
-export const QUALITIES: QualityDefinition[] = [
-  { id: 'major', label: 'Major', suffix: '', intervals: [0, 4, 7] },
-  { id: 'minor', label: 'Minor', suffix: 'm', intervals: [0, 3, 7] },
-  { id: 'half-diminished', label: 'Half-diminished', suffix: 'm7b5', intervals: [0, 3, 6, 10] },
-  { id: 'diminished7', label: 'Diminished seventh', suffix: 'dim7', intervals: [0, 3, 6, 9] },
-  { id: 'dominant', label: 'Dominant seventh', suffix: '7', intervals: [0, 4, 7, 10] },
-]
-
-// Keep the audition grid compact while allowing richer chords in chart text.
-const chartQualities: QualityDefinition[] = [
-  ...QUALITIES,
-  { id: 'major7', label: 'Major seventh', suffix: 'maj7', intervals: [0, 4, 7, 11] },
-  { id: 'minor7', label: 'Minor seventh', suffix: 'm7', intervals: [0, 3, 7, 10] },
-  { id: 'sus4', label: 'Suspended fourth', suffix: 'sus4', intervals: [0, 5, 7] },
-  { id: 'dominant9', label: 'Dominant ninth', suffix: '9', intervals: [0, 4, 7, 10, 14] },
-  { id: 'dominant9Flat13', label: 'Dominant ninth flat thirteenth', suffix: '9b13', intervals: [0, 4, 7, 10, 14, 20] },
-  { id: 'dominant13', label: 'Dominant thirteenth', suffix: '13', intervals: [0, 4, 7, 10, 21] },
-  { id: 'dominantFlat9', label: 'Dominant seventh flat ninth', suffix: '7b9', intervals: [0, 4, 7, 10, 13] },
-  { id: 'dominantSharp9', label: 'Dominant seventh sharp ninth', suffix: '7#9', intervals: [0, 4, 7, 10, 15] },
-  { id: 'dominantSharp11', label: 'Dominant seventh sharp eleventh', suffix: '7#11', intervals: [0, 4, 7, 10, 18] },
-  { id: 'dominantFlat13', label: 'Dominant seventh flat thirteenth', suffix: '7b13', intervals: [0, 4, 7, 10, 20] },
-  { id: 'minor9', label: 'Minor ninth', suffix: 'm9', intervals: [0, 3, 7, 10, 14] },
-]
-
 /** The array index is the absolute pitch class of the key. */
 export const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
 
@@ -96,9 +66,6 @@ const DEGREES = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'
 const DEGREE_LETTERS = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6]
 const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const NATURAL_PITCHES = [0, 2, 4, 5, 7, 9, 11]
-const QUALITY_BY_ID = new Map(chartQualities.map(quality => [quality.id, quality]))
-const QUALITY_BY_SUFFIX = new Map(chartQualities.map(quality => [quality.suffix, quality.id]))
-
 export const DEFAULT_BPM = 120
 export const MIN_BPM = 40
 export const MAX_BPM = 240
@@ -157,12 +124,12 @@ export function chordLabel(chord: Chord, mode: 'degrees' | 'letters', key: numbe
   return `${symbol}/${bass}`
 }
 
-/** Fixed root-position chord tones, with an optional slash bass below the chord. */
+/** Compact playback voicing, with an optional slash bass below the chord. */
 export function chordMidi(chord: Chord, key: number): number[] {
   if (chord.hold) return []
   const quality = qualityDefinition(chord.quality)
   const root = 60 + (pitchClass(chord.root, 'Chord root') + pitchClass(key, 'Key')) % 12
-  const notes = quality.intervals.map(interval => root + interval)
+  const notes = quality.voicing.map(interval => root + interval)
   if (chord.bass !== undefined) {
     let bass = 48 + (pitchClass(chord.bass, 'Slash bass') + key) % 12
     while (bass >= root) bass -= 12
@@ -183,11 +150,11 @@ export function parseBarText(text: string, preserveSpelling = false, newId = mak
   return tokens.map((token, index) => {
     if (token === '.') return { id: newId(), root: 0, quality: 'major', hold: true }
     // Consume the entire token: an unfinished slash or quality is never silently saved.
-    const match = /^([b#♭♯]?)([1-7])([a-z0-9#♭♯]*)(?:\/([b#♭♯]?)([1-7]))?$/u.exec(token)
-    const quality = match && QUALITY_BY_SUFFIX.get(match[3].replace('♭', 'b').replace('♯', '#'))
+    const match = /^([b#♭♯]?)([1-7])((?:[a-zM0-9#♭♯]|6\/9)*)(?:\/([b#♭♯]?)([1-7]))?$/u.exec(token)
+    const quality = match && parseQuality(match[3])
     if (!match || !quality) {
       const label = token.length > 32 ? `${token.slice(0, 32)}…` : token
-      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality (${chartQualities.map(q => q.suffix).filter(Boolean).join(', ')}), a slash bass, or . to hold.`)
+      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality such as mM7, maj9, 7sus4 or 7b9b13, a slash bass, or . to hold.`)
     }
     const chord: Chord = {
       id: newId(),
@@ -228,15 +195,14 @@ export function originalChords(text: string) {
   return parseBarText(text, true, () => '')
 }
 
-function triad(quality: Quality) {
-  return qualityDefinition(quality).intervals.slice(0, 3).join(',')
-}
-
 export function correctionLevel(original: Chord | undefined, current: Chord | undefined) {
   if (!original || !current || original.hold !== current.hold) return 'major'
   if (current.hold) return
-  if (original.root !== current.root || triad(original.quality) !== triad(current.quality)) return 'major'
-  if (original.quality !== current.quality || (original.bass ?? original.root) !== (current.bass ?? current.root)) return 'minor'
+  const a = qualityDefinition(original.quality)
+  const b = qualityDefinition(current.quality)
+  if (original.root !== current.root || (a.third !== undefined && b.third !== undefined && a.third !== b.third) ||
+      (a.fifth !== undefined && b.fifth !== undefined && a.fifth !== b.fifth)) return 'major'
+  if (a.identity !== b.identity || (original.bass ?? original.root) !== (current.bass ?? current.root)) return 'minor'
 }
 
 /** Old reviews store the correction in chords. Practice charts keep the reference separate. */
@@ -268,12 +234,6 @@ export function playbackVersion(chart: Chart, reveal: boolean): Chart {
 function parseDegree(accidental: string, degree: string): number {
   const offset = accidental === 'b' || accidental === '♭' ? -1 : accidental === '#' || accidental === '♯' ? 1 : 0
   return (NATURAL_PITCHES[Number(degree) - 1] + offset + 12) % 12
-}
-
-function qualityDefinition(value: Quality): QualityDefinition {
-  const definition = QUALITY_BY_ID.get(value)
-  if (!definition) throw new Error('Unknown chord quality.')
-  return definition
 }
 
 function pitchClass(value: unknown, label: string): number {
@@ -363,13 +323,13 @@ function validateCharts(value: unknown): Chart[] {
       bar.chords = list(inputBar.chords, `${barLabel} chords`, MAX_CHORDS_PER_BAR).map((chordValue, chordIndex) => {
         const chordLabel = `${barLabel}, chord ${chordIndex + 1}`
         const inputChord = record(chordValue, chordLabel)
-        if (typeof inputChord.quality !== 'string' || !QUALITY_BY_ID.has(inputChord.quality as Quality)) {
+        if (!validQuality(inputChord.quality)) {
           throw new Error(`${chordLabel} has an unknown quality.`)
         }
         const chord: Chord = {
           id: id(inputChord.id, chordLabel),
           root: pitchClass(inputChord.root, `${chordLabel} root`),
-          quality: inputChord.quality as Quality,
+          quality: inputChord.quality,
         }
         if (inputChord.bass !== undefined) chord.bass = pitchClass(inputChord.bass, `${chordLabel} slash bass`)
         for (const part of ['root', 'bass'] as const) {

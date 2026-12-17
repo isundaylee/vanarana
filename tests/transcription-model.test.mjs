@@ -128,7 +128,7 @@ test('degree text accepts chromatic degrees and canonicalizes equivalent acciden
 })
 
 test('bar text rejects incomplete and unsupported tokens rather than truncating them', () => {
-  for (const text of ['5/', '5/#', '5/7x', '5//7', '5/7/1', '1dim', '1m7b', '8', '0', '11', '12', 'b', '#', 'C', '1,', '1.', '..', '1 . nope']) {
+  for (const text of ['5/', '5/#', '5/7x', '5//7', '5/7/1', '1dimX', '1m7b', '8', '0', '11', '12', 'b', '#', 'C', '1,', '1.', '..', '1 . nope']) {
     assert.throws(() => parseBarText(text), /Entry \d+.*not a complete degree chord/)
   }
   for (const value of [null, undefined, 1, []]) assert.throws(() => parseBarText(value), /must be text/)
@@ -396,4 +396,53 @@ test('9b13 includes both tensions and grades either omission as minor', () => {
   assert.equal(chordLabel(bar.chords[0], 'letters', 6), 'Eb9b13')
   assert.deepEqual(chordMidi(bar.chords[0], 6), [63, 67, 70, 73, 77, 83])
   assert.deepEqual(barVersions(bar).levels, ['correct', 'minor', 'minor', 'minor'])
+})
+
+test('composed chords round-trip through both degree text and v1 storage', () => {
+  const text = '1dim 1aug 1sus2 16 1m6 16/9/3 2mM7 2mM9 2mM13 4maj9#11 1maj13 2m11 57sus4 59sus4 513sus4 57#9b13 513b9 59#11 57b5 57#5 57no3no5 1add9/3'
+  const song = createChart()
+  song.bars[0].chords = parseBarText(text)
+  song.bars[0].referenceText = text
+  const [saved] = parseCharts(serializeCharts([song]))
+  const bar = saved.bars[0]
+  assert.equal(barText(bar), text)
+  assert.deepEqual(barVersions(bar).levels, bar.chords.map(() => 'correct'))
+  assert.equal(chordLabel(bar.chords[5], 'letters', 0), 'C6/9/E')
+  assert.equal(chordLabel(bar.chords[6], 'letters', 0), 'DmM7')
+  assert.equal(barText({ chords: parseBarText('57♭9♭13 4maj9♯11/♭3') }), '57b9b13 4maj9#11/b3')
+})
+
+test('chord construction replaces altered intervals, keeps suspensions and applies omissions', () => {
+  const expected = {
+    '1dim': [0,3,6], '1aug': [0,4,8], '1mM7': [0,3,7,11], '1mM9': [0,3,7,11,14],
+    '1m11': [0,3,7,10,14,17], '19sus4': [0,5,7,10,14], '1sus2': [0,2,7],
+    '16/9': [0,4,7,9,14], '1maj9#11': [0,4,7,11,14,18],
+    '113b9': [0,4,7,10,13,21], '17#9b13': [0,4,7,10,15,20],
+    '17b5no3': [0,6,10], '17no5add11': [0,4,10,17], '17b9#11b13': [0,4,10,13,18,20],
+  }
+  for (const [text, intervals] of Object.entries(expected)) {
+    assert.deepEqual(chordMidi(parseBarText(text)[0], 0).map(n => n - 60), intervals, text)
+  }
+})
+
+test('grading compares musical identity independently of spelling and compact piano voicings', () => {
+  const grade = (a, b) => correctionLevel(...parseBarText(a + ' ' + b))
+  for (const [a, b] of [['57b9b13','57b13b9'], ['57add9','59'], ['16/9','16add9'],
+    ['1aug','1#5'], ['1dim','1mb5'], ['1maj13','1maj7add9add13']]) {
+    assert.equal(grade(a,b), undefined)
+  }
+  for (const b of ['57no3','57no5','57#11','57b9b13','513','57/7']) assert.equal(grade('57',b), 'minor')
+  for (const b of ['5m7','57sus4','5aug','5dim7','47']) assert.equal(grade('57',b), 'major')
+  assert.equal(grade('2m7','2mM7'), 'minor')
+  assert.equal(grade('513','57add13'), 'minor')
+})
+
+test('the grammar rejects incomplete, contradictory and malformed combinations on entry and import', () => {
+  for (const text of ['1mM','1mMaj7','1maj','1maj6','1m7sus4','17b9#9','17#5no5','17no3no3',
+    '17add','1sus4no3','16/9/','16/9/9','17b13b13','1add9b9','17add9garbage']) {
+    assert.throws(() => parseBarText(text), /not a complete degree chord/, text)
+  }
+  for (const quality of ['composed:unknown','composed:7#','composed:7b9#9','composed:constructor']) {
+    assert.throws(() => parseCharts(malformedChord({ quality })), /quality/)
+  }
 })

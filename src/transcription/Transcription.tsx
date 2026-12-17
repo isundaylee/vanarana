@@ -664,6 +664,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       <div id="tx-grid-tips" popover="auto">
         Chords play in root position. Shaded chords are in {KEYS[auditionKey]} major.
         Press 1–7 to preview a chord. Hold Shift for an alternate quality or Ctrl for a dominant seventh.
+        In a bar, combine qualities, extensions and a slash bass, as in 2mM7, 57b9b13 or 1maj9/3.
         {!chart?.timing && ' Play your reference track separately.'}
       </div>
     </section>

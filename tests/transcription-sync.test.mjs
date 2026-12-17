@@ -243,3 +243,15 @@ test('missing recording and cancellation while loading leave no active transport
   assert.equal(states.at(-1).playing,false)
   assert.equal(states.at(-1).error,null)
 })
+
+test('composed chords keep their voicing, bass and timing in recorded chart packages', () => {
+  const chart = study()
+  chart.bars[0].chords = parseBarText('16/9/3 2mM7')
+  chart.bars[0].referenceText = '16add9/3 2mM9'
+  const saved = unpack(pack(chart, audio)).chart
+  assert.deepEqual(saved.bars[0], chart.bars[0])
+  const events = timeline(saved, 0).events.filter(event => event.kind === 'chord')
+  assert.deepEqual(events[0].notes, [52, 60, 64, 67, 69, 74])
+  assert.deepEqual(events[1].notes, [62, 65, 69, 73])
+  assert.equal(events[1].start, 1)
+})
