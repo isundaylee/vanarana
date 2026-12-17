@@ -121,7 +121,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const [message, setMessage] = useState('')
   const [recordingNotice, setRecordingNotice] = useState('')
   const [lastAudition, setLastAudition] = useState<{ tonic: number, chord: Chord }>()
-  const [collapsed, setCollapsed] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const [gridCollapsed, setCollapsed] = useState<boolean>()
   const [audioError, setAudioError] = useState('')
   const [takeFailed, setTakeFailed] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -190,6 +191,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const [showAnswers, setShowAnswers] = useState(false)
   const chart = charts.find(item => item.id === chartId)
   const reviewed = chart?.bars.some(item => item.originalText !== undefined)
+  const collapsed = gridCollapsed ?? !!reviewed
   const hints = reviewed && !showAnswers
   const forPlayback = (source: Chart): Chart => hints ? {
     ...source,
@@ -404,6 +406,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   }
   const chooseChart = (id: string) => {
     if (!canLeaveDraft()) return
+    setLibraryOpen(false)
+    setCollapsed(undefined)
     setShowAnswers(false); finishRecording(); setUndoTake(null); setEmptyBarId(makeId()); setChartId(id); setSelectedBar(null); clearDraft(); setTargetKey(null); stopPlayback()
     sync.current?.dispose()
     sync.current = null
@@ -520,9 +524,17 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     </span>
   }
   return <main className="transcription content" inert={importing}>
-    <header className="page-heading"><div><p className="eyebrow">Listen · Find · Write</p><h1>Transcription</h1><p className="lede">Build a chord chart, one bar at a time.</p></div></header>
-    <fieldset className="tx-library tx-lockable" disabled={recording}>
-      <label>Transcriptions<select aria-label="Transcriptions" value={chartId} onChange={event => chooseChart(event.target.value)}><option value="" disabled>Choose a transcription</option>{charts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <header className="tx-header">
+      <h1>Transcription</h1>
+      {chart && <>
+        <select aria-label="Transcriptions" disabled={recording} value={chartId} onChange={event => chooseChart(event.target.value)}>
+          {charts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+        <button disabled={recording} aria-expanded={libraryOpen} aria-controls="tx-library"
+          onClick={() => setLibraryOpen(!libraryOpen)}>Library {libraryOpen ? '−' : '+'}</button>
+      </>}
+    </header>
+    <fieldset id="tx-library" className="tx-library tx-lockable" hidden={!!chart && !libraryOpen} disabled={recording}>
       <form className="tx-create" onSubmit={event => { event.preventDefault(); if (!name.trim() || !canLeaveDraft()) return; const next = createChart(name.trim()); if (commitCharts([...charts, next])) { chooseChart(next.id); setName('') } }}>
         <label>New transcription<input aria-label="New transcription name" value={name} maxLength={120} onChange={event => setName(event.target.value)} placeholder="Song title" required /></label><button className="tx-primary" type="submit">Create</button>
       </form>
@@ -582,11 +594,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)}
           save={next => { if (canLeaveDraft()) update(() => next) }} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
-        {reviewed && <label className="tx-review">
-          Show answers
-          <input type="checkbox" role="switch" checked={showAnswers} disabled={recording || !!draftError}
-            onChange={event => { stopPlayback(); chooseBar(null); setShowAnswers(event.target.checked) }} />
-        </label>}
+        <div className="tx-chart-info">
+          <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
+          {reviewed && <label className="tx-review">
+            Show answers
+            <input type="checkbox" role="switch" checked={showAnswers} disabled={recording || !!draftError}
+              onChange={event => { stopPlayback(); chooseBar(null); setShowAnswers(event.target.checked) }} />
+          </label>}
+        </div>
         <div className="tx-bars">{visibleBars.map((item, index) => !hints && item.id === selectedBar && !playback.playing && !recording
           ? <div className={`tx-bar is-selected ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} aria-label={`Bar ${index + 1} editor`}>
               {renderEntries(item, index, true)}
