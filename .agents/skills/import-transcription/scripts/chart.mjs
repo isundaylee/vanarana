@@ -26,6 +26,7 @@ function convert({name, rows, barCount, keys, times = {}, sections = {}}) {
       const canonical = barText({chords})
       if (canonical !== cell.trim()) console.error('Bar', n, 'check spelling:', cell, '→', canonical)
       return { id: makeId(), chords, time: times[n], section: sections[n],
+        newRow: n > 1 && sections[n] ? true : undefined,
         keyOffset: n > 1 && keys[n] ? (tonic(keys[n]) - sourceKey + 12) % 12 : undefined }
     } catch (error) { throw Error('Bar ' + n + ': ' + error.message) }
   })

@@ -135,7 +135,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const focusEditor = useCallback((element: HTMLTextAreaElement | null) => {
     if (!element) return
     element.focus({ preventScroll: true })
-    element.select()
+    // Replacing chords on entry should preserve the section's row break.
+    element.setSelectionRange(element.value.startsWith('^ ') ? 2 : 0, element.value.length)
     if (scrollOnTab.current) {
       scrollOnTab.current = false
       element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
