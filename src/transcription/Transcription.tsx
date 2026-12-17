@@ -624,7 +624,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     <section className="tx-audition" aria-label="Chord audition grid">
       <div className="tx-grid-heading">
         <div><h2>Find a chord</h2>
-          <p>{playback.playing ? 'Stop playback to audition chords.' : hints ? 'Audition only.' : bar
+          <p><button className="tx-grid-help" popoverTarget="tx-grid-tips" aria-label={`${KEYS[auditionKey]} major, chord audition tips`}>
+            {KEYS[auditionKey]} major <span aria-hidden="true">ⓘ</span>
+          </button> · {playback.playing ? 'Stop playback to audition chords.' : hints ? 'Audition only.' : bar
             ? `Click to add to bar ${visibleBars.indexOf(bar) + 1}.` : 'Audition only. Select a bar to add chords.'}</p>
         </div>
         <button onClick={stopPlayback}>Stop sound</button>
@@ -637,9 +639,11 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           <AuditionGrid mode={mode} tonic={auditionKey} adding={Boolean(bar && !hints)} disabled={playback.playing || recording}
             last={lastAudition?.tonic === auditionKey ? lastAudition.chord : undefined} onPlay={addChord} />
         </div>
-        <p className="tx-footnote">Root position · {KEYS[auditionKey]} major · In-key chords are shaded.
-          <span> Preview with 1–7 · Shift for alternate quality</span>
-          {!chart?.timing && ' Play your reference track separately.'}</p>
+      </div>
+      <div id="tx-grid-tips" popover="auto">
+        Chords play in root position. Shaded chords are in {KEYS[auditionKey]} major.
+        Press 1–7 to preview a chord or hold Shift for an alternate quality.
+        {!chart?.timing && ' Play your reference track separately.'}
       </div>
     </section>
   </main>
