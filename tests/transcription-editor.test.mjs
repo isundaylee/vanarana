@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom'
 import React, { act } from 'react'
 import { SynchronizedPlayer } from '../src/transcription/synchronized.ts'
 import Transcription from '../src/transcription/Transcription.tsx'
-import { createChart, serializeCharts, parseCharts, MAX_BARS_PER_CHART, MAX_IMPORT_CHARACTERS } from '../src/transcription/model.ts'
+import { createChart, parseBarText, serializeCharts, parseCharts, MAX_BARS_PER_CHART, MAX_IMPORT_CHARACTERS } from '../src/transcription/model.ts'
 
 test('inline bar editor supports focus, audition-only, slash edits, transposition and persistence', async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example', pretendToBeVisual: true })
@@ -1249,6 +1249,25 @@ test('song links survive refresh and follow direct links without writing the lib
     window.history.replaceState(null, '', '#transcription/missing')
     await editor.reload()
     assert.equal(window.location.hash, '#transcription/' + charts[0].id)
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})
+
+test('partial answers keep their grades and mark missing chords without revealing them', async () => {
+  const chart = createChart('Partial')
+  chart.bars[0].referenceText = '1 5/7 6m'
+  chart.bars[0].chords = parseBarText('1')
+  const editor = await mountAutoGrowthEditor([chart])
+  const bar = () => editor.byLabel('Select bar 1')
+  const missing = () => [...bar().querySelectorAll('.tx-missing')].map(el => el.textContent)
+  try {
+    assert.equal(bar().querySelector('.tx-correct').textContent, '1')
+    assert.equal(bar().querySelector('.tx-major'), null)
+    assert.deepEqual(missing(), ['?', '?'])
+    assert.doesNotMatch(bar().textContent, /5\/7|6m/)
+    await editor.click(document.querySelector('.tx-review'))
+    assert.deepEqual(missing(), ['5/7', '6m'])
+    assert.equal(bar().querySelector('del'), null)
     assert.equal(editor.writes.length, 0)
   } finally { await editor.close() }
 })

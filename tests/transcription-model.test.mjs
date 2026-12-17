@@ -340,6 +340,8 @@ test('practice answers, unknowns and hidden references survive a round trip inde
   chart.bars[1].referenceText = '1'
   chart.bars[2].chords = parseBarText('4')
   assert.deepEqual(barVersions(chart.bars[0]).levels, [])
+  chart.bars[0].chords = parseBarText('4 2')
+  assert.deepEqual(barVersions(chart.bars[0]).levels, ['minor', 'major', 'missing'])
   chart.bars[0].chords = parseBarText('4 5/7 1')
   const [saved] = parseCharts(serializeCharts([chart]))
   assert.deepEqual(barVersions(saved.bars[0]).levels, ['minor', 'correct', 'major'])

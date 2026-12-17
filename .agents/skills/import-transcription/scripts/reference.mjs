@@ -16,7 +16,7 @@ if (!references || Array.isArray(references) || typeof references !== 'object' |
     Object.keys(references).length !== chart.bars.length) {
   throw Error('Review every bar from 1 to ' + chart.bars.length + '. Use null for uncertain bars.')
 }
-const counts = { references: 0, unanswered: 0, correct: 0, minor: 0, major: 0 }
+const counts = { references: 0, unanswered: 0, missing: 0, correct: 0, minor: 0, major: 0 }
 const unresolved = []
 chart.bars.forEach((bar, i) => {
   const number = i + 1

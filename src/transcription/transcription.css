@@ -141,6 +141,7 @@
 }
 .tx-chart del { color: var(--muted); font-size: .85em; }
 .tx-chart .tx-ungraded, .tx-chart .tx-correct, .tx-chart .tx-minor, .tx-chart .tx-major { padding: 1px 3px; border-radius: 3px; font-weight: 700; }
+.tx-chart .tx-missing { display: inline-block; margin-inline-start: 4px; padding: 0 4px; border: 1px dashed #64839a; border-radius: 3px; color: #365d78; background: #edf4f9; font-weight: 700; }
 .tx-chart .tx-ungraded { background: #e3e5e7; color: #555d65; }
 .tx-chart .tx-correct { background: #d8efdd; color: #165634; }
 .tx-chart .tx-correct::after { content: ' ✓'; font-size: .8em; }

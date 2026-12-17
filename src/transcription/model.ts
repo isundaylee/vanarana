@@ -243,10 +243,13 @@ export function barVersions(bar: Bar) {
   const answer = bar.originalText === undefined ? bar.chords : originalChords(bar.originalText)
   const reference = bar.referenceText === undefined ? bar.chords : originalChords(bar.referenceText)
   const graded = practice ? answer.length > 0 : bar.originalText !== undefined
-  const resized = graded && answer.length !== reference.length
-  const levels = !graded ? [] : answer.map((chord, i) =>
-    resized ? 'major' : correctionLevel(chord, reference[i]) ?? (practice ? 'correct' : undefined))
-  return { answer, reference, resized, levels }
+  const hasExtra = graded && answer.length > reference.length
+  const levels = !graded ? [] : hasExtra ? answer.map(() => 'major' as const)
+    : reference.map((chord, i) => {
+      if (!answer[i]) return 'missing' as const
+      return correctionLevel(answer[i], chord) ?? (practice ? 'correct' : undefined)
+    })
+  return { answer, reference, hasExtra, levels }
 }
 
 export function playbackVersion(chart: Chart, reveal: boolean): Chart {

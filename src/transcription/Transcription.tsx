@@ -512,26 +512,29 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     aria-keyshortcuts="C" title="Toggle metronome (C)" aria-pressed={chart.metronome !== false}
     onClick={() => toggleMetronome(chart.metronome === false)}>Metronome</button>
   const grades = bar?.referenceText !== undefined && !draftError ? barVersions(bar).levels : []
-  const grade = bar && ungraded(bar) ? 'ungraded' : grades.includes('major') ? 'major' : grades.includes('minor') ? 'minor' : grades[0]
+  const grade = bar && ungraded(bar) ? 'ungraded' : grades.includes('major') ? 'major' : grades.includes('minor') ? 'minor' : grades.includes('missing') ? 'missing' : grades[0]
   const gradeLabel = (level: string) => level === 'ungraded' ? 'Ungraded · No chord reference'
-    : level === 'correct' ? 'Correct' : `${level} correction`
+    : level === 'missing' ? 'Missing chord' : level === 'correct' ? 'Correct' : `${level} correction`
   const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
-    const { answer, reference, resized, levels } = barVersions(item)
+    const { answer, reference, hasExtra, levels } = barVersions(item)
     const key = keys[barIndex]
     const shown = showCorrections ? reference : answer
+    const missing = !showCorrections && levels.length > answer.length
     return <span className="tx-bar-entries" aria-hidden={hidden || undefined}>
       {(barIndex === 0 || item.keyOffset !== undefined) && <strong className="tx-key-change">1={KEYS[key]}</strong>}
-      {resized && showCorrections && <del>{answer.map(c => chordLabel(c, mode, key)).join(' ') || '—'} </del>}
+      {hasExtra && showCorrections && <del>{answer.map(c => chordLabel(c, mode, key)).join(' ') || '—'} </del>}
       {shown.length ? shown.map((value, index) => {
         const prior = answer[index]
-        const level = ungraded(item) ? 'ungraded' : resized ? 'major' : levels[index]
+        const level = ungraded(item) ? 'ungraded' : hasExtra ? 'major' : levels[index]
         return <span key={item.chords[index]?.id ?? index} className={playback.chordId === (item.chords[index]?.id ?? `${item.id}-original-${index}`) ? 'is-sounding' : ''}>
           {index > 0 && ' '}
-          {showCorrections && (level === 'minor' || level === 'major') && prior && !resized && <del>{chordLabel(prior, mode, key)} </del>}
+          {showCorrections && (level === 'minor' || level === 'major') && prior && !hasExtra && <del>{chordLabel(prior, mode, key)} </del>}
           <span title={level && gradeLabel(level)} className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
         </span>
-      }) : <span className={resized ? 'tx-major' : ungraded(item) ? 'tx-blank tx-ungraded' : 'tx-blank'}
+      }) : !missing && <span className={hasExtra ? 'tx-major' : ungraded(item) ? 'tx-blank tx-ungraded' : 'tx-blank'}
         title={ungraded(item) ? gradeLabel('ungraded') : undefined}>—</span>}
+      {missing && levels.slice(answer.length).map((_, i) =>
+        <span key={i} className="tx-missing" title="Missing chord" aria-label="Missing chord">?</span>)}
     </span>
   }
   return <main className="transcription content" inert={importing}>
