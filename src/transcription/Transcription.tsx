@@ -449,13 +449,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     </button>
   </div>
   const saveStatus = <span className="tx-save-status" role="status">{status === 'saved' ? 'Saved on server' : status === 'saving' ? 'Saving…' : 'Not saved'}</span>
-  const metronome = chart && <label className="tx-metronome">
-    {!chart.timing && 'Metronome'}
-    <span>
-      <input aria-label="Metronome" aria-keyshortcuts="C" title="Toggle metronome (C)" type="checkbox" checked={chart.metronome !== false} onChange={event => toggleMetronome(event.target.checked)} />
-      {chart.timing ? 'Metronome' : chart.metronome !== false ? 'On' : 'Off'}
-    </span>
-  </label>
+  const metronome = chart && <button className="tx-toggle tx-metronome" aria-label="Metronome"
+    aria-keyshortcuts="C" title="Toggle metronome (C)" aria-pressed={chart.metronome !== false}
+    onClick={() => toggleMetronome(chart.metronome === false)}>Metronome</button>
   const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
     const original = item.originalText === undefined ? undefined : originalChords(item.originalText)
     const key = keys[barIndex]
@@ -483,7 +479,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           {charts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
         <button aria-expanded={libraryOpen} aria-controls="tx-library"
-          onClick={() => setLibraryOpen(!libraryOpen)}>Library {libraryOpen ? '−' : '+'}</button>
+          onClick={() => setLibraryOpen(!libraryOpen)}>Library</button>
       </>}
     </header>
     <fieldset id="tx-library" className="tx-library tx-lockable" hidden={!!chart && !libraryOpen}>
@@ -540,11 +536,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
             {editing ? 'Done' : 'Edit bar'}
           </button>}
-          {reviewed && <label className="tx-review">
+          {reviewed && <button className="tx-toggle tx-review" aria-pressed={showCorrections} disabled={!!draftError}
+            onClick={() => { stopPlayback(); chooseBar(null); setShowCorrections(!showCorrections) }}>
             Show corrections
-            <input type="checkbox" role="switch" checked={showCorrections} disabled={!!draftError}
-              onChange={event => { stopPlayback(); chooseBar(null); setShowCorrections(event.target.checked) }} />
-          </label>}
+          </button>}
         </div>
         <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
           ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} aria-label={`Bar ${index + 1} editor`}>
