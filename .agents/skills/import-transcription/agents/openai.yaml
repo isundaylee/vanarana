@@ -1,4 +1,4 @@
 interface:
   display_name: "Import Transcription"
-  short_description: "Sync and review Vanarana chords against a recording"
-  default_prompt: "Use $import-transcription to synchronize this chart with the recording, review the chords and import it into my Vanarana transcription library."
+  short_description: "Map songs and import blank or partial charts with hidden chords"
+  default_prompt: "Use $import-transcription to beat-map this song, preserve any supplied answers or start blank, review every bar for hidden chord references and import it into my Vanarana transcription library."

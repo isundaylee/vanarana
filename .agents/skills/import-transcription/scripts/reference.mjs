@@ -1,0 +1,46 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const root = process.env.VANARANA_ROOT || fileURLToPath(new URL('../../../../', import.meta.url))
+const moduleUrl = file => pathToFileURL(resolve(root, 'src/transcription', file))
+const { unpack, pack } = await import(moduleUrl('package.ts'))
+const { parseBarText, barText, barVersions } = await import(moduleUrl('model.ts'))
+const [input, review, output] = process.argv.slice(2)
+if (!output || resolve(input) === resolve(output)) {
+  throw Error('Usage: node reference.mjs aligned.zip references.json new-output.zip')
+}
+const { chart, audio } = unpack(readFileSync(input))
+const references = JSON.parse(readFileSync(review, 'utf8'))
+if (!references || Array.isArray(references) || typeof references !== 'object' ||
+    Object.keys(references).length !== chart.bars.length) {
+  throw Error('Review every bar from 1 to ' + chart.bars.length + '. Use null for uncertain bars.')
+}
+const counts = { references: 0, unanswered: 0, correct: 0, minor: 0, major: 0 }
+const unresolved = []
+chart.bars.forEach((bar, i) => {
+  const number = i + 1
+  if (!Object.hasOwn(references, number)) throw Error('Missing review for bar ' + number)
+  const text = references[number]
+  if (text === null) {
+    unresolved.push(number)
+    return
+  }
+  if (typeof text !== 'string' || !text.trim()) throw Error('Expected chords or null at bar ' + number)
+  try {
+    const chords = parseBarText(text, true)
+    // Migrate a legacy correction to the learner's original answer before replacing its reference.
+    if (bar.originalText !== undefined) {
+      bar.chords = parseBarText(bar.originalText, true).map((chord, index) => ({
+        ...chord, id: bar.chords[index]?.id ?? chord.id,
+      }))
+      delete bar.originalText
+    }
+    bar.referenceText = barText({ chords })
+    counts.references++
+    if (!bar.chords.length) counts.unanswered++
+    for (const level of barVersions(bar).levels) counts[level]++
+  } catch (error) { throw Error('Bar ' + number + ': ' + error.message) }
+})
+writeFileSync(output, pack(chart, audio), { flag: 'wx' })
+console.log(chart.name, counts, 'Unresolved (left unchanged):', unresolved.join(', ') || 'none')
