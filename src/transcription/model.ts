@@ -203,6 +203,15 @@ export function barText(bar: Bar): string {
   return bar.chords.map(chord => chordLabel(chord, 'degrees', 0)).join(' ')
 }
 
+/** Inline key markers are in the source key, even during transposed playback. */
+export function parseKeyPrefix(text: string) {
+  if (!text.includes('=')) return { key: undefined, chords: text }
+  const match = /^\s*1\s*=\s*([A-Ga-g])([b#♭♯]?)(?=\s|$)/u.exec(text)
+  if (!match) throw new Error('Start the bar with a key such as 1=Eb or 1=F#, then enter chords separated by spaces.')
+  const degree = LETTERS.indexOf(match[1].toUpperCase()) + 1
+  return { key: parseDegree(match[2], String(degree)), chords: text.slice(match[0].length) }
+}
+
 export function originalChords(text: string) {
   return parseBarText(text, true, () => '')
 }

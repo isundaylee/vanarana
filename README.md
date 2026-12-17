@@ -19,7 +19,7 @@ On a plain chart, click a bar to edit its scale-degree chords. On a synchronized
 
 Enter chords such as `1 . 5/7 6m`. A dot holds a chord across slots or bars. Use `m`, `m7`, `maj7`, `m7b5`, `dim7`, `7`, `sus4`, `9` or `m9` for chord qualities and `/` for slash bass. On plain charts, filling the last bar adds eight more bars. Empty trailing blocks are trimmed automatically.
 
-**Key from bar** sets the opening key at bar 1 or changes the key from the selected bar until the next explicit change. **Continue in** removes a change. In letter notation you can temporarily transpose display and synthesized playback together. The editor always uses degrees.
+Type `1=Eb` in a bar to set its key without replacing its chords, or enter both together with `1=Eb 1 6m`. Bar 1 sets the opening key. Each change lasts until the next marker. Remove a later marker to continue in the preceding key. In letter notation you can temporarily transpose display and synthesized playback together. The editor always uses degrees.
 
 Reviewed charts start with your original chords and highlight minor bass or extension changes and major harmonic changes. **Show corrections** reveals and plays the revised chords. Editing opens the revised version of that bar even when the other answers are hidden. Your original transcription remains available.
 

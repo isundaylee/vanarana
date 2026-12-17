@@ -789,7 +789,7 @@ test('editing a key change keeps degrees, updates later audition and supports re
     await click(byLabel('Select bar 1'))
     await enter('3/#5')
     await click(byLabel('Select bar 2'))
-    await select('Key from this bar', '3')
+    await enter('1=Eb')
     await click(byLabel('Select bar 3'))
     await enter('3/#5')
     assert.equal(saved()[0].bars[1].keyOffset, 1)
@@ -806,7 +806,8 @@ test('editing a key change keeps degrees, updates later audition and supports re
     assert.deepEqual(keyMarkers(), ['1=C', '1=Db'])
     assert.ok(byLabel('Play and add Db'))
     await click(byLabel('Select bar 2'))
-    await select('Key from this bar', '')
+    assert.equal(byLabel('Bar chord text').value.trim(), '1=Eb')
+    await enter('')
     assert.equal(saved()[0].bars[1].keyOffset, undefined)
     assert.equal(byLabel('Select bar 3').textContent, 'E/G#')
   } finally { await editor.close() }
@@ -945,11 +946,10 @@ test('changing bar one leaves later explicit keys at the same pitch', async () =
   chart.bars[2].keyOffset = 1
   const editor = await mountAutoGrowthEditor([chart])
   try {
-    const key = editor.byLabel('Key from this bar')
-    await act(async () => {
-      key.value = '5'
-      key.dispatchEvent(new editor.window.Event('change', { bubbles: true }))
-    })
+    assert.equal(editor.byLabel('Key from this bar'), null)
+    await editor.click(editor.byLabel('Select bar 1'))
+    await editor.enter('1=F 5 6m')
+    assert.equal(editor.saved()[0].bars[0].chords.length, 2)
     assert.equal(editor.saved()[0].sourceKey, 5)
     assert.equal(editor.saved()[0].bars[2].keyOffset, 10)
     assert.equal(editor.byLabel('Select bar 3').querySelector('.tx-key-change').textContent, '1=Eb')
@@ -978,5 +978,28 @@ test('a paused jump moves the selection and sets the next playback start', async
     await click(document.querySelector('.tx-stop'))
     assert.equal(document.querySelector('.tx-play').textContent, 'Play from bar 4')
     assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})
+
+
+test('typing a key alone retains chords and a combined edit accepts sharps and rejects malformed keys', async () => {
+  const chart = createChart('New key')
+  chart.bars[1].chords = [{ id: 'existing', root: 7, quality: 'dominant' }]
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    await editor.click(editor.byLabel('Select bar 2'))
+    for (const text of ['1', '1=', '1=E', '1=Eb']) await editor.enter(text)
+    const bar = () => editor.saved()[0].bars[1]
+    assert.equal(bar().keyOffset, 3)
+    assert.deepEqual(bar().chords, chart.bars[1].chords)
+    await editor.enter('1=H 6m')
+    assert.equal(editor.byLabel('Bar chord text').getAttribute('aria-invalid'), 'true')
+    assert.equal(bar().keyOffset, 3)
+    await editor.enter('1=F# 1 . 6m')
+    assert.equal(bar().keyOffset, 6)
+    assert.equal(bar().chords.length, 3)
+    await editor.enter('1 . 6m')
+    assert.equal(bar().keyOffset, undefined)
+    assert.equal(bar().chords.length, 3)
   } finally { await editor.close() }
 })

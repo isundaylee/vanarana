@@ -28,8 +28,8 @@
 .tx-backups .tx-delete { color: #a34e3c; border-color: #d8b7b1; }
 .tx-backups .tx-delete:hover:enabled { background: #a34e3c; border-color: #a34e3c; color: white; }
 .tx-chart, .tx-audition { border: 1px solid var(--line); background: var(--paper); border-radius: 12px; margin-top: 14px; padding: 16px; }
-.tx-settings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 10px; margin-bottom: 12px; }
-.tx-settings.with-target { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tx-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; margin-bottom: 12px; }
+.tx-settings.with-target { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tx-settings .tx-chart-heading, .tx-settings .tx-transport { display: contents; }
 .tx-settings .tx-title { grid-column: 1 / -1; }
 .transcription .tx-settings :is(input, select, button) { height: 44px; min-height: 44px; font-family: inherit; font-size: 14px; width: 100%; }
@@ -69,7 +69,7 @@
   .tx-chart, .tx-audition { padding: 14px; }
   .tx-bars { grid-template-columns: repeat(4, minmax(0, 1fr)); }.transcription .tx-bar { font-size: 16px; padding: 9px 10px; }
   .tx-settings, .tx-settings.with-target { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .tx-settings .tx-target-key { grid-column: 1 / -1; }
+  .tx-settings:not(.with-target) label:has(> select[aria-label="Notation"]) { grid-column: 1 / -1; }
   .transcription .tx-settings :is(input, select, button) { font-size: 16px; }
 
   .tx-grid th { font-size: 9px; }.tx-grid th:first-child { width: 27px; }.tx-grid td { padding: 2px; }
@@ -119,8 +119,8 @@
 @media (min-width: 761px) {
   .transcription .tx-sync :is(button, input[type=range], .tx-metronome span) { min-height: 38px; height: 38px; }
   .transcription .tx-sync .tx-playback button { width: 38px; }
-  .tx-settings.has-recording { grid-template-columns: 1.45fr repeat(2, minmax(0, 1fr)); }
-  .tx-settings.has-recording.with-target { grid-template-columns: 1.45fr repeat(3, minmax(0, 1fr)); }
+  .tx-settings.has-recording { grid-template-columns: 2fr 1fr; }
+  .tx-settings.has-recording.with-target { grid-template-columns: 1.45fr repeat(2, minmax(0, 1fr)); }
   .tx-settings.has-recording .tx-title { grid-column: auto; }
   .tx-sync { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 4px 24px; }
   .tx-sync-heading { grid-column: 1; margin: 0; }
