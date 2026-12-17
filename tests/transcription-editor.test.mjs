@@ -870,3 +870,30 @@ test('backtick cycles recording, chords and both while preserving slider setting
     assert.equal(editor.writes.length, 0)
   } finally { await editor.close() }
 })
+
+test('review starts with hints and reveals answers without changing the library', async () => {
+  const chart = createChart()
+  chart.bars[0].originalText = '1 2m'
+  chart.bars[0].chords = [
+    { id: 'inversion', root: 0, quality: 'major', bass: 4 },
+    { id: 'replacement', root: 7, quality: 'dominant' },
+  ]
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, click, writes } = editor
+  try {
+    const toggle = document.querySelector('.tx-review input')
+    const first = () => byLabel('Select bar 1')
+    assert.equal(toggle.checked, false)
+    assert.equal(first().querySelector('.tx-minor').textContent, '1')
+    assert.equal(first().querySelector('.tx-major').textContent, '2m')
+    assert.doesNotMatch(first().textContent, /1\/3|57/)
+    await click(first())
+    assert.equal(byLabel('Bar chord text'), null)
+    await click(toggle)
+    assert.equal(first().querySelector('.tx-minor').textContent, '1/3')
+    assert.equal(first().querySelector('.tx-major').textContent, '57')
+    await click(toggle)
+    assert.doesNotMatch(first().textContent, /1\/3|57/)
+    assert.equal(writes.length, 0)
+  } finally { await editor.close() }
+})
