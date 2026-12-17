@@ -28,6 +28,8 @@ export interface MelodyNote {
 export interface Bar {
   id: string
   originalText?: string
+  /** In practice bars, chords are the learner's editable answer. Missing means ungraded. */
+  referenceText?: string
   chords: Chord[]
   melody?: MelodyNote[]
   /** From this bar onward, semitones above the chart tonic. Zero restores it. */
@@ -231,6 +233,29 @@ export function correctionLevel(original: Chord | undefined, current: Chord | un
   if (original.quality !== current.quality || (original.bass ?? original.root) !== (current.bass ?? current.root)) return 'minor'
 }
 
+/** Old reviews store the correction in chords. Practice charts keep the reference separate. */
+export function barVersions(bar: Bar) {
+  const practice = bar.referenceText !== undefined
+  const answer = bar.originalText === undefined ? bar.chords : originalChords(bar.originalText)
+  const reference = bar.referenceText === undefined ? bar.chords : originalChords(bar.referenceText)
+  const graded = practice ? answer.length > 0 : bar.originalText !== undefined
+  const resized = graded && answer.length !== reference.length
+  const levels = !graded ? [] : answer.map((chord, i) =>
+    resized ? 'major' : correctionLevel(chord, reference[i]) ?? (practice ? 'correct' : undefined))
+  return { answer, reference, resized, levels }
+}
+
+export function playbackVersion(chart: Chart, reveal: boolean): Chart {
+  return { ...chart, bars: chart.bars.map(bar => {
+    const text = reveal ? bar.referenceText : bar.originalText
+    if (text === undefined) return bar
+    const chords = originalChords(text).map((chord, index) => ({
+      ...chord, id: bar.chords[index]?.id ?? `${bar.id}-original-${index}`,
+    }))
+    return { ...bar, chords }
+  }) }
+}
+
 function parseDegree(accidental: string, degree: string): number {
   const offset = accidental === 'b' || accidental === '♭' ? -1 : accidental === '#' || accidental === '♯' ? 1 : 0
   return (NATURAL_PITCHES[Number(degree) - 1] + offset + 12) % 12
@@ -313,6 +338,11 @@ function validateCharts(value: unknown): Chart[] {
       if (inputBar.originalText !== undefined) {
         bar.originalText = boundedText(inputBar.originalText, `${barLabel} original chords`, 4096)
         originalChords(bar.originalText)
+      }
+      if (inputBar.referenceText !== undefined) {
+        if (bar.originalText !== undefined) throw new Error(`${barLabel} cannot contain both original and reference text.`)
+        bar.referenceText = boundedText(inputBar.referenceText, `${barLabel} reference chords`, 4096)
+        originalChords(bar.referenceText)
       }
       if (inputBar.keyOffset !== undefined) bar.keyOffset = pitchClass(inputBar.keyOffset, `${barLabel} key offset`)
       if (inputBar.newRow !== undefined) {

@@ -140,7 +140,12 @@
   .transcription .tx-chart-info:has(.tx-review) .tx-edit-chart { margin: 0 auto 0 0; }
 }
 .tx-chart del { color: var(--muted); font-size: .85em; }
-.tx-chart .tx-minor, .tx-chart .tx-major { padding: 1px 3px; border-radius: 3px; font-weight: 700; }
+.tx-chart .tx-correct, .tx-chart .tx-minor, .tx-chart .tx-major { padding: 1px 3px; border-radius: 3px; font-weight: 700; }
+.tx-chart .tx-correct { background: #d8efdd; color: #165634; }
+.tx-chart .tx-correct::after { content: ' ✓'; font-size: .8em; }
+.tx-bar textarea[data-grade=correct] { box-shadow: inset 0 -4px #34805a; }
+.tx-bar textarea[data-grade=minor] { box-shadow: inset 0 -4px #d4a035; }
+.tx-bar textarea[data-grade=major] { box-shadow: inset 0 -4px #bb4252; }
 .tx-chart .tx-minor { color: #704509; background: #ffedbe; border-bottom: 2px dotted; }
 .tx-chart .tx-major { color: #872735; background: #ffdedf; border-bottom: 2px solid; }
 .tx-bar-entries > span:has(del) { white-space: normal; }

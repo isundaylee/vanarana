@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  correctionLevel, originalChords, QUALITIES, KEYS, STORAGE_VERSION, MAX_IMPORT_CHARACTERS,
+  barVersions, playbackVersion, correctionLevel, originalChords, QUALITIES, KEYS, STORAGE_VERSION, MAX_IMPORT_CHARACTERS,
   MAX_CHARTS, MAX_BARS_PER_CHART, MAX_CHORDS_PER_BAR,
   MAX_MELODY_NOTES_PER_BAR, MAX_MELODY_DURATION_BEATS,
   makeId, createChart, degreeName, noteName, chordLabel, chordMidi,
@@ -331,5 +331,25 @@ test('review preserves the original and compares harmony independently of spelli
     ['minor', 'minor', 'minor', undefined, 'major', 'major', 'major'])
   assert.deepEqual(chordMidi(parseBarText('1maj7')[0], 0), [60, 64, 67, 71])
   chart.bars[0].originalText = 'invalid'
+  assert.throws(() => serializeCharts([chart]))
+})
+
+test('practice answers, unknowns and hidden references survive a round trip independently', () => {
+  const chart = createChart()
+  chart.bars[0].referenceText = '4maj7 5/7 6m'
+  chart.bars[1].referenceText = '1'
+  chart.bars[2].chords = parseBarText('4')
+  assert.deepEqual(barVersions(chart.bars[0]).levels, [])
+  chart.bars[0].chords = parseBarText('4 5/7 1')
+  const [saved] = parseCharts(serializeCharts([chart]))
+  assert.deepEqual(barVersions(saved.bars[0]).levels, ['minor', 'correct', 'major'])
+  assert.deepEqual(barVersions(saved.bars[2]).levels, [])
+  assert.deepEqual(playbackVersion(saved, true).bars.map(barText), ['4maj7 5/7 6m', '1', '4', ''])
+  assert.deepEqual(playbackVersion(saved, false).bars.map(barText), ['4 5/7 1', '', '4', ''])
+  assert.equal(saved.bars[1].chords.length, 0)
+  chart.bars[1].originalText = '2'
+  assert.throws(() => serializeCharts([chart]), /both original and reference/)
+  chart.bars[1].originalText = undefined
+  chart.bars[1].referenceText = 'not a chord'
   assert.throws(() => serializeCharts([chart]))
 })

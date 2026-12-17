@@ -1172,3 +1172,42 @@ test('Space returns to the last seek point while the transport still pauses and 
     assert.equal(starts.at(-1), 6)
   } finally { await editor.close() }
 })
+
+test('empty practice bars hide the answer, grade as typed and retain the attempt after reveal', async () => {
+  const chart = createChart('Practice')
+  chart.bars[0].referenceText = '4maj7'
+  chart.bars[1].referenceText = '5/7'
+  chart.bars[2].referenceText = '1'
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, click, enter, saved } = editor
+  const field = () => byLabel('Bar chord text')
+  const edit = () => click(document.querySelector('.tx-edit-chart'))
+  const reveal = () => click(document.querySelector('.tx-review'))
+  try {
+    assert.equal(document.querySelectorAll('.tx-bars .tx-blank').length, 4)
+    assert.equal(document.querySelectorAll('.tx-bars .tx-major').length, 0)
+    assert.doesNotMatch(document.querySelector('.tx-bars').textContent, /4maj7|5\/7/)
+    await edit()
+    assert.equal(field().value, '')
+    await enter('1')
+    assert.equal(field().dataset.grade, 'major')
+    await enter('4')
+    assert.equal(field().dataset.grade, 'minor')
+    await enter('4maj7')
+    assert.equal(field().dataset.grade, 'correct')
+    await edit()
+    assert.ok(byLabel('Select bar 1').querySelector('.tx-correct'))
+    await click(byLabel('Select bar 2'))
+    await edit()
+    await enter('5')
+    await edit()
+    await reveal()
+    assert.equal(byLabel('Select bar 2').querySelector('.tx-minor').textContent, '5/7')
+    assert.equal(byLabel('Select bar 3').textContent, '1')
+    assert.ok(!byLabel('Select bar 3').querySelector('.tx-major'))
+    await editor.reload()
+    assert.equal(byLabel('Select bar 2').textContent, '5')
+    assert.equal(saved()[0].bars[1].referenceText, '5/7')
+    assert.equal(saved()[0].bars[2].chords.length, 0)
+  } finally { await editor.close() }
+})
