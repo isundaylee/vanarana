@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
-import { originalChords, correctionLevel, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseKeyPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
+import { originalChords, correctionLevel, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
 import { Autosave, fetchRecording, loadLibrary, type SaveStatus } from './library'
@@ -71,7 +71,7 @@ function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   let empty = 0
   for (let index = end - 1; index >= 0; index--) {
     const bar = chart.bars[index]
-    if (bar.originalText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.section || bar.time) break
+    if (bar.originalText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.section || bar.time) break
     empty++
   }
   const protectedIndex = chart.bars.findIndex(bar => bar.id === protectedId)
@@ -304,7 +304,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       })
       if (!bars.length && selectedBar === emptyBarId) {
         const first = fn({ id: emptyBarId, chords: [] })
-        if (first.chords.length || openingKey !== undefined) bars.push(first)
+        if (first.chords.length || first.newRow || openingKey !== undefined) bars.push(first)
       }
       return trimTrailingBars({ ...current, sourceKey, bars }, selectedBar)
     })
@@ -359,13 +359,13 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const editBarText = (text: string) => {
     setDraft(text)
     try {
-      const { key: marker, chords } = parseKeyPrefix(text)
-      // A bare key is a command. Typing its initial "1" may already have
+      const { newRow, key: marker, chords } = parseBarPrefix(text)
+      // A bare prefix is a command. Typing its initial "1" may already have
       // replaced the selected chord text, so use the pre-edit chords.
-      const entries = marker !== undefined && !chords.trim() ? priorChords.current : parseBarText(chords, !!chart?.timing)
+      const entries = (newRow || marker !== undefined) && !chords.trim() ? priorChords.current : parseBarText(chords, !!chart?.timing)
       const opening = selectedIndex === 0
       const saved = updateBar(current => {
-        const next = { ...current, chords: entries }
+        const next = { ...current, chords: entries, newRow: newRow || undefined }
         if (marker !== undefined && !opening) next.keyOffset = (marker - chart!.sourceKey + 12) % 12
         else if (!opening || marker !== undefined) delete next.keyOffset
         return next
@@ -552,7 +552,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
           {chart.timing && saveStatus}
           {explicitEdit && <button className="tx-edit-chart"
-            title={editing ? 'Finish editing' : 'Double-click a bar to edit chords or set a key with 1=Eb'}
+            title={editing ? 'Finish editing' : 'Double-click a bar to edit chords. Prefix with ^ for a new row or 1=Eb for a key change.'}
             onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
             {editing ? 'Done' : 'Edit bar'}
           </button>}
@@ -562,10 +562,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           </button>}
         </div>
         <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
-          ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} aria-label={`Bar ${index + 1} editor`}>
+          ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} aria-label={`Bar ${index + 1} editor`}>
               {renderEntries(item, index, true)}
               <textarea ref={focusEditor} aria-label="Bar chord text" aria-describedby={`tx-inline-help${draftError ? ' tx-text-error' : ''}`} aria-invalid={Boolean(draftError)}
-                value={draft ?? (item.keyOffset === undefined ? '' : `1=${KEYS[(chart.sourceKey + item.keyOffset) % 12]} `) + barText(item)} onInput={event => editBarText(event.currentTarget.value)} rows={1} maxLength={4096} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+                value={draft ?? (item.newRow ? '^ ' : '') + (item.keyOffset === undefined ? '' : `1=${KEYS[(chart.sourceKey + item.keyOffset) % 12]} `) + barText(item)} onInput={event => editBarText(event.currentTarget.value)} rows={1} maxLength={4096} spellCheck={false} autoCapitalize="off" autoCorrect="off"
                 placeholder="1 . 5/7 6m" onKeyDown={event => {
                   if (event.nativeEvent.isComposing) return
                   if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
@@ -579,7 +579,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
                   if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Escape') { event.preventDefault(); chooseBar(null) }
                 }} />
             </div>
-          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id}
+          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
               title={`Bar ${index + 1} · Double-click to edit`}
               onDoubleClick={() => chooseBar(item.id, true)}
@@ -587,7 +587,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={event => clickBar(item, index, event.detail)}>
               {renderEntries(item, index)}
             </button>)}</div>
-        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with 1=Eb to change key from this bar. A dot holds the previous chord. Tab moves forward, Shift+Tab moves back. Enter to finish.</p>
+        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with ^ for a new row, then optionally 1=Eb to change key. A dot holds the previous chord. Tab moves forward, Shift+Tab moves back. Enter to finish.</p>
         {draftError && <p id="tx-text-error" className="tx-text-error" role="alert">{draftError} Last valid bar unchanged.<button onClick={clearDraft}>Discard unfinished edit</button></p>}
       </section>
     </> : <div className="tx-welcome"><h2>Start with a song title</h2><p>Create a transcription above, or audition chords below.</p></div>}

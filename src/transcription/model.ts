@@ -32,6 +32,7 @@ export interface Bar {
   melody?: MelodyNote[]
   /** From this bar onward, semitones above the chart tonic. Zero restores it. */
   keyOffset?: number
+  newRow?: boolean
   section?: string
   time?: string
 }
@@ -204,12 +205,15 @@ export function barText(bar: Bar): string {
 }
 
 /** Inline key markers are in the source key, even during transposed playback. */
-export function parseKeyPrefix(text: string) {
-  if (!text.includes('=')) return { key: undefined, chords: text }
+export function parseBarPrefix(input: string) {
+  let text = input.trimStart()
+  const newRow = text.startsWith('^')
+  if (newRow) text = text.slice(1)
+  if (!text.includes('=')) return { newRow, key: undefined, chords: text }
   const match = /^\s*1\s*=\s*([A-Ga-g])([b#♭♯]?)(?=\s|$)/u.exec(text)
   if (!match) throw new Error('Start the bar with a key such as 1=Eb or 1=F#, then enter chords separated by spaces.')
   const degree = LETTERS.indexOf(match[1].toUpperCase()) + 1
-  return { key: parseDegree(match[2], String(degree)), chords: text.slice(match[0].length) }
+  return { newRow, key: parseDegree(match[2], String(degree)), chords: text.slice(match[0].length) }
 }
 
 export function originalChords(text: string) {
@@ -311,6 +315,10 @@ function validateCharts(value: unknown): Chart[] {
         originalChords(bar.originalText)
       }
       if (inputBar.keyOffset !== undefined) bar.keyOffset = pitchClass(inputBar.keyOffset, `${barLabel} key offset`)
+      if (inputBar.newRow !== undefined) {
+        if (typeof inputBar.newRow !== 'boolean') throw new Error(`${barLabel} newRow must be a boolean.`)
+        if (inputBar.newRow) bar.newRow = true
+      }
       if (inputBar.section !== undefined) bar.section = boundedText(inputBar.section, `${barLabel} section`, 120)
       if (inputBar.time !== undefined) bar.time = boundedText(inputBar.time, `${barLabel} time`, 32)
       bar.chords = list(inputBar.chords, `${barLabel} chords`, MAX_CHORDS_PER_BAR).map((chordValue, chordIndex) => {

@@ -614,8 +614,30 @@ test('a legacy zero-bar chart offers an editable blank cell without manual contr
   } finally { await editor.close() }
 })
 
-test('automatic trimming preserves otherwise empty bars with legacy section or timing metadata', async () => {
-  for (const metadata of [{ section: 'Legacy coda' }, { time: '1:24' }]) {
+test('inline row breaks survive editing and reload without inserting timed bars', async () => {
+  const chart = createChart('Short rows')
+  chart.timing = { version: 1, title: 'Study', url: '', duration: 8, end: 8,
+    bars: chart.bars.map((bar, i) => ({ id: bar.id, start: i * 2 })) }
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, enter, window } = editor
+  const edit = () => act(async () => byLabel('Select bar 3').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true })))
+  try {
+    await edit()
+    await enter('^6m')
+    assert.equal(byLabel('Bar 3 editor').dataset.newRow, 'true')
+    await enter('^ 1=Eb 6m')
+    await editor.reload()
+    assert.equal(byLabel('Select bar 3').dataset.newRow, 'true')
+    await edit()
+    assert.equal(byLabel('Bar chord text').value, '^ 1=Eb 6m')
+    await enter('1=Eb 6m')
+    assert.equal(editor.saved()[0].bars[2].newRow, undefined)
+    assert.deepEqual(editor.saved()[0].timing.bars, chart.timing.bars)
+  } finally { await editor.close() }
+})
+
+test('automatic trimming preserves otherwise empty bars with layout or legacy metadata', async () => {
+  for (const metadata of [{ section: 'Legacy coda' }, { time: '1:24' }, { newRow: true }]) {
     const chart = chartWithBarCount('Keep legacy metadata', 24)
     Object.assign(chart.bars[23], metadata)
     const editor = await mountAutoGrowthEditor([chart])
