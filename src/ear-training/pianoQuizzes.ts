@@ -1,7 +1,7 @@
 import { shuffledStudies } from './round'
 
 // Fixed piano voicings in C. Each column is one comparison set, including
-// the corresponding ending for both versions of the progression.
+// the corresponding ending for all three versions of the progression.
 type Voicings = [number[], number[], number[], number[]]
 type Choice = { label: string; voicings: Voicings; hint: string }
 export type PianoQuiz = {
@@ -12,7 +12,7 @@ export type PianoQuiz = {
 
 export const pianoQuizzes: Record<string, PianoQuiz> = {
   '5-over-7-vs-7m7b5': {
-    prompt: 'Which progression did you hear?',
+    prompt: 'Which chord starts the progression?',
     choices: [
       {
         label: '5/7 → 37 → 6m',
@@ -22,7 +22,12 @@ export const pianoQuizzes: Record<string, PianoQuiz> = {
       {
         label: '7m7♭5 → 37 → 6m',
         voicings: [[47, 53, 57, 62], [47, 50, 53, 57], [47, 57, 62, 65], [47, 53, 62, 69]],
-        hint: 'Listen for the tritone between scale degrees 7 and 4. The first chord also contains degree 6.',
+        hint: 'Scale degree 4 forms a diminished fifth with the bass. Compare it with the higher fifth in 7m7.',
+      },
+      {
+        label: '7m7 → 37 → 6m',
+        voicings: [[47, 54, 57, 62], [47, 50, 54, 57], [47, 57, 62, 66], [47, 54, 62, 69]],
+        hint: 'Listen for ♯4, a perfect fifth above the bass. It sits a half step higher than the fifth in 7m7♭5.',
       },
     ],
     // E7 → Am
@@ -85,10 +90,25 @@ const shifts = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
 export function questions(quiz: PianoQuiz) {
   const keys = shuffledStudies(shifts)
   const voicings = [0, 1, 2, 3]
-  const choices = quiz.resolution.length
-    ? quiz.choices.flatMap(choice => voicings.map(voicing => ({ ...choice, voicing })))
-    : shuffledStudies(quiz.choices).map((choice, i) => ({ ...choice, voicing: i % voicings.length }))
-  return shuffledStudies(choices).map((choice, i) => ({ ...choice, shift: keys[i] }))
+  if (!quiz.resolution.length) {
+    const choices = shuffledStudies(quiz.choices).map((choice, i) => ({ ...choice, voicing: i % voicings.length }))
+    return shuffledStudies(choices).map((choice, i) => ({ ...choice, shift: keys[i] }))
+  }
+
+  // Use every opening in every voicing once, each in a different key.
+  const choices = shuffledStudies(quiz.choices)
+  const first = voicings.flatMap(voicing => shuffledStudies(choices).map(choice => ({ ...choice, voicing })))
+    .map((choice, i) => ({ ...choice, shift: keys[i] }))
+
+  // Revisit eight keys with a different voicing. Rotate the omitted choice
+  // so the three openings occur 6, 7 and 7 times in a 20-question round.
+  const extra = voicings.flatMap((voicing, i) => {
+    const other = (voicing + 1) % voicings.length
+    const available = shuffledStudies(first.filter(q => q.voicing === other))
+    return shuffledStudies(choices.filter((_, j) => j !== i % choices.length))
+      .map((choice, j) => ({ ...choice, voicing, shift: available[j].shift }))
+  })
+  return shuffledStudies([...first, ...extra])
 }
 
 export function phrase(quiz: PianoQuiz, choice: Choice, { shift, voicing }: Context) {

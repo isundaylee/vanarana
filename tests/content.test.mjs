@@ -28,19 +28,23 @@ test('instrument manifest matches the bundled recordings', () => {
   assert.deepEqual(Object.values(samples).sort(), paths.sort())
 })
 
-test('piano rounds use eight distinct keys and four voicings without tying answers to a key', () => {
+test('piano rounds balance answers and vary the key and voicing', () => {
   for (const quiz of Object.values(pianoQuizzes)) {
     const round = questions(quiz)
-    assert.equal(round.length, 8)
-    assert.equal(new Set(round.map(q => q.shift)).size, 8)
+    const progression = quiz.resolution.length > 0
+    assert.equal(round.length, progression ? 20 : 8)
+    assert.equal(new Set(round.map(q => q.shift)).size, progression ? 12 : 8)
+    assert.equal(new Set(round.map(q => q.shift + '/' + q.voicing)).size, round.length)
+    const counts = quiz.choices.map(choice => round.filter(q => q.label === choice.label).length)
+    assert.deepEqual(counts.sort(), progression ? [6, 7, 7] : Array(8).fill(1))
     assert.equal(new Set(round.map(q => q.voicing)).size, 4)
-    assert.equal(new Set(round.map(q => q.label + '/' + q.voicing)).size, 8)
+    assert.equal(new Set(round.map(q => q.label + '/' + q.voicing)).size, progression ? 12 : 8)
   }
 })
 
 test('piano comparisons preserve bass, chord tones and shared resolution in every context', () => {
   const pitchClasses = [
-    [[2, 7, 11], [2, 5, 9, 11]],
+    [[2, 7, 11], [2, 5, 9, 11], [2, 6, 9, 11]],
     [[0, 4, 7, 10], [0, 2, 4, 7, 10], [0, 1, 4, 7, 10], [0, 3, 4, 7, 10],
       [0, 4, 6, 7, 10], [0, 4, 7, 8, 10], [0, 1, 4, 8, 10], [0, 3, 4, 8, 10]],
   ]

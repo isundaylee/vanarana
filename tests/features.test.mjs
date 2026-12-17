@@ -257,16 +257,19 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
     assert.equal(document.querySelector('.ear-answer').disabled, true)
     await click('.ear-play')
     assert.equal(audio.sources.length, 12)
-    for (let i = 0; i < 8; i++) {
+    assert.deepEqual([...document.querySelectorAll('.ear-answer')].map(button => button.textContent),
+      ['5/7 → 37 → 6m', '7m7♭5 → 37 → 6m', '7m7 → 37 → 6m'])
+    for (let i = 0; i < 20; i++) {
       await click('.ear-answer')
       const score = document.querySelector('.ear-meta').textContent
       await click('.ear-answer:last-child')
       assert.equal(document.querySelector('.ear-meta').textContent, score)
       await click('.ear-primary')
     }
-    assert.equal(document.querySelector('.ear-score').textContent, '4 / 8')
+    const score = document.querySelector('.ear-score').textContent
+    assert.match(score, /^[67] \/ 20$/)
     await click('.ear-primary')
-    assert.match(document.querySelector('.ear-meta').textContent, /1 \/ 4/)
+    assert.equal(document.querySelector('.ear-meta span').textContent, 'Question 1 / ' + (20 - parseInt(score)))
     await click('.ear-play')
     await act(async () => {
       window.location.hash = '#quizzes'
