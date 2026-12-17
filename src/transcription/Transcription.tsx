@@ -79,6 +79,14 @@ function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   return end === chart.bars.length ? chart : { ...chart, bars: chart.bars.slice(0, end) }
 }
 
+const chartHash = (id: string) => id ? `#transcription/${encodeURIComponent(id)}` : '#transcription'
+const linkedChart = (charts: Chart[]) => charts.find(item => chartHash(item.id) === window.location.hash)
+
+function updateChartLink(id: string) {
+  const hash = chartHash(id)
+  if (window.location.hash !== hash) window.history.replaceState(window.history.state, '', hash)
+}
+
 type Props = { active: boolean; saveDelay?: number }
 
 export default function Transcription(props: Props) {
@@ -106,7 +114,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     autosave.queue(next)
     updateCharts(next)
   }, [autosave])
-  const [chartId, setChartId] = useState(initial.charts[0]?.id ?? '')
+  const [chartId, setChartId] = useState(() => linkedChart(initial.charts)?.id ?? initial.charts[0]?.id ?? '')
   // The last playback start survives edits and pauses until a new cue is chosen.
   const [cue, setCue] = useState<{ index: number; seconds?: number }>()
   const [selectedBar, setSelectedBar] = useState<string | null>(null)
@@ -363,7 +371,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     setSelectedBar(id); clearDraft()
   }
   const chooseChart = (id: string) => {
-    if (!canLeaveDraft()) return
+    if (!canLeaveDraft()) return updateChartLink(chartId)
     setEditing(false)
     setCue(undefined)
     setLibraryOpen(false)
@@ -372,6 +380,21 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     sync.current?.dispose()
     sync.current = null
   }
+  useEffect(() => {
+    if (active) updateChartLink(chartId)
+  }, [active, chartId])
+  const followChartLink = useEffectEvent(() => {
+    const hash = window.location.hash
+    if (hash !== '#transcription' && !hash.startsWith('#transcription/')) return
+    const linked = linkedChart(charts)
+    if (linked && linked.id !== chartId) chooseChart(linked.id)
+    else updateChartLink(chartId)
+  })
+  useEffect(() => {
+    const navigate = () => followChartLink()
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
   const editBarText = (text: string) => {
     setDraft(text)
     try {

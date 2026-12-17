@@ -1224,3 +1224,28 @@ test('empty practice bars hide the answer, grade as typed and retain the attempt
     assert.equal(byLabel('Select bar 4').textContent, '2m')
   } finally { await editor.close() }
 })
+
+test('song links survive refresh and follow direct links without writing the library', async () => {
+  const charts = [createChart('First'), createChart('Second')]
+  const editor = await mountAutoGrowthEditor(charts)
+  const { window, byLabel } = editor
+  const selected = () => byLabel('Transcriptions')
+  try {
+    await act(async () => {
+      selected().value = charts[1].id
+      selected().dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    assert.equal(window.location.hash, '#transcription/' + charts[1].id)
+    await editor.reload()
+    assert.equal(selected().value, charts[1].id)
+    await act(async () => {
+      window.history.replaceState(null, '', '#transcription/' + charts[0].id)
+      window.dispatchEvent(new window.HashChangeEvent('hashchange'))
+    })
+    assert.equal(selected().value, charts[0].id)
+    window.history.replaceState(null, '', '#transcription/missing')
+    await editor.reload()
+    assert.equal(window.location.hash, '#transcription/' + charts[0].id)
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})

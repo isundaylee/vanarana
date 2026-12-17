@@ -9,7 +9,7 @@ import './features.css'
 const picardyQuiz = quizCategories[0].quizzes[0]
 const currentFeature = () => {
   const hash = window.location.hash
-  if (hash === '#transcription') return 'transcription'
+  if (hash === '#transcription' || hash.startsWith('#transcription/')) return 'transcription'
   if (hash === '#ear-training' || hash === picardyQuiz.href) return 'ear-training'
   if (hash === '#quizzes' || hash.startsWith('#quizzes/')) return 'quizzes'
   return 'chords'
