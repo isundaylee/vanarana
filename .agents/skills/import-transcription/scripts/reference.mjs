@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = process.env.VANARANA_ROOT || fileURLToPath(new URL('../../../../', import.meta.url))
 const moduleUrl = file => pathToFileURL(resolve(root, 'src/transcription', file))
 const { unpack, pack } = await import(moduleUrl('package.ts'))
-const { parseBarText, barText, barVersions, barKeys, chordMidi } = await import(moduleUrl('model.ts'))
+const { parseBarText, barText, barVersions, barKeys, qualityDefinition } = await import(moduleUrl('model.ts'))
 const challenge = process.argv[2] === '--challenge'
 const args = process.argv.slice(challenge ? 3 : 2)
 const [input, review, output] = args
@@ -40,11 +40,14 @@ chart.bars.forEach((bar, i) => {
   try {
     const chords = parseBarText(text, true)
     chords.forEach((chord, slot) => {
-      const tones = chordMidi({ ...chord, bass: undefined }, keys[i])
-      const [root, third] = tones
+      const quality = qualityDefinition(chord.quality)
+      const root = (keys[i] + chord.root) % 12
+      const third = !chord.hold && quality.third !== undefined ? root + quality.third : undefined
       if (!chord.hold) {
-        sounding = chordMidi(chord, keys[i])
-        dominant = chord.quality.startsWith('dominant') ? tones : undefined
+        // Audit all written tones, even when the piano omits one for clarity.
+        const tones = quality.intervals.map(interval => root + interval)
+        sounding = chord.bass === undefined ? tones : [...tones, keys[i] + chord.bass]
+        dominant = quality.dominant ? tones : undefined
       }
       if (!challenge && !dominant && ![3, 4].includes(third - root)) return
       checks.push({
