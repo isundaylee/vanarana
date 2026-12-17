@@ -1,5 +1,5 @@
 /** Roots and slash basses are semitones relative to the chart's tonic. */
-export type Quality = 'major' | 'minor' | 'half-diminished' | 'diminished7' | 'dominant' | 'sus4' | 'dominant9' | 'dominantFlat9' | 'dominantSharp9' | 'dominantSharp11' | 'dominantFlat13' | 'minor9' | 'minor7' | 'major7'
+export type Quality = 'major' | 'minor' | 'half-diminished' | 'diminished7' | 'dominant' | 'sus4' | 'dominant9' | 'dominant13' | 'dominantFlat9' | 'dominantSharp9' | 'dominantSharp11' | 'dominantFlat13' | 'minor9' | 'minor7' | 'major7'
 
 export interface Chord {
   id: string
@@ -80,6 +80,7 @@ const chartQualities: QualityDefinition[] = [
   { id: 'minor7', label: 'Minor seventh', suffix: 'm7', intervals: [0, 3, 7, 10] },
   { id: 'sus4', label: 'Suspended fourth', suffix: 'sus4', intervals: [0, 5, 7] },
   { id: 'dominant9', label: 'Dominant ninth', suffix: '9', intervals: [0, 4, 7, 10, 14] },
+  { id: 'dominant13', label: 'Dominant thirteenth', suffix: '13', intervals: [0, 4, 7, 10, 21] },
   { id: 'dominantFlat9', label: 'Dominant seventh flat ninth', suffix: '7b9', intervals: [0, 4, 7, 10, 13] },
   { id: 'dominantSharp9', label: 'Dominant seventh sharp ninth', suffix: '7#9', intervals: [0, 4, 7, 10, 15] },
   { id: 'dominantSharp11', label: 'Dominant seventh sharp eleventh', suffix: '7#11', intervals: [0, 4, 7, 10, 18] },
@@ -185,7 +186,7 @@ export function parseBarText(text: string, preserveSpelling = false, newId = mak
     const quality = match && QUALITY_BY_SUFFIX.get(match[3].replace('♭', 'b').replace('♯', '#'))
     if (!match || !quality) {
       const label = token.length > 32 ? `${token.slice(0, 32)}…` : token
-      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality (m, m7, maj7, m7b5, dim7, 7, 7b9, 7#9, 7#11, 7b13, sus4, 9, m9), a slash bass, or . to hold.`)
+      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality (m, m7, maj7, m7b5, dim7, 7, 7b9, 7#9, 7#11, 7b13, sus4, 9, 13, m9), a slash bass, or . to hold.`)
     }
     const chord: Chord = {
       id: newId(),

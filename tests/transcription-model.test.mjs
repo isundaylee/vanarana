@@ -375,3 +375,14 @@ test('altered dominants round-trip, play the specified tension and grade it as a
   })
   for (const invalid of ['57b', '57#', '57#1', '57b11']) assert.throws(() => parseBarText(invalid))
 })
+
+test('dominant thirteenths play the natural extension and grade seventh-only answers as minor', () => {
+  const study = createChart('Thirteenths')
+  study.bars[0].referenceText = '513 513 513'
+  study.bars[0].chords = parseBarText('513 57 57b13')
+  const bar = parseCharts(serializeCharts([study]))[0].bars[0]
+  assert.equal(barText(bar), '513 57 57b13')
+  assert.equal(chordLabel(bar.chords[0], 'letters', 0), 'G13')
+  assert.deepEqual(chordMidi(bar.chords[0], 0), [67, 71, 74, 77, 88])
+  assert.deepEqual(barVersions(bar).levels, ['correct', 'minor', 'minor'])
+})
