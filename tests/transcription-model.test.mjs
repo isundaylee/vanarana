@@ -353,3 +353,23 @@ test('practice answers, unknowns and hidden references survive a round trip inde
   chart.bars[1].referenceText = 'not a chord'
   assert.throws(() => serializeCharts([chart]))
 })
+
+test('altered dominants round-trip, play the specified tension and grade it as a minor difference', () => {
+  const chords = parseBarText('57b9 57#9 57♯11 57♭13/7')
+  const text = '57b9 57#9 57#11 57b13/7'
+  assert.equal(barText({ chords }), text)
+  assert.deepEqual(chords.map(c => chordLabel(c, 'letters', 0)), ['G7b9', 'G7#9', 'G7#11', 'G7b13/B'])
+  const study = createChart('Alterations')
+  study.bars[0].chords = chords
+  study.bars[0].referenceText = text
+  const bar = parseCharts(serializeCharts([study]))[0].bars[0]
+  assert.deepEqual(barVersions(bar).levels, Array(4).fill('correct'))
+  const [plain, other] = parseBarText('57 47')
+  bar.chords.forEach((c, i) => {
+    assert.deepEqual(chordMidi(c, 0), [...(i === 3 ? [59] : []), 67, 71, 74, 77, [80, 82, 85, 87][i]])
+    assert.equal(correctionLevel(plain, c), 'minor')
+    assert.equal(correctionLevel(c, chords[(i + 1) % 4]), 'minor')
+    assert.equal(correctionLevel(other, c), 'major')
+  })
+  for (const invalid of ['57b', '57#', '57#1', '57b11']) assert.throws(() => parseBarText(invalid))
+})

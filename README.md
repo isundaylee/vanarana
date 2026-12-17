@@ -17,7 +17,7 @@ Open **Library** to create, import, export or delete a chart. Choose a song from
 
 On a plain chart, click a bar to edit its scale-degree chords. On a synchronized or reviewed chart, click to select a bar, then use **Edit bar**, double-click the cell or press F2 while the cell has focus. Press **Tab** to edit the next bar or **Shift+Tab** for the previous bar. The entire destination bar is selected for replacement. Enter or Escape closes a valid edit. Incomplete text stays in the editor until you fix or discard it. The last valid chart stays saved.
 
-Enter chords such as `1 . 5/7 6m`. A dot holds a chord across slots or bars. Use `m`, `m7`, `maj7`, `m7b5`, `dim7`, `7`, `sus4`, `9` or `m9` for chord qualities and `/` for slash bass. On plain charts, filling the last bar adds eight more bars. Empty trailing blocks are trimmed automatically.
+Enter chords such as `1 . 5/7 6m`. A dot holds a chord across slots or bars. Use `m`, `m7`, `maj7`, `m7b5`, `dim7`, `7`, `7b9`, `7#9`, `7#11`, `7b13`, `sus4`, `9` or `m9` for chord qualities and `/` for slash bass. On plain charts, filling the last bar adds eight more bars. Empty trailing blocks are trimmed automatically.
 
 Prefix a bar with `^` to start a new row, as in `^ 6m` or `^ 1=Eb 6m`. Remove the prefix to wrap automatically. Row breaks do not add time to playback.
 

@@ -1,5 +1,5 @@
 /** Roots and slash basses are semitones relative to the chart's tonic. */
-export type Quality = 'major' | 'minor' | 'half-diminished' | 'diminished7' | 'dominant' | 'sus4' | 'dominant9' | 'minor9' | 'minor7' | 'major7'
+export type Quality = 'major' | 'minor' | 'half-diminished' | 'diminished7' | 'dominant' | 'sus4' | 'dominant9' | 'dominantFlat9' | 'dominantSharp9' | 'dominantSharp11' | 'dominantFlat13' | 'minor9' | 'minor7' | 'major7'
 
 export interface Chord {
   id: string
@@ -80,6 +80,10 @@ const chartQualities: QualityDefinition[] = [
   { id: 'minor7', label: 'Minor seventh', suffix: 'm7', intervals: [0, 3, 7, 10] },
   { id: 'sus4', label: 'Suspended fourth', suffix: 'sus4', intervals: [0, 5, 7] },
   { id: 'dominant9', label: 'Dominant ninth', suffix: '9', intervals: [0, 4, 7, 10, 14] },
+  { id: 'dominantFlat9', label: 'Dominant seventh flat ninth', suffix: '7b9', intervals: [0, 4, 7, 10, 13] },
+  { id: 'dominantSharp9', label: 'Dominant seventh sharp ninth', suffix: '7#9', intervals: [0, 4, 7, 10, 15] },
+  { id: 'dominantSharp11', label: 'Dominant seventh sharp eleventh', suffix: '7#11', intervals: [0, 4, 7, 10, 18] },
+  { id: 'dominantFlat13', label: 'Dominant seventh flat thirteenth', suffix: '7b13', intervals: [0, 4, 7, 10, 20] },
   { id: 'minor9', label: 'Minor ninth', suffix: 'm9', intervals: [0, 3, 7, 10, 14] },
 ]
 
@@ -177,11 +181,11 @@ export function parseBarText(text: string, preserveSpelling = false, newId = mak
   return tokens.map((token, index) => {
     if (token === '.') return { id: newId(), root: 0, quality: 'major', hold: true }
     // Consume the entire token: an unfinished slash or quality is never silently saved.
-    const match = /^([b#♭♯]?)([1-7])([a-z0-9]*)(?:\/([b#♭♯]?)([1-7]))?$/u.exec(token)
-    const quality = match && QUALITY_BY_SUFFIX.get(match[3])
+    const match = /^([b#♭♯]?)([1-7])([a-z0-9#♭♯]*)(?:\/([b#♭♯]?)([1-7]))?$/u.exec(token)
+    const quality = match && QUALITY_BY_SUFFIX.get(match[3].replace('♭', 'b').replace('♯', '#'))
     if (!match || !quality) {
       const label = token.length > 32 ? `${token.slice(0, 32)}…` : token
-      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality (m, m7, maj7, m7b5, dim7, 7, sus4, 9, m9), a slash bass, or . to hold.`)
+      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality (m, m7, maj7, m7b5, dim7, 7, 7b9, 7#9, 7#11, 7b13, sus4, 9, m9), a slash bass, or . to hold.`)
     }
     const chord: Chord = {
       id: newId(),
