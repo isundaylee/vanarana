@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useImperativeHandle, useState, type ReactNode, type Ref } from 'react'
 import type { Chart } from './model'
 import type { SequenceState } from './sequencer'
 import { moveAnchor } from './synchronized'
 
 interface Props {
+  ref: Ref<{ cycleMix: () => void }>
   metronome: ReactNode
   chart: Chart
   selected: number
@@ -19,7 +20,7 @@ function clock(seconds: number) {
   return Math.floor(tenths / 600) + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4, '0')
 }
 
-export default function RecordingControls({ metronome, chart, selected, playback, togglePlayback, seek, mix, save }: Props) {
+export default function RecordingControls({ ref, metronome, chart, selected, playback, togglePlayback, seek, mix, save }: Props) {
   const map = chart.timing!
   const anchor = map.bars[selected]
   const position = playback.position ?? anchor?.start ?? 0
@@ -27,11 +28,23 @@ export default function RecordingControls({ metronome, chart, selected, playback
   const [invalidBar, setInvalidBar] = useState<string>()
   const [scrub, setScrub] = useState<number | null>(null)
   function change(index: number, volume: number, muted: boolean) {
-    const next = levels.map((value, i) => i === index ? { volume, muted } : value)
+    applyMix(levels.map((value, i) => i === index ? { volume, muted } : value))
+  }
+  function applyMix(next: typeof levels) {
     setLevels(next)
     const values = next.map(value => value.muted ? 0 : value.volume / 100)
     mix(values[0], values[1])
   }
+  useImperativeHandle(ref, () => ({
+    cycleMix() {
+      const [recording, chords] = levels
+      // Both (or neither) → recording → chords → both.
+      applyMix([
+        { ...recording, muted: !recording.muted && chords.muted },
+        { ...chords, muted: recording.muted === chords.muted },
+      ])
+    },
+  }))
   function commitSeek(value: number) {
     setScrub(null)
     seek(value, !playback.playing || !!playback.paused)
@@ -55,7 +68,7 @@ export default function RecordingControls({ metronome, chart, selected, playback
         onPointerCancel={() => setScrub(null)} />
       {metronome}
     </div>
-    <div className="tx-mix">
+    <div className="tx-mix" title="Press ` to cycle recording, chords, and both">
       {['Recording', 'Chords'].map((name, i) => {
         const { volume, muted } = levels[i]
         return <div key={name}>

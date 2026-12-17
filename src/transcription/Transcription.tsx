@@ -86,6 +86,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const restoreRecordFocus = useRef(false)
   const [emptyBarId, setEmptyBarId] = useState(makeId)
   const [playback, setPlayback] = useState<SequenceState>({ playing: false, barId: null, chordId: null, error: null })
+  const mixer = useRef<{ cycleMix: () => void }>(null)
   const sync = useRef<SynchronizedPlayer | null>(null)
   const sequencer = useRef<ChartSequencer | null>(null)
   const player = useRef<ChordPlayer | null>(null)
@@ -229,11 +230,13 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     const target = event.target instanceof HTMLElement ? event.target : null
     if (target?.isContentEditable || target?.closest('textarea, select, input:not([type=range]):not([type=checkbox])')) return
     const space = event.key === ' ' || event.code === 'Space'
-    if (!space && event.key.toLowerCase() !== 'c') return
+    const cycle = chart.timing && event.key === '`'
+    if (!space && !cycle && event.key.toLowerCase() !== 'c') return
     if (space && target?.closest('a, input[type=checkbox], button:not(.tx-play):not(.tx-bar):not(.tx-pause)')) return
     event.preventDefault()
     if (event.repeat) return
     if (space) togglePlayback()
+    else if (cycle) mixer.current?.cycleMix()
     else toggleMetronome(chart.metronome === false)
   })
   useEffect(() => {
@@ -484,7 +487,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           <span>{status === 'saved' ? 'Saved on server' : status === 'saving' ? 'Saving…' : 'Not saved'}</span>
         </div>
         </fieldset>
-        {chart.timing && <RecordingControls metronome={metronome} key={chart.id} chart={chart} selected={selectedIndex} playback={playback}
+        {chart.timing && <RecordingControls ref={mixer} metronome={metronome} key={chart.id} chart={chart} selected={selectedIndex} playback={playback}
           togglePlayback={togglePlayback}
           seek={(position, paused) => {
             if (!canLeaveDraft()) return

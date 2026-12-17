@@ -846,3 +846,27 @@ test('C toggles the metronome once per press and shortcuts leave text editing al
     assert.equal(editor.writes.length, 1)
   } finally { await editor.close() }
 })
+
+test('backtick cycles recording, chords and both while preserving slider settings', async () => {
+  const chart = createChart('Mixer')
+  chart.timing = {version: 1, title: 'Study', duration: 8, end: 8, bars: chart.bars.map((bar,i) => ({id:bar.id, start:i*2}))}
+  const editor = await mountAutoGrowthEditor([chart])
+  const cycle = async (target = document.body, repeat = false) => act(async () => {
+    target.dispatchEvent(new editor.window.KeyboardEvent('keydown', {key:'`', bubbles:true, repeat}))
+  })
+  const muted = () => ['Mute recording', 'Mute chords'].map(label => editor.byLabel(label).getAttribute('aria-pressed') === 'true')
+  try {
+    await cycle(editor.byLabel('Transcription title'))
+    assert.deepEqual(muted(), [false,false])
+    await cycle()
+    await cycle(document.body, true)
+    assert.deepEqual(muted(), [false,true])
+    await cycle()
+    assert.deepEqual(muted(), [true,false])
+    await cycle()
+    assert.deepEqual(muted(), [false,false])
+    assert.equal(editor.byLabel('Recording volume').value, '75')
+    assert.equal(editor.byLabel('Chords volume').value, '100')
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})
