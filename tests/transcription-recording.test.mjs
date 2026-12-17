@@ -1,3 +1,4 @@
+import { mockLibrary } from './mock-library.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { JSDOM } from 'jsdom'
@@ -9,7 +10,7 @@ import { createChart, parseCharts, serializeCharts } from '../src/transcription/
 
 async function setup() {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example', pretendToBeVisual: true })
-  for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'localStorage']) Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   dom.window.scrollTo = () => {}
   const originals = []
@@ -26,10 +27,10 @@ async function setup() {
   stub(ChordPlayer.prototype, 'startMelodyNote', async (id, pitch) => { notes.push({ id, pitch }) })
   const chart = createChart('Recorded melody')
   chart.bars.forEach((bar, i) => { bar.melody = [{ id: `old-${i}`, pitch: 60 + i, offset: 0, duration: 1, velocity: 0.8 }] })
-  localStorage.setItem('vanarana.transcriptions.v1', serializeCharts([chart]))
+  const library = mockLibrary(serializeCharts([chart]))
   const { createRoot } = await import('react-dom/client')
   const root = createRoot(document.getElementById('root'))
-  await act(async () => root.render(React.createElement(Transcription, { active: true })))
+  await act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: true })))
   const label = value => document.querySelector(`[aria-label="${value}"]`)
   const button = text => [...document.querySelectorAll('button')].find(item => item.textContent === text)
   const click = async target => { assert.ok(target); await act(async () => target.click()) }
@@ -39,12 +40,12 @@ async function setup() {
     target.dispatchEvent(event)
   })
   return { dom, chart, label, button, click, event, notes, request: () => request,
-    saved: () => parseCharts(localStorage.getItem('vanarana.transcriptions.v1'))[0],
+    saved: () => parseCharts(library.read())[0],
     loading: async () => act(async () => sequence.onState({ playing: true, barId: chart.bars[0].id, chordId: null, error: null, countInBeatsRemaining: 4, audioReady: false })),
     ready: async () => act(async () => sequence.onState({ playing: true, barId: chart.bars[0].id, chordId: null, error: null, countInBeatsRemaining: 4, audioReady: true })),
     tick: async value => act(async () => { beat = value; sequence.onState({ playing: true, barId: chart.bars[Math.min(3, Math.floor(value / 4))].id, chordId: null, error: null, audioReady: true, elapsedBeats: value, barIndex: Math.floor(value / 4) }) }),
     hide: async () => act(async () => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new dom.window.Event('visibilitychange')) }),
-    navigate: async () => act(async () => root.render(React.createElement(Transcription, { active: false }))),
+    navigate: async () => act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: false }))),
     close: async () => { await act(async () => root.unmount()); originals.reverse().forEach(([p,k,v]) => { p[k] = v }); dom.window.close() },
   }
 }

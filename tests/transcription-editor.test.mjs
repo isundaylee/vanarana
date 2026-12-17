@@ -1,3 +1,4 @@
+import { mockLibrary } from './mock-library.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { JSDOM } from 'jsdom'
@@ -8,12 +9,12 @@ import { createChart, serializeCharts, parseCharts, MAX_BARS_PER_CHART, MAX_IMPO
 test('inline bar editor supports focus, audition-only, slash edits, transposition and persistence', async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example', pretendToBeVisual: true })
   const { window } = dom
-  for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'localStorage']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const chart = createChart('Lustrous Stars')
   chart.bars[0].section = 'Legacy introduction'
   chart.bars[0].time = '0:42'
-  localStorage.setItem('vanarana.transcriptions.v1', serializeCharts([chart]))
+  const library = mockLibrary(serializeCharts([chart]))
   // Initialize React's DOM support after jsdom exists so autofocus uses native input events.
   const { createRoot } = await import('react-dom/client')
   const root = createRoot(document.getElementById('root'))
@@ -21,7 +22,7 @@ test('inline bar editor supports focus, audition-only, slash edits, transpositio
   const byLabel = label => document.querySelector(`[aria-label="${label}"]`)
   const byText = text => [...document.querySelectorAll('button')].find(item => item.textContent === text)
   const select = async (label, value) => act(async () => { const element = byLabel(label); element.value = value; element.dispatchEvent(new window.Event('change', { bubbles: true })) })
-  const saved = () => parseCharts(localStorage.getItem('vanarana.transcriptions.v1'))[0]
+  const saved = () => parseCharts(library.read())[0]
   const enter = async (text, cursor = text.length) => act(async () => {
     const field = byLabel('Bar chord text')
     Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(field, text)
@@ -40,7 +41,7 @@ test('inline bar editor supports focus, audition-only, slash edits, transpositio
     assert.equal(document.querySelector('.tx-bars').textContent.includes('0:42'), false)
   }
   try {
-    await act(async () => root.render(React.createElement(Transcription, { active: true })))
+    await act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: true })))
     assert.equal(document.querySelectorAll('.tx-grid tbody tr').length, 12)
     assert.equal(document.querySelectorAll('.tx-grid td button').length, 60)
     assert.equal(byLabel('Select bar 1').textContent.includes('Bar 1'), false, 'compact bars have no separate titles')
@@ -72,7 +73,7 @@ test('inline bar editor supports focus, audition-only, slash edits, transpositio
     assert.equal(document.activeElement, field)
     assert.deepEqual([field.selectionStart, field.selectionEnd], [4, 4], 'typing preserves the ordinary insertion cursor')
     field.setSelectionRange(2, 2)
-    await act(async () => root.render(React.createElement(Transcription, { active: true })))
+    await act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: true })))
     assert.equal(byLabel('Bar chord text'), field)
     assert.deepEqual([field.selectionStart, field.selectionEnd], [2, 2], 'rerendering an existing editor does not select its text again')
     await act(async () => {
@@ -146,34 +147,34 @@ test('inline bar editor supports focus, audition-only, slash edits, transpositio
     await click(byLabel('Play 17'))
     assert.equal(saved().bars[0].chords.length, 5, 'auditioning without a selected bar does not append')
     assert.equal(saved().bars[1].chords.length, 0)
-    await act(async () => root.render(React.createElement(Transcription, { active: false })))
+    await act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: false })))
   } finally { await act(async () => root.unmount()); dom.window.close() }
 })
 
 test('corrupt storage is preserved and a visible recovery warning is shown', async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example' })
-  for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'localStorage']) Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  localStorage.setItem('vanarana.transcriptions.v1', '{broken')
+  const library = mockLibrary('{broken')
   // Initialize React's DOM support after jsdom exists so autofocus uses native input events.
   const { createRoot } = await import('react-dom/client')
   const root = createRoot(document.getElementById('root'))
   try {
-    await act(async () => root.render(React.createElement(Transcription, { active: true })))
+    await act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: true })))
     assert.match(document.querySelector('[role="status"]').textContent, /could not be read/)
-    assert.equal(localStorage.getItem('vanarana.transcriptions.v1'), '{broken')
+    assert.equal(library.read(), '{broken')
   } finally { await act(async () => root.unmount()); dom.window.close() }
 })
 
 test('chart transport starts at the selected bar, preserves selection and stops on navigation', async () => {
   const { ChordPlayer } = await import('../src/transcription/player.ts')
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example', pretendToBeVisual: true })
-  for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'localStorage']) Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const chart = createChart('Transport')
   chart.bars[0].chords = [{ id: 'first-chord', root: 0, quality: 'major' }]
   chart.bars[1].chords = [{ id: 'second-chord', root: 7, quality: 'major' }]
-  localStorage.setItem('vanarana.transcriptions.v1', serializeCharts([chart]))
+  const library = mockLibrary(serializeCharts([chart]))
   const original = { prepare: ChordPlayer.prototype.prepare, play: ChordPlayer.prototype.play, stop: ChordPlayer.prototype.stop, startMetronome: ChordPlayer.prototype.startMetronome, stopMetronome: ChordPlayer.prototype.stopMetronome }
   const played = []
   const metronomeStarts = []
@@ -190,7 +191,7 @@ test('chart transport starts at the selected bar, preserves selection and stops 
   const button = text => [...document.querySelectorAll('button')].find(item => item.textContent === text)
   const click = async element => act(async () => element.click())
   try {
-    await act(async () => root.render(React.createElement(Transcription, { active: true })))
+    await act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: true })))
     const metronome = document.querySelector('[aria-label="Metronome"]')
     assert.ok(metronome.closest('.tx-settings'))
     assert.equal(metronome.checked, true, 'legacy charts enable the metronome by default')
@@ -200,7 +201,7 @@ test('chart transport starts at the selected bar, preserves selection and stops 
     assert.deepEqual([initialEditor.selectionStart, initialEditor.selectionEnd], [0, initialEditor.value.length], 'the initial mount selects all existing chord text')
     const tempo = document.querySelector('[aria-label="Tempo (BPM)"]')
     await act(async () => { tempo.value = '200'; tempo.dispatchEvent(new dom.window.FocusEvent('focusout', { bubbles: true })) })
-    assert.equal(parseCharts(localStorage.getItem('vanarana.transcriptions.v1'))[0].bpm, 200)
+    assert.equal(parseCharts(library.read())[0].bpm, 200)
     await click(button('Play from bar 2'))
     assert.deepEqual(played[0], [67, 71, 74])
     assert.deepEqual(metronomeStarts, [{ bpm: 200, durationSeconds: 3.6 }], 'playback starts the metronome at the selected tempo for the remaining chart')
@@ -209,7 +210,7 @@ test('chart transport starts at the selected bar, preserves selection and stops 
     assert.equal(document.querySelector('.tx-bar.is-playing').getAttribute('aria-label'), 'Select bar 2')
     assert.equal(document.querySelector('.tx-grid button').disabled, true)
     await click(document.querySelector('.tx-grid button'))
-    assert.equal(parseCharts(localStorage.getItem('vanarana.transcriptions.v1'))[0].bars[1].chords.length, 1)
+    assert.equal(parseCharts(library.read())[0].bars[1].chords.length, 1)
     assert.equal(document.querySelector('[aria-label="Select bar 2"]').getAttribute('aria-pressed'), 'true')
     await click(button('Stop playback'))
     assert.equal(document.querySelectorAll('.tx-bar.is-playing').length, 0)
@@ -223,19 +224,23 @@ test('chart transport starts at the selected bar, preserves selection and stops 
     const stopsBeforeToggle = metronomeStops
     await click(metronome)
     assert.equal(metronome.checked, false)
-    assert.equal(parseCharts(localStorage.getItem('vanarana.transcriptions.v1'))[0].metronome, false, 'the toggle is persisted on the chart')
-    assert.equal(document.querySelectorAll('.tx-bar.is-playing').length, 0, 'changing the metronome setting stops active chart playback')
+    assert.equal(parseCharts(library.read())[0].metronome, false, 'the toggle is persisted on the chart')
+    assert.equal(document.querySelector('.tx-bar.is-playing').ariaLabel, 'Select bar 2')
+    await click(document.querySelector('[aria-label="Select bar 3"]'))
+    assert.equal(document.querySelector('.tx-bar.is-playing').ariaLabel, 'Select bar 3')
+    assert.equal(document.querySelector('[aria-label="Bar chord text"]'), null)
+    await click(button('Stop playback'))
     assert.ok(metronomeStops > stopsBeforeToggle, 'changing the toggle also cancels scheduled metronome beats')
     assert.ok(button('Play from bar 2'))
     await click(button('Play from bar 2'))
     assert.equal(metronomeStarts.length, 2, 'playback with the toggle off does not start another metronome')
     assert.equal(document.querySelectorAll('.tx-bar.is-playing').length, 1, 'the chart still plays when the metronome is off')
-    await act(async () => root.render(React.createElement(Transcription, { active: false })))
+    await act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: false })))
     assert.equal(document.querySelectorAll('.tx-bar.is-playing').length, 0)
     assert.ok(stops > 0)
     const boundedTempo = document.querySelector('[aria-label="Tempo (BPM)"]')
     await act(async () => { boundedTempo.value = '999'; boundedTempo.dispatchEvent(new dom.window.FocusEvent('focusout', { bubbles: true })) })
-    assert.equal(parseCharts(localStorage.getItem('vanarana.transcriptions.v1'))[0].bpm, 240)
+    assert.equal(parseCharts(library.read())[0].bpm, 240)
   } finally {
     await act(async () => root.unmount())
     Object.assign(ChordPlayer.prototype, original)
@@ -248,19 +253,13 @@ test('chart transport starts at the selected bar, preserves selection and stops 
 async function mountAutoGrowthEditor(charts) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example', pretendToBeVisual: true })
   const { window } = dom
-  for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'localStorage']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  const storageKey = 'vanarana.transcriptions.v1'
-  localStorage.setItem(storageKey, serializeCharts(charts))
-  const writes = []
-  const originalSetItem = window.Storage.prototype.setItem
-  window.Storage.prototype.setItem = function (key, value) {
-    if (key === storageKey) writes.push(parseCharts(value))
-    return originalSetItem.call(this, key, value)
-  }
+  const library = mockLibrary(serializeCharts(charts))
+  const { writes } = library
   const { createRoot } = await import('react-dom/client')
   let root = createRoot(document.getElementById('root'))
-  const render = async () => act(async () => root.render(React.createElement(Transcription, { active: true })))
+  const render = async () => act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: true })))
   await render()
   writes.length = 0
   const byLabel = label => document.querySelector(`[aria-label="${label}"]`)
@@ -268,7 +267,7 @@ async function mountAutoGrowthEditor(charts) {
     window,
     writes,
     byLabel,
-    saved: () => parseCharts(localStorage.getItem(storageKey)),
+    saved: () => parseCharts(library.read()),
     click: async element => { assert.ok(element); await act(async () => element.click()) },
     enter: async (text, cursor = text.length) => act(async () => {
       const field = byLabel('Bar chord text')
@@ -284,7 +283,6 @@ async function mountAutoGrowthEditor(charts) {
     },
     close: async () => {
       await act(async () => root.unmount())
-      window.Storage.prototype.setItem = originalSetItem
       window.close()
     },
   }
@@ -426,7 +424,7 @@ test('automatic growth respects the 1,000-bar limit without dropping valid edits
       assert.deepEqual([field.selectionStart, field.selectionEnd], [1, 1])
       assertUniqueChartIds(editor.saved())
       if (expectedCount === count) {
-        assert.match(document.querySelector('[role="status"]').textContent, /bar saved.*eight.*limit/i)
+        assert.match(document.querySelector('[role="status"]').textContent, /bar updated.*eight.*limit/i)
       } else {
         assert.ok(saved.bars.slice(count).every(bar => bar.chords.length === 0))
       }
@@ -484,7 +482,7 @@ test('backup-size growth failure saves the last-bar edit and shows a notice with
     assert.equal(editor.byLabel('Bar chord text'), field)
     assert.equal(document.activeElement, field)
     assert.deepEqual([field.selectionStart, field.selectionEnd], [0, 0])
-    assert.match(document.querySelector('[role="status"]').textContent, /bar saved.*eight.*limit/i)
+    assert.match(document.querySelector('[role="status"]').textContent, /bar updated.*eight.*limit/i)
     assertUniqueChartIds(saved)
   } finally { await editor.close() }
 })
@@ -688,7 +686,7 @@ test('opening the inline editor retains cell content geometry and toolbar withou
       assert.ok(action, 'each main action stays mounted before a bar is selected')
       assert.equal(action.closest('.tx-chart-actions'), actions)
     }
-    const savedStatus = [...actions.querySelectorAll('span')].find(item => item.textContent === 'Saved in this browser')
+    const savedStatus = [...actions.querySelectorAll('span')].find(item => item.textContent === 'Saved on server')
     assert.ok(savedStatus, 'save status shares the top action row')
     assert.equal(document.querySelector('.tx-melody-controls'), null, 'there is no second recording-controls row below the chart')
     assert.equal(document.querySelector('.tx-chart').textContent.includes('Select a bar · one-bar count-in'), false, 'the old lower-row helper is removed')
@@ -827,5 +825,24 @@ test('Delete confirms the selected chart, keeps its neighbors and handles an emp
     assert.deepEqual(saved(), [])
     assert.equal(remove().disabled, true)
     assert.equal(byLabel('Transcription title'), null)
+  } finally { await editor.close() }
+})
+
+test('C toggles the metronome once per press and shortcuts leave text editing alone', async () => {
+  const editor = await mountAutoGrowthEditor([createChart('Keyboard')])
+  const press = async (target, key, options = {}) => {
+    const event = new editor.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })
+    await act(async () => { target.dispatchEvent(event) })
+    return event.defaultPrevented
+  }
+  try {
+    assert.equal(await press(document.body, 'c'), true)
+    assert.equal(editor.byLabel('Metronome').checked, false)
+    await press(document.body, 'c', { repeat: true })
+    await press(document.body, 'c', { ctrlKey: true })
+    assert.equal(await press(editor.byLabel('Transcription title'), 'c'), false)
+    await editor.click(editor.byLabel('Select bar 1'))
+    assert.equal(await press(editor.byLabel('Bar chord text'), ' '), false)
+    assert.equal(editor.writes.length, 1)
   } finally { await editor.close() }
 })

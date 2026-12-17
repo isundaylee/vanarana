@@ -354,7 +354,7 @@ export class ChordPlayer {
     }
   }
 
-  private getContext(): AudioContext {
+  getContext(): AudioContext {
     if (this.context && this.context.state !== 'closed') return this.context
     const browser = typeof window === 'undefined' ? undefined : window as Window & {
       AudioContext?: typeof AudioContext
@@ -374,12 +374,24 @@ export class ChordPlayer {
     return context
   }
 
-  private schedulePiano(context: AudioContext, buffer: AudioBuffer, rate: number, startedAt: number, peak: number, requestedDuration: number, timed: boolean): void {
+  scheduleChord(notes: number[], when: number, duration: number, output: GainNode, elapsed: number): void {
+    const context = this.getContext()
+    for (const note of notes) {
+      const sample = this.nearestSample(note)
+      const rate = 2 ** ((note - sample.midi) / 12)
+      const buffer = this.buffers.get(sample.midi)!
+      if (elapsed * rate < buffer.duration) {
+        this.schedulePiano(context, buffer, rate, when, 0.65 / notes.length, duration, true, output, elapsed * rate)
+      }
+    }
+  }
+
+  private schedulePiano(context: AudioContext, buffer: AudioBuffer, rate: number, startedAt: number, peak: number, requestedDuration: number, timed: boolean, output: AudioNode = context.destination, offset = 0): void {
     const source = context.createBufferSource()
     let gain: GainNode
     try { gain = context.createGain() } catch (error) { source.disconnect(); throw error }
     // Never loop or retrigger a held piano chord. Its recorded decay may finish earlier.
-    const duration = Math.min(requestedDuration, buffer.duration / rate)
+    const duration = Math.min(requestedDuration, (buffer.duration - offset) / rate)
     const attack = Math.min(ATTACK_SECONDS, duration * 0.1)
     const releaseStart = duration - Math.min(timed ? STOP_RELEASE_SECONDS : RELEASE_SECONDS, duration * 0.2)
     const voice: Voice = { source, gain, startedAt, peak, attack, releaseStart, duration, releasing: false, cleanupTimer: null }
@@ -388,22 +400,24 @@ export class ChordPlayer {
     source.loop = false
     source.playbackRate.setValueAtTime(rate, startedAt)
     source.connect(gain)
-    gain.connect(context.destination)
+    gain.connect(output)
     gain.gain.setValueAtTime(0, startedAt)
     gain.gain.linearRampToValueAtTime(peak, startedAt + attack)
     gain.gain.setValueAtTime(peak, startedAt + releaseStart)
     gain.gain.linearRampToValueAtTime(0, startedAt + duration)
     source.onended = () => this.removeVoice(voice)
-    source.start(startedAt)
+    if (offset) source.start(startedAt, offset)
+    else source.start(startedAt)
     source.stop(startedAt + duration)
-    this.scheduleCleanup(voice, duration)
+    this.scheduleCleanup(voice, duration + Math.max(0, startedAt - context.currentTime))
   }
 
   private scheduleClicks(context: AudioContext, metronome: Metronome): void {
     const now = context.currentTime
     if (context.state !== 'running' || now >= metronome.endAt) { this.stopMetronome(); return }
     // Skip expired beats after timer throttling, rather than playing a burst of late clicks.
-    if (metronome.nextBeat > 0) {
+    // Live re-enabling uses the original start. Allow a small clock advance on initial activation.
+    if (metronome.nextBeat > 0 || now - metronome.startedAt > 0.015) {
       metronome.nextBeat = Math.max(metronome.nextBeat, Math.ceil((now - metronome.startedAt) / metronome.secondsPerBeat))
     }
     const horizon = Math.min(now + METRONOME_LOOKAHEAD_SECONDS, metronome.endAt)
@@ -412,27 +426,33 @@ export class ChordPlayer {
       if (when > horizon || when >= metronome.endAt) break
       const accented = metronome.nextBeat % 4 === 0
       metronome.nextBeat++
-      const source = context.createOscillator()
-      let gain: GainNode
-      try { gain = context.createGain() } catch (error) { source.disconnect(); throw error }
-      const duration = Math.min(CLICK_SECONDS, metronome.endAt - when)
-      const attack = Math.min(0.001, duration / 4)
-      const peak = accented ? 0.18 : 0.1
-      const click: Voice = { source, gain, startedAt: when, peak, attack, releaseStart: attack,
-        duration, releasing: false, cleanupTimer: null }
-      this.clicks.add(click)
-      source.type = 'sine'
-      source.frequency.setValueAtTime(accented ? 1320 : 880, when)
-      source.connect(gain)
-      gain.connect(context.destination)
-      gain.gain.setValueAtTime(0, when)
-      gain.gain.linearRampToValueAtTime(peak, when + attack)
-      gain.gain.linearRampToValueAtTime(0, when + duration)
-      source.onended = () => this.removeVoice(click, this.clicks)
-      source.start(when)
-      source.stop(when + duration)
-      this.scheduleCleanup(click, when - now + duration, this.clicks)
+      this.scheduleClick(when, accented, metronome.endAt)
     }
+  }
+
+  scheduleClick(when: number, accented: boolean, endAt: number, output?: GainNode): void {
+    const context = this.getContext()
+    const now = context.currentTime
+    const source = context.createOscillator()
+    let gain: GainNode
+    try { gain = context.createGain() } catch (error) { source.disconnect(); throw error }
+    const duration = Math.min(CLICK_SECONDS, endAt - when)
+    const attack = Math.min(0.001, duration / 4)
+    const peak = accented ? 0.18 : 0.1
+    const click: Voice = { source, gain, startedAt: when, peak, attack, releaseStart: attack,
+      duration, releasing: false, cleanupTimer: null }
+    this.clicks.add(click)
+    source.type = 'sine'
+    source.frequency.setValueAtTime(accented ? 1320 : 880, when)
+    source.connect(gain)
+    gain.connect(output ?? context.destination)
+    gain.gain.setValueAtTime(0, when)
+    gain.gain.linearRampToValueAtTime(peak, when + attack)
+    gain.gain.linearRampToValueAtTime(0, when + duration)
+    source.onended = () => this.removeVoice(click, this.clicks)
+    source.start(when)
+    source.stop(when + duration)
+    this.scheduleCleanup(click, when - now + duration, this.clicks)
   }
 
   private stopVoices(immediate = false): void {

@@ -1,0 +1,219 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { zipSync, unzipSync, strToU8 } from 'fflate'
+import { transcriptionApi } from '../library.mjs'
+import { createChart, parseBarText, parseCharts, serializeCharts, copyChart, validateTiming } from '../src/transcription/model.ts'
+import { ChordPlayer } from '../src/transcription/player.ts'
+import { beatTime, timeline, moveAnchor, SynchronizedPlayer } from '../src/transcription/synchronized.ts'
+import { pack, unpack } from '../src/transcription/package.ts'
+
+// Original synthesized exercise with a change from 120 to 150 BPM.
+const audio = readFileSync(new URL('fixtures/tempo-study.mp3', import.meta.url))
+function study() {
+  const chart = createChart('Four-bar study')
+  const starts = [0, 2, 4, 5.6]
+  chart.bars.forEach((bar, i) => { bar.chords = parseBarText(['1 .', '4 5', '6m', '1'][i]) })
+  chart.bars[2].keyOffset = 2
+  chart.timing = { version: 1, title: 'Study', url: '', duration: 7.2, end: 7.2,
+    bars: chart.bars.map((bar, i) => ({ id: bar.id, start: starts[i] })) }
+  return chart
+}
+
+test('timeline maps uneven beats, equal chord subdivisions, holds, melody and metronome across tempo changes', () => {
+  const chart = study()
+  chart.timing.bars[1].beats = [2.4, 3.15, 3.5]
+  chart.bars[1].melody = [{id:'m', pitch:60, velocity:1, offset:1.5, duration:3.5}]
+  const { events, slots } = timeline(chart, 0)
+  assert.equal(beatTime(chart.timing, 5.5), 2.775)
+  assert.deepEqual(slots.map(s => s.start), [0, 1, 2, 3.15, 4, 5.6])
+  const chords = events.filter(e => e.kind === 'chord')
+  assert.equal(chords.length, 5)
+  assert.equal(chords[0].end, 2)
+  assert.equal(chords.at(-1).notes[0] % 12, 2)
+  const melody = events.find(e => e.kind === 'melody')
+  assert.equal(melody.start, 2.775)
+  assert.equal(melody.end, 4.4)
+  const clicks = events.filter(e => e.kind === 'click')
+  assert.equal(clicks.length, 16)
+  assert.deepEqual(clicks.filter(e => e.accent).map(e => e.start), [0,2,4,5.6])
+  assert.equal(clicks[9].start, 4.4)
+  chart.metronome = false
+  assert.ok(!timeline(chart, 0).events.some(e => e.kind === 'click'))
+})
+
+test('adjusting a downbeat preserves relative interior beats in both neighboring bars', () => {
+  const chart = study()
+  chart.timing.bars[0].beats = [.5,1,1.5]
+  chart.timing.bars[1].beats = [2.5,3,3.5]
+  const moved = moveAnchor(chart, 1, 3)
+  assert.deepEqual(moved.timing.bars[0].beats, [.75,1.5,2.25])
+  assert.deepEqual(moved.timing.bars[1].beats, [3.25,3.5,3.75])
+  assert.equal(chart.timing.bars[1].start, 2)
+  assert.throws(() => moveAnchor(chart, 1, 4))
+  assert.throws(() => moveAnchor(chart, 0, -1))
+  const copy = copyChart(moved)
+  assert.notEqual(copy.bars[1].id, moved.bars[1].id)
+  assert.equal(copy.bars[1].id, copy.timing.bars[1].id)
+  assert.deepEqual(parseCharts(serializeCharts([copy]))[0].timing, copy.timing)
+})
+
+test('rejects incomplete, out-of-order, out-of-range and malformed anchors', () => {
+  for (const breakMap of [
+    m => m.version++, m => m.bars.pop(), m => m.bars.reverse(), m => m.bars[0].id = 'missing',
+    m => m.bars[1].start = 0, m => m.bars[1].start = NaN, m => m.bars[1].beats = [3,3.3],
+    m => m.bars[0].beats = [0.5,1,2], m => m.end = 5, m => m.duration = 7, m => m.url = 'javascript:foo',
+  ]) {
+    const chart = study()
+    breakMap(chart.timing)
+    assert.throws(() => validateTiming(chart.timing, chart.bars))
+  }
+})
+
+test('ZIP import validates audio before publishing, preserves existing charts, reopens and reimports separate copies', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'vanarana-sync-'))
+  const server = createServer(transcriptionApi({ directory }))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => { server.close(); rmSync(directory, { recursive: true, force: true }) })
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/transcriptions'
+  let tag = (await fetch(url)).headers.get('etag')
+  const post = body => fetch(url, {method:'POST', body, headers:{'Content-Type':'application/zip','If-Match':tag}})
+  const put = charts => fetch(url, {method:'PUT', body:serializeCharts(charts), headers:{'Content-Type':'application/json','If-Match':tag}})
+  const plain = createChart('Existing')
+  tag = (await put([plain])).headers.get('etag')
+  const chart = study()
+  const bytes = pack(chart, audio)
+  const files = unzipSync(bytes)
+  delete files['audio.mp3']
+  const invalid = zipSync({ ...files, 'audio.mp3':audio, 'timing.json':strToU8('{"version":1}') })
+  for (const bad of [invalid, zipSync(files), pack(chart, new Uint8Array([1,2,3])), pack({...chart, timing:{...chart.timing,duration:10}}, audio)]) {
+    assert.equal((await post(bad)).status, 400)
+    assert.equal(await (await fetch(url)).text(), serializeCharts([plain]))
+  }
+  assert.equal((await put([plain,chart])).status,400)
+  const response = await post(bytes)
+  assert.equal(response.status, 200)
+  assert.equal((await post(bytes)).status, 412)
+  tag = response.headers.get('etag')
+  const [prior, saved] = parseCharts(await (await fetch(url)).text())
+  assert.deepEqual(prior, plain)
+  assert.notEqual(saved.id,chart.id)
+  assert.equal(saved.timing.bars[2].id, saved.bars[2].id)
+  const asset = url + '/' + saved.id + '/audio'
+  const mp3 = Buffer.from(await (await fetch(asset)).arrayBuffer())
+  assert.deepEqual(mp3,audio)
+  const exported = pack(saved,mp3)
+  const download = await fetch(url + "/" + saved.id + "/package")
+  assert.equal(download.status, 200)
+  assert.deepEqual(unpack(new Uint8Array(await download.arrayBuffer())).chart, saved)
+  assert.deepEqual(unpack(exported).chart,saved)
+  const again = await post(exported)
+  const charts = parseCharts(await again.text())
+  assert.equal(charts.length,3)
+  assert.notEqual(charts[2].bars[2].id,saved.bars[2].id)
+  assert.equal(charts[2].timing.bars[2].start,4)
+  tag = again.headers.get('etag')
+  assert.equal((await put([prior,charts[2]])).status,204)
+  assert.equal((await fetch(asset)).status,404)
+  assert.equal((await fetch(url+'/'+charts[2].id+'/audio')).status,200)
+})
+
+test('play from a bar, pause, seek, resume and stop share the same sample clock', async t => {
+  const context = {
+    currentTime: 10, state: 'running', destination: {},
+    createGain() { return {gain:{}, connect(){}, disconnect(){}} },
+    createBuffer(channels, samples) {
+      return {duration:7.2, length:samples, getChannelData: () => new Float32Array(samples)}
+    },
+    createBufferSource() {
+      const source = {
+        connect(output) { this.output = output },
+        disconnect(){},
+        start(when, offset) { this.when = when; this.offset = offset },
+        stop() { this.stopped = true },
+      }
+      sources.push(source)
+      return source
+    },
+  }
+  const sources = [], events = [], states = []
+  let tick
+  t.mock.method(globalThis, 'setInterval', fn => { tick = fn; return 0 })
+  t.mock.method(globalThis, 'clearInterval', () => {})
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(audio))
+  t.mock.method(ChordPlayer.prototype, 'getContext', () => context)
+  t.mock.method(ChordPlayer.prototype, 'audioTime', () => context.currentTime)
+  t.mock.method(ChordPlayer.prototype, 'prepare', async () => {})
+  t.mock.method(ChordPlayer.prototype, 'scheduleChord', (notes, when, duration, output, age) => {
+    events.push({ notes, when, duration, output, age })
+  })
+  const clicks = t.mock.method(ChordPlayer.prototype, 'scheduleClick', () => {})
+  const player = new SynchronizedPlayer(state => states.push(state))
+  t.after(() => player.dispose())
+  const chart = study()
+  await player.play(chart, 0, 4)
+  assert.equal(states.at(-1).barIndex, 2)
+  const source = sources[0]
+  assert.equal(source.offset, 4)
+  assert.equal(events[0].when, source.when)
+  assert.equal(clicks.mock.calls[0].arguments[0], source.when)
+  const clickOutput = clicks.mock.calls[0].arguments[3]
+  player.setMetronome(false)
+  assert.equal(clickOutput.gain.value, 0)
+  player.setMetronome(true)
+  assert.equal(clickOutput.gain.value, 1)
+  assert.equal(source.stopped, undefined)
+  player.mix(0, .3)
+  assert.equal(source.output.gain.value, 0)
+  assert.equal(events[0].output.gain.value, .3)
+  context.currentTime = source.when + .5
+  player.pause()
+  assert.equal(states.at(-1).position, 4.5)
+  assert.ok(source.stopped)
+  const oldTick = tick
+  context.currentTime = 21
+  await player.play(chart, 0, 4.5)
+  assert.equal(sources[1].offset, 4.5)
+  assert.equal(events[1].age, .5)
+  assert.equal(events[1].when, sources[1].when)
+  assert.equal(fetch.mock.callCount(), 1)
+  await player.play(chart, 0, 2)
+  assert.ok(sources[1].stopped)
+  assert.equal(states.at(-1).barIndex, 1)
+  context.currentTime = sources[2].when + 1.1
+  tick()
+  assert.equal(states.at(-1).chordId, chart.bars[1].chords[1].id)
+  assert.equal(clicks.mock.callCount(), 2, 'expired metronome ticks are skipped')
+  context.currentTime = sources[2].when + 1.4
+  tick()
+  assert.equal(clicks.mock.calls[2].arguments[0], sources[2].when + 1.5)
+  oldTick()
+  assert.equal(states.at(-1).barIndex, 1)
+  player.stop()
+  tick()
+  assert.ok(sources[2].stopped)
+  assert.equal(states.at(-1).playing, false)
+})
+
+test('missing recording and cancellation while loading leave no active transport', async t => {
+  t.mock.method(ChordPlayer.prototype, 'getContext', () => ({ createGain: () => ({ gain: {}, connect() {}, disconnect() {} }) }))
+  t.mock.method(ChordPlayer.prototype, 'prepare', async () => {})
+  let finish
+  const get = t.mock.method(globalThis, 'fetch', async () => new Response(null,{status:404}))
+  const states = []
+  const player = new SynchronizedPlayer(state => states.push(state))
+  t.after(() => player.dispose())
+  const chart = study()
+  await player.play(chart,0,0)
+  assert.match(states.at(-1).error, /recording could not be loaded/)
+  get.mock.mockImplementation(() => new Promise(resolve => {finish=resolve}))
+  const loading = player.play(chart,0,0)
+  player.stop()
+  finish(new Response(audio))
+  await loading
+  assert.equal(states.at(-1).playing,false)
+  assert.equal(states.at(-1).error,null)
+})

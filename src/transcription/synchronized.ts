@@ -1,0 +1,217 @@
+import { barKeys, chordMidi, validateTiming, type Chart, type Timing } from './model'
+import { ChordPlayer } from './player'
+import { decodeRecording } from './package'
+import { fetchRecording } from './library'
+import type { SequenceState } from './sequencer'
+
+type Slot = { start: number; end: number; barIndex: number; barId: string; chordId: string | null }
+type Event = { start: number; end: number } & (
+  { kind: 'chord'; notes: number[] } |
+  { kind: 'click'; accent: boolean } |
+  { kind: 'melody'; id: string; pitch: number; velocity: number }
+)
+
+// Interpolate within a beat, including uneven beats and chords that divide a bar into thirds.
+export function beatTime(map: Timing, beat: number): number {
+  const index = Math.floor(beat / 4)
+  const bar = map.bars[index]
+  if (!bar) return map.end
+  const next = map.bars[index + 1]?.start ?? map.end
+  const offset = beat - 4 * index
+  if (!bar.beats) return bar.start + (next - bar.start) * offset / 4
+  const times = [bar.start, ...bar.beats, next]
+  const i = Math.floor(offset)
+  return times[i] + (times[i+1] - times[i]) * (offset - i)
+}
+
+export function moveAnchor(chart: Chart, index: number, start: number): Chart {
+  const map = chart.timing!
+  const bars = map.bars.map((point, i) => {
+    if (i !== index && i !== index - 1) return point
+    const end = map.bars[i+1]?.start ?? map.end
+    const from = i === index ? start : point.start
+    const to = i === index ? end : start
+    const beats = point.beats?.map(t => from + (t - point.start) * (to - from) / (end - point.start))
+    return { ...point, start: from, beats }
+  })
+  return { ...chart, timing: validateTiming({ ...map, bars }, chart.bars) }
+}
+
+export function timeline(chart: Chart, key: number) {
+  const map = validateTiming(chart.timing, chart.bars)
+  const keys = barKeys(chart.bars, key)
+  const slots: Slot[] = []
+  const events: Event[] = []
+  let sound: Event | undefined
+  chart.bars.forEach((bar, i) => {
+    const at = (offset: number) => beatTime(map, i * 4 + offset)
+    if (chart.metronome !== false) {
+      for (let n = 0; n < 4; n++) events.push({ kind: 'click', start: at(n), end: at(n + 1), accent: !n })
+    }
+    for (const note of bar.melody ?? []) {
+      events.push({ kind: 'melody', start: at(note.offset), end: at(note.offset + note.duration),
+        id: note.id, pitch: note.pitch + key - chart.sourceKey, velocity: note.velocity })
+    }
+    const count = bar.chords.length || 1
+    for (let j = 0; j < count; j++) {
+      const chord = bar.chords[j]
+      const start = at(4 * j / count)
+      const end = at(4 * (j + 1) / count)
+      slots.push({ start, end, barIndex: i, barId: bar.id, chordId: chord?.id ?? null })
+      if (!chord) sound = undefined
+      else if (chord.hold) {
+        if (sound) sound.end = end
+      } else {
+        sound = { kind: 'chord', start, end, notes: chordMidi(chord, keys[i]) }
+        events.push(sound)
+      }
+    }
+  })
+  return { slots, events: events.sort((a,b) => a.start - b.start) }
+}
+
+const idle = { playing: false, chordId: null, barId: null, error: null }
+
+export class SynchronizedPlayer {
+  private player = new ChordPlayer()
+  private source?: AudioBufferSourceNode
+  private track?: GainNode
+  private clicks?: GainNode
+  private piano?: GainNode
+  private controller?: AbortController
+  private cache?: { id: string; buffer: AudioBuffer }
+  private timer?: ReturnType<typeof setInterval>
+  private origin = 0
+  private position = 0
+  private report: (state: SequenceState) => void
+  private levels = [0.75, 1]
+
+  constructor(report: (state: SequenceState) => void) { this.report = report }
+
+  mix(recording: number, piano: number) {
+    this.levels = [recording, piano]
+    if (this.track) this.track.gain.value = recording
+    if (this.piano) this.piano.gain.value = piano
+  }
+
+  setMetronome(enabled: boolean) {
+    if (this.clicks) this.clicks.gain.value = enabled ? 1 : 0
+  }
+
+  private cancel() {
+    this.controller?.abort()
+    clearInterval(this.timer)
+    this.source?.stop()
+    this.source?.disconnect()
+    this.source = undefined
+    this.clicks?.disconnect()
+    this.track?.disconnect()
+    this.piano?.disconnect()
+    this.player.stop(true)
+    this.player.stopMelody()
+    this.player.stopMetronome()
+  }
+
+  stop() { this.cancel(); this.report(idle) }
+  dispose() { this.cancel(); this.player.dispose(); this.cache = undefined }
+
+  pause() {
+    if (this.source) this.position = Math.max(this.position, this.player.getContext().currentTime - this.origin)
+    this.cancel()
+    this.report({ ...idle, playing: true, paused: true, position: this.position })
+  }
+
+  private async load(chart: Chart, context: AudioContext, signal: AbortSignal) {
+    if (this.cache?.id === chart.id) return this.cache.buffer
+    const bytes = await fetchRecording(chart.id, signal)
+    const duration = chart.timing!.duration
+    let buffer: AudioBuffer | undefined
+    await decodeRecording(new Uint8Array(bytes), duration, (channels, rate, offset) => {
+      // Stream into the Web Audio buffer to avoid holding two full PCM copies.
+      const output = buffer ??= context.createBuffer(channels.length, Math.round(duration * rate), rate)
+      channels.forEach((samples, i) => {
+        if (offset < output.length) output.getChannelData(i).set(samples.subarray(0, output.length - offset), offset)
+      })
+    }, signal)
+    if (!buffer) throw Error('Empty recording.')
+    return buffer
+  }
+
+  async play(chart: Chart, key: number, offset: number, paused = false) {
+    this.cancel()
+    const controller = new AbortController()
+    this.controller = controller
+    const { signal } = controller
+    this.position = offset
+    if (paused) { this.pause(); return }
+    this.report({ ...idle, playing: true, position: offset, audioReady: false })
+    const fail = (error: unknown) => {
+      if (signal.aborted) return
+      this.cancel()
+      this.report({ ...idle, error: error instanceof Error ? error.message : 'Could not play recording.' })
+    }
+    try {
+      const context = this.player.getContext()
+      // Route even queued beats through a live gain so toggles never change the timeline.
+      this.clicks = context.createGain()
+      this.clicks.connect(context.destination)
+      this.setMetronome(chart.metronome !== false)
+      const { slots, events } = timeline({ ...chart, metronome: true }, key)
+      const [, buffer] = await Promise.all([
+        this.player.prepare(),
+        this.load(chart, context, signal),
+      ])
+      if (signal.aborted) return
+      this.cache = { id: chart.id, buffer }
+      this.track = context.createGain()
+      this.piano = context.createGain()
+      this.track.connect(context.destination)
+      this.piano.connect(context.destination)
+      this.mix(this.levels[0], this.levels[1])
+      const source = context.createBufferSource()
+      this.source = source
+      source.buffer = buffer
+      source.connect(this.track)
+      const when = this.player.audioTime() + 0.05
+      this.origin = when - offset
+      source.start(when, offset)
+      let cursor = 0
+      let slotIndex = 0
+      let lastReport = -1
+      let lastSlot: Slot | undefined
+      const tick = () => {
+        if (signal.aborted) return
+        try {
+          const now = this.player.audioTime()
+          const position = Math.max(offset, now - this.origin)
+          if (position >= buffer.duration) { this.stop(); return }
+          this.position = position
+          while (cursor < events.length && events[cursor].start <= position + 0.18) {
+            const event = events[cursor++]
+            if (event.end <= position) continue
+            const start = Math.max(position, event.start)
+            const at = this.origin + start
+            const duration = event.end - start
+            if (event.kind === 'chord') {
+              this.player.scheduleChord(event.notes, at, duration, this.piano!, start - event.start)
+            } else if (event.kind === 'melody') {
+              this.player.scheduleMelodyNote(event.id, event.pitch, at, duration, event.velocity)
+            } else if (start - event.start < 0.015) {
+              this.player.scheduleClick(at, event.accent, at + duration, this.clicks)
+            }
+          }
+          while (slotIndex < slots.length && slots[slotIndex].end <= position) slotIndex++
+          const slot = slots[slotIndex]?.start <= position ? slots[slotIndex] : undefined
+          if (lastSlot !== slot || position - lastReport >= 0.1) {
+            this.report({ ...idle, playing: true, audioReady: true, position, barIndex: slot?.barIndex,
+              barId: slot?.barId ?? null, chordId: slot?.chordId ?? null })
+            lastReport = position
+            lastSlot = slot
+          }
+        } catch (error) { fail(error) }
+      }
+      this.timer = setInterval(tick, 25)
+      tick()
+    } catch (error) { fail(error) }
+  }
+}

@@ -6,7 +6,8 @@ export interface Chord {
   root: number
   quality: Quality
   bass?: number
-  bassSpelling?: '#5'
+  rootSpelling?: string
+  bassSpelling?: string
   /** A timed continuation slot. Pitch fields are inert when this is true. */
   hold?: true
 }
@@ -35,6 +36,7 @@ export interface Bar {
 }
 
 export interface Chart {
+  timing?: Timing
   id: string
   name: string
   sourceKey: number
@@ -89,7 +91,6 @@ export const DEFAULT_BPM = 120
 export const MIN_BPM = 40
 export const MAX_BPM = 240
 
-export const STORAGE_KEY = 'vanarana.transcriptions.v1'
 export const STORAGE_VERSION = 1
 export const MAX_IMPORT_CHARACTERS = 2_000_000
 export const MAX_CHARTS = 200
@@ -133,13 +134,14 @@ export function noteName(relative: number, key: number, letterOffset = DEGREE_LE
 export function chordLabel(chord: Chord, mode: 'degrees' | 'letters', key: number): string {
   if (chord.hold) return '.'
   const quality = qualityDefinition(chord.quality)
-  const name = (root: number) => mode === 'degrees' ? degreeName(root) : noteName(root, key)
-  const symbol = name(chord.root) + quality.suffix
+  const name = (root: number, spelling?: string) => {
+    if (mode === 'degrees') return spelling ?? degreeName(root)
+    const letter = spelling ? Number(spelling.at(-1)) - 1 : undefined
+    return noteName(root, key, letter)
+  }
+  const symbol = name(chord.root, chord.rootSpelling) + quality.suffix
   if (chord.bass === undefined) return symbol
-  // A raised fifth uses the fifth's letter even when its pitch equals a flat sixth.
-  const bass = chord.bassSpelling === '#5'
-    ? mode === 'degrees' ? '#5' : noteName(chord.bass, key, 4)
-    : name(chord.bass)
+  const bass = name(chord.bass, chord.bassSpelling)
   return `${symbol}/${bass}`
 }
 
@@ -158,7 +160,7 @@ export function chordMidi(chord: Chord, key: number): number[] {
 }
 
 /** Parse whitespace-separated degree chords and continuation slots for one bar. */
-export function parseBarText(text: string): Chord[] {
+export function parseBarText(text: string, preserveSpelling = false): Chord[] {
   if (typeof text !== 'string') throw new Error('Bar text must be text.')
   const trimmed = text.trim()
   if (!trimmed) return []
@@ -181,7 +183,14 @@ export function parseBarText(text: string): Chord[] {
       quality,
     }
     if (match[5] !== undefined) chord.bass = parseDegree(match[4], match[5])
-    if (match[5] === '5' && (match[4] === '#' || match[4] === '♯')) chord.bassSpelling = '#5'
+    if (preserveSpelling) {
+      const root = match[1] + match[2]
+      if (root !== degreeName(chord.root)) chord.rootSpelling = root
+      if (chord.bass !== undefined) {
+        const bass = match[4] + match[5]
+        if (bass !== degreeName(chord.bass)) chord.bassSpelling = bass
+      }
+    } else if (match[5] === '5' && (match[4] === '#' || match[4] === '♯')) chord.bassSpelling = '#5'
     return chord
   })
 }
@@ -285,9 +294,15 @@ function validateCharts(value: unknown): Chart[] {
           quality: inputChord.quality as Quality,
         }
         if (inputChord.bass !== undefined) chord.bass = pitchClass(inputChord.bass, `${chordLabel} slash bass`)
-        if (inputChord.bassSpelling !== undefined) {
-          if (inputChord.bassSpelling !== '#5' || chord.bass !== 8) throw new Error(`${chordLabel} has an invalid bass spelling.`)
-          chord.bassSpelling = inputChord.bassSpelling
+        for (const part of ['root', 'bass'] as const) {
+          const field = `${part}Spelling` as const
+          const spelling = inputChord[field]
+          if (spelling === undefined) continue
+          const match = typeof spelling === 'string' && /^([b#♭♯]?)([1-7])$/u.exec(spelling)
+          if (!match || parseDegree(match[1], match[2]) !== chord[part]) {
+            throw new Error(`${chordLabel} has an invalid ${part} spelling.`)
+          }
+          chord[field] = match[0]
         }
         if (inputChord.hold !== undefined) {
           if (inputChord.hold !== true) throw new Error(`${chordLabel} hold must be true when present.`)
@@ -322,6 +337,7 @@ function validateCharts(value: unknown): Chart[] {
       }
       return bar
     })
+    if (input.timing !== undefined) chart.timing = validateTiming(input.timing, chart.bars)
     return chart
   })
 }
@@ -347,35 +363,59 @@ export function serializeCharts(charts: Chart[]): string {
   return json
 }
 
-export type ChartStorage = Pick<Storage, 'getItem' | 'setItem'>
-export interface LoadChartsResult { charts: Chart[]; error: string | null }
-export interface SaveChartsResult { error: string | null }
-
-/** Storage can be blocked entirely, including when reading the localStorage property. */
-export function loadCharts(storage?: ChartStorage): LoadChartsResult {
-  try {
-    const target = storage ?? globalThis.localStorage
-    if (!target) throw new Error('Browser storage is unavailable.')
-    const json = target.getItem(STORAGE_KEY)
-    return { charts: json === null ? [] : parseCharts(json), error: null }
-  } catch (error) {
-    return { charts: [], error: storageError(error, 'Unable to read saved charts.') }
-  }
+export interface Anchor {
+  id: string
+  start: number
+  /** Absolute timestamps of beats 2–4. Beat 1 is start. */
+  beats?: number[]
 }
 
-/** A failed save leaves the prior stored value intact; callers can offer JSON export. */
-export function saveCharts(charts: Chart[], storage?: ChartStorage): SaveChartsResult {
-  try {
-    const json = serializeCharts(charts)
-    const target = storage ?? globalThis.localStorage
-    if (!target) throw new Error('Browser storage is unavailable.')
-    target.setItem(STORAGE_KEY, json)
-    return { error: null }
-  } catch (error) {
-    return { error: storageError(error, 'Unable to save charts in this browser.') }
-  }
+export interface Timing {
+  version: 1
+  title: string
+  url: string
+  duration: number
+  end: number
+  bars: Anchor[]
 }
 
-function storageError(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? `${fallback} ${error.message}` : fallback
+export function validateTiming(value: unknown, bars: Bar[]): Timing {
+  const data = record(value, 'Recording timing')
+  if (data.version !== 1) throw Error('Unsupported timing version.')
+  const title = boundedText(data.title, 'Recording title', 512, false)
+  const url = boundedText(data.url ?? '', 'Recording source', 2048)
+  if (url && !/^https?:\/\//i.test(url)) throw Error('Expected a web address for the recording source.')
+  const { duration, end } = data
+  if (typeof duration !== 'number' || !(duration > 0 && duration <= 900)
+    || typeof end !== 'number' || !(end > 0 && end <= duration)) throw Error('Invalid recording duration or final timestamp.')
+  const points = list(data.bars, 'Timing map', MAX_BARS_PER_CHART)
+  if (!bars.length || points.length !== bars.length) throw Error('Timing must cover every bar.')
+  let previous = -1
+  const time = (t: unknown): number => {
+    if (typeof t !== 'number' || !(t >= 0 && t > previous && t < end)) throw Error('Timestamps must increase within the recording.')
+    previous = t
+    return t
+  }
+  const anchors = points.map((point, i) => {
+    const entry = record(point, 'Bar timing')
+    const id = bars[i].id
+    if (entry.id !== id) throw Error('Timing must match chart bar IDs in order.')
+    const anchor: Anchor = { id, start: time(entry.start) }
+    if (entry.beats !== undefined) {
+      const beats = list(entry.beats, 'Interior beats', 3)
+      if (beats.length !== 3) throw Error('Provide exactly three interior beats per bar.')
+      anchor.beats = beats.map(time)
+    }
+    return anchor
+  })
+  return { version: 1, title, url, duration, end, bars: anchors }
+}
+
+export function copyChart(chart: Chart): Chart {
+  const bars = chart.bars.map(b => ({
+    ...b, id: makeId(), chords: b.chords.map(c => ({ ...c, id: makeId() })),
+    melody: b.melody?.map(note => ({ ...note, id: makeId() })),
+  }))
+  const timing = chart.timing && { ...chart.timing, bars: chart.timing.bars.map((point, i) => ({ ...point, id: bars[i].id })) }
+  return { ...chart, bars, id: makeId(), timing }
 }

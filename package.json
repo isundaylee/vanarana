@@ -8,14 +8,19 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --import ./tests/register.mjs --test tests/*.test.mjs"
+    "test": "node --import ./tests/register.mjs --test tests/*.test.mjs",
+    "start": "node server.mjs"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
+    "mpg123-decoder": "^1.0.3",
     "react": "latest",
-    "react-dom": "latest"
+    "react-dom": "latest",
+    "sirv": "^3.0.2"
   },
   "devDependencies": {
     "@eslint/js": "latest",
+    "@types/node": "^24.19.5",
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "@vitejs/plugin-react": "latest",

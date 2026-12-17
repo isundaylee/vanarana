@@ -21,9 +21,19 @@ npm run lint
 
 DOM and playback tests mock Web Audio and MIDI. Passing tests do not verify audible output, real MIDI hardware, or mobile-browser behavior. Check those in a real browser when changing playback or keyboard input, especially audio activation on mobile Safari and cleanup when switching features.
 
+## Run the transcription library
+
+Vite dev and preview include the API. Keep the server on a trusted internal network. Anyone with access can read, change, or delete transcriptions without signing in.
+
+For production, build with Node 24+ and run `npm start` from the repository root. The Node server needs `dist/`, `server.mjs`, `library.mjs`, `src/transcription/model.ts`, `src/transcription/package.ts` and production dependencies. Static hosting alone cannot save charts. The server binds to `127.0.0.1:3000` by default. Override `HOST` and `PORT` as needed. For direct LAN access, set `HOST` to the internal interface address. If using a reverse proxy, forward If-Match and ETag unchanged. Allow requests up to 36 MB for ZIP imports.
+
+Set `VANARANA_DATA_DIR` to a persistent, private directory outside the project and web root. It defaults to `~/.vanarana/transcriptions`. Use one server process per directory, including dev and preview. Back up the entire directory while writes are paused. Each chart has a stable ID folder holding a JSON file named by its content hash. The ordered `index.json` references the current files. A save writes changed files, atomically replaces the index, then removes old files. An interrupted save can leave unreferenced files. Avoid editing files directly.
+
+`GET /api/transcriptions` returns the complete library and its ETag. `PUT` accepts the same JSON with `If-Match`. A stale edit returns 412 and pauses autosave. Reload to get the latest library. The existing chart count and JSON size limits apply across the library. Browsers can interrupt pending saves during unload, especially over 64 KB. Wait for the server acknowledgement before closing.
+
 ## Editing built-in content
 
-Vite bundles the JSON in [content/](content/) at build time. Run the checks above and rebuild for deployment after editing. Browser edits remain local.
+Vite bundles the JSON in [content/](content/) at build time. Run the checks above and rebuild for deployment after editing. Chord catalog edits remain local.
 
 - `chords/voicings.json` holds the catalog. Keep IDs stable so local edits still match. **Export edits** copies a JSON object. Merge its `shapes` into the array by ID and remove rows in `deletedIds`. The last degree in the final stack determines the top note.
 - `chords/families.json` supplies labels and descriptions. Family inference and supported IDs live in `src/data/chords.ts`.
@@ -38,22 +48,47 @@ Vite bundles the JSON in [content/](content/) at build time. Run the checks abov
 - Ear-training arrangements are fixed, committed MIDI note, timing, velocity, and instrument data. Preserve their original keys and answer identities. Do not replace them with runtime-generated music or third-party audio services.
 - Self-hosted instrument samples derive from CC0 VSCO 2 Community Edition and VCSL recordings. Preserve the bundled license texts, [attribution](public/audio/instruments/ATTRIBUTION.md), and [per-sample provenance](public/audio/instruments/provenance.json) when changing assets. The provenance records source commits, pitches, and offline transformations. VSCO orchestral filenames use an octave convention one lower than scientific pitch notation; verify actual pitches rather than trusting names.
 
+## Synchronized packages
+
+Use the [import-transcription skill](.agents/skills/import-transcription/SKILL.md) with Node 24 and uv. Its chart script uses the app parser. The alignment script analyzes the exact MP3 in the output, proposes four beats per bar and writes a CSV for reviewing attacks, harmony and tempo. Treat the output as estimates until checked against the recording. Explicit anchors can correct pickups, transitions and final decay.
+
+A package is a ZIP containing exactly three files at its root.
+
+| File | Contents |
+| --- | --- |
+| `chart.json` | Version 1 backup with exactly one nonempty chart |
+| `audio.mp3` | MP3 up to 32 MB and 15 minutes |
+| `timing.json` | Version 1 map with source title, optional web URL, decoded duration, musical end and ordered bar entries |
+
+For a single-bar chart with ID `a`, an example timing file is
+
+```json
+{"version":1,"title":"Study","url":"","duration":3.2,"end":2.7,
+ "bars":[{"id":"a","start":0.5,"beats":[1.0,1.6,2.1]}]}
+```
+
+All times are absolute seconds. Optional `beats` lists the three interior beats. The following bar or musical end supplies the fourth beat's end. Without interior markers the bar has four equally spaced beats. Chord entries divide the bar in musical beats. Transposition changes synthesized pitches only. The recording can begin before bar 1 and ring out after the musical end.
+
+POST the ZIP to `/api/transcriptions` with `Content-Type: application/zip` and the current `If-Match`. The server validates every anchor and decodes the recording before publishing a new chart with fresh IDs. A successful response returns the library and new ETag. The map lives in the stored chart's `timing` field, with `audio.mp3` beside that chart's JSON. Normal saves change only the JSON. GET `/api/transcriptions/<id>/audio` or `/api/transcriptions/<id>/package` serves the MP3 or a current ZIP. Deletion removes the chart's recording. Keep recordings in the private data directory and out of Git.
+
+For browser verification, import, reload, compare the first downbeat with the recording, start from a middle bar and a final bar, pause, seek and resume. Check each mixer channel alone and together. Move a downbeat, reload and confirm that exporting and reimporting adds an independent copy with identical timing and audio. Check on Chromium and macOS Safari with real audio output. The small test fixture `tests/fixtures/tempo-study.mp3` is an original four-bar synthesized exercise with a tempo change from 120 to 150 BPM.
+
 ## Transcription data
 
-The separate `vanarana.transcriptions.v1` store contains a versioned JSON envelope. Chord roots and slash basses are semitone offsets from the active major tonic. A bar’s optional `keyOffset` sets the tonic relative to the chart key until the next change (0–11 semitones, zero returns to the chart key). A slash bass of 8 can carry `bassSpelling: "#5"` to preserve a raised fifth. Rendering and auditioning in another key must never rewrite those offsets. Grid auditions are fixed root-position chords; slash bass is only applied to edited chart chords. Keep transcription playback isolated from the quiz's fixed authored arrangements. Import validates the full envelope before adding copies with fresh IDs; it never replaces existing work.
+The transcription API and backups use a versioned JSON envelope. Chord roots and slash basses are semitone offsets from the active major tonic. A bar’s optional `keyOffset` sets the tonic relative to the chart key until the next change (0–11 semitones, zero returns to the chart key). Optional `rootSpelling` and `bassSpelling` fields preserve enharmonic degrees on timed charts. Each must agree with its semitone value. Rendering and auditioning in another key must never rewrite those offsets. Grid auditions are fixed root-position chords; slash bass is only applied to edited chart chords. Keep transcription playback isolated from the quiz's fixed authored arrangements. Import validates the full envelope before adding copies with fresh IDs; it never replaces existing work.
 
 Chart playback treats every bar as four quarter-note beats and splits that duration evenly among its chord/hold entries; an empty bar is a full-bar rest. Tempo is an optional per-chart `bpm` field (120 by default; integer 40–240), so older version-1 backups remain valid. The playhead is independent of edit selection. Stop pending playback before switching charts, changing keys, hiding the document, or leaving the feature.
 
 Hold entries use `hold: true` on the backward-compatible chord object; their root/quality fields are inert placeholders. The sequencer resolves harmony from explicit chords and combines contiguous holds into one audio phrase while advancing the visible playhead per entry. Empty bars interrupt sound. Legacy bar `time` and `section` metadata still round-trips but is no longer editable or shown. Bar text is always degree syntax even in transposed letter view; partial invalid drafts must never overwrite saved entries.
 
-Bar growth is event-driven: a valid nonempty edit to the final bar appends exactly eight blank bars in the same commit, never on load/import. Trimming removes trailing groups of eight only when at least sixteen blanks remain, retaining 8–15 working blanks and protecting the currently edited cell until Done. Legacy metadata prevents a bar from counting as empty for trimming. Existing zero-bar charts expose a virtual starter cell; persistence changes only when content is entered. Limit checks preserve the entered content even when a full extra block cannot fit.
+On plain charts, bar growth is event-driven: a valid nonempty edit to the final bar appends exactly eight blank bars in the same commit, never on load/import. Trimming removes trailing groups of eight only when at least sixteen blanks remain, retaining 8–15 working blanks and protecting the currently edited cell until Done. Legacy metadata prevents a bar from counting as empty for trimming. Existing zero-bar charts expose a virtual starter cell; persistence changes only when content is entered. Limit checks preserve the entered content even when a full extra block cannot fit.
 
 Transcription piano playback reuses the self-hosted program-0 sample bank. Exact pitches are preferred; other pitches use the closest recorded pitch with a semitone playback-rate adjustment. Keep this separate from quiz playback, which must preserve exact authored pitches and samples. Holds use a single attack and natural piano decay, never repeated notes or looping.
 
 The optional per-chart `metronome` boolean defaults to on for old charts. It is playback-only, counts four beats per bar regardless of chord slots/holds, and accents beat one. Start its audio-clock schedule only after piano preparation completes; cancel its timer and scheduled clicks independently from ordinary chord voice changes.
 
 
-Melody notes are optional per-bar source-key absolute MIDI pitches with beat offsets, durations (which may cross bars), and velocity. Keep cross-bar notes as a single onset; the green bar-edge indicator and automatic trimming include sustained tails. Recording uses the player audio clock after a forced four-beat count-in, with previous melody muted. Replacing a take clears all covered bars, including a partial last bar and silence, clips incoming earlier holds, and retains a one-step undo. Navigation/background saves a started take synchronously; count-in cancellation is a no-op.
+Melody notes are optional per-bar source-key absolute MIDI pitches with beat offsets, durations (which may cross bars), and velocity. Keep cross-bar notes as a single onset; the green bar-edge indicator and automatic trimming include sustained tails. Recording uses the player audio clock after a forced four-beat count-in, with previous melody muted. Replacing a take clears all covered bars, including a partial last bar and silence, clips incoming earlier holds, and retains a one-step undo. Navigation or backgrounding triggers an immediate asynchronous save of a started take; count-in cancellation is a no-op.
 
 The optional per-chart `recordingRate` is 1 or 0.5. Apply it only to recording snapshots, after validating the chart’s normal BPM; the audio metronome supports 20 BPM so a 40 BPM chart can record at half speed. Count-in, chords, playhead, and capture timestamps share this effective beat duration. Saved melody remains in musical beats and ordinary playback ignores the preference.
 

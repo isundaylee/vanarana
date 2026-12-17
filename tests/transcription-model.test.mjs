@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  QUALITIES, KEYS, STORAGE_KEY, STORAGE_VERSION, MAX_IMPORT_CHARACTERS,
+  QUALITIES, KEYS, STORAGE_VERSION, MAX_IMPORT_CHARACTERS,
   MAX_CHARTS, MAX_BARS_PER_CHART, MAX_CHORDS_PER_BAR,
   MAX_MELODY_NOTES_PER_BAR, MAX_MELODY_DURATION_BEATS,
   makeId, createChart, degreeName, noteName, chordLabel, chordMidi,
-  parseCharts, serializeCharts, loadCharts, saveCharts, parseBarText, barText,
+  parseCharts, serializeCharts, parseBarText, barText,
 } from '../src/transcription/model.ts'
 
 const chord = (overrides = {}) => ({ id: 'chord-1', root: 0, quality: 'major', ...overrides })
@@ -17,14 +17,6 @@ const chart = (overrides = {}) => ({
 const envelope = charts => JSON.stringify({ version: STORAGE_VERSION, charts })
 const malformedChord = overrides => envelope([chart({ bars: [{ id: 'bar-1', chords: [chord(overrides)] }] })])
 
-function memoryStorage(initial = null) {
-  const values = new Map(initial === null ? [] : [[STORAGE_KEY, initial]])
-  return {
-    values,
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-  }
-}
 
 test('charts begin with four empty bars and unique, stable IDs', () => {
   const first = createChart('  New song  ')
@@ -278,42 +270,6 @@ test('import size and per-list limits prevent unbounded chart data', () => {
   assert.throws(() => parseCharts(envelope([chart({ bars: [{ id: 'bar-1', chords: Array(MAX_CHORDS_PER_BAR + 1).fill({}) }] })])), /at most/)
 })
 
-test('storage read/save is versioned and does not modify unrelated saved application data', () => {
-  const storage = memoryStorage()
-  storage.setItem('chord-atlas.local-shapes.v1', 'existing shapes')
-  assert.deepEqual(loadCharts(storage), { charts: [], error: null })
-  assert.deepEqual(saveCharts([chart()], storage), { error: null })
-  assert.deepEqual(loadCharts(storage), { charts: [chart()], error: null })
-  assert.equal(storage.getItem('chord-atlas.local-shapes.v1'), 'existing shapes')
-})
-
-test('malformed saved charts are reported without deleting or overwriting the old value', () => {
-  const storage = memoryStorage('{ invalid')
-  const result = loadCharts(storage)
-  assert.deepEqual(result.charts, [])
-  assert.match(result.error, /Unable to read saved charts.*valid JSON/)
-  assert.equal(storage.getItem(STORAGE_KEY), '{ invalid')
-  assert.ok(saveCharts([chart({ sourceKey: 12 })], storage).error)
-  assert.equal(storage.getItem(STORAGE_KEY), '{ invalid')
-})
-
-test('blocked storage, throwing accessors, and quota errors return safe failure results', t => {
-  assert.match(loadCharts({ getItem() { throw new Error('Storage blocked') } }).error, /Storage blocked/)
-  assert.match(saveCharts([chart()], { setItem() { throw new Error('Quota exceeded') } }).error, /Quota exceeded/)
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-  t.after(() => {
-    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
-    else delete globalThis.localStorage
-  })
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('Access denied') } })
-  assert.match(loadCharts().error, /Access denied/)
-  assert.match(saveCharts([chart()]).error, /Access denied/)
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: undefined })
-  assert.match(loadCharts().error, /unavailable/)
-  assert.match(saveCharts([chart()]).error, /unavailable/)
-})
-
-
 test('tempo is optional for old charts and round-trips with validated bounds', () => {
   const chart = createChart('Tempo')
   assert.equal(parseCharts(serializeCharts([chart]))[0].bpm, undefined)
@@ -352,4 +308,14 @@ test('extended chart chords retain their suffixes and intervals', () => {
   assert.deepEqual(chords.map(value => chordMidi(value, 2)), [
     [69, 74, 76], [58, 66, 70, 73], [60, 64, 67, 70, 74], [71, 74, 78, 81, 85],
   ])
+})
+
+test('opt-in chart spellings preserve chromatic roots and bass through backup and transposition', () => {
+  const song = createChart()
+  song.bars[0].chords = parseBarText('#4m/#1 b5/♯4', true)
+  const [bar] = parseCharts(serializeCharts([song]))[0].bars
+  assert.equal(barText(bar), '#4m/#1 b5/♯4')
+  assert.deepEqual(bar.chords.map(chord => chordLabel(chord, 'letters', 0)), ['F#m/C#', 'Gb/F#'])
+  bar.chords[0].rootSpelling = '#2'
+  assert.throws(() => serializeCharts([{...song, bars:[bar]}]), /root spelling/)
 })

@@ -740,3 +740,17 @@ test('half-speed recording metronome supports 20 BPM without clamping', async t 
   assert.deepEqual(sources.map(source => source.starts[0].when), [0, 3, 6, 9])
   assert.throws(() => player.startMetronome(19, 12), /invalid/)
 })
+
+test('enabling the metronome mid-bar joins the original clock on the next downbeat', async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+  const { player, audio, sources } = setup(t)
+  await player.prepare()
+  audio.advance(1.75)
+  player.startMetronome(120, 8, 0)
+  assert.equal(sources.length, 0)
+  audio.advance(.2)
+  t.mock.timers.tick(25)
+  assert.equal(sources.length, 1)
+  assert.equal(sources[0].starts[0].when, 2)
+  assert.equal(sources[0].frequency.events[0][1], 1320)
+})

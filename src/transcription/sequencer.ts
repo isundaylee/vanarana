@@ -2,6 +2,8 @@ import { barKeys, chordMidi, DEFAULT_BPM, MAX_BARS_PER_CHART, MAX_BPM, MIN_BPM, 
 import type { ChordPlayer } from './player'
 
 export interface ChartPlaybackState {
+  position?: number
+  paused?: boolean
   playing: boolean
   barId: string | null
   chordId: string | null
@@ -17,6 +19,7 @@ export interface ChartPlaybackState {
 }
 
 export interface ChartPlaybackOptions {
+  resumeMs?: number
   countIn?: boolean
   muteMelody?: boolean
   extendForRecording?: boolean
@@ -64,8 +67,11 @@ export class ChartSequencer {
   private currentSlot = -1
   private currentSound: Sound | null = null
   private musicStartedAt = 0
+  private pausedAt?: { firstBar: string; elapsed: number }
   private activated = false
   private recordingStarted = false
+  private metronomeEnabled = false
+  private bpm = DEFAULT_BPM
   private secondsPerBeat = 0.5
   private countIn = 0
   private lastCount = -1
@@ -88,6 +94,8 @@ export class ChartSequencer {
       const sequence = snapshot(chart, key, startBarId, this.options)
       this.slots = sequence.slots
       this.melody = sequence.melody
+      this.bpm = sequence.bpm
+      this.metronomeEnabled = sequence.metronome
       this.secondsPerBeat = 60 / sequence.bpm
       this.countIn = this.options.countIn ? 4 : 0
       if (!this.slots.length) { this.onState(idle()); return }
@@ -99,16 +107,39 @@ export class ChartSequencer {
       await Promise.race([prepared, cancelled])
       if (!this.isCurrent(request)) return
       this.cancelActivation = null
-      const startedAt = this.now()
+      const startedAt = this.now() - (options.resumeMs ?? 0)
       this.musicStartedAt = startedAt + this.countIn * this.secondsPerBeat * 1000
       this.activated = true
-      if (sequence.metronome || this.countIn) {
-        const duration = (sequence.metronome ? this.slots[this.slots.length - 1].end / 1000 : 0) + this.countIn * this.secondsPerBeat
+      if (this.metronomeEnabled || this.countIn) {
+        const duration = (this.metronomeEnabled ? this.slots[this.slots.length - 1].end / 1000 : 0) + this.countIn * this.secondsPerBeat
         // A continuous track keeps the first chart beat aligned with all four clicks.
         this.player.startMetronome(sequence.bpm, duration, startedAt / 1000)
       }
       this.advance(request)
     } catch (error) { this.fail(request, error) }
+  }
+
+  pause(): void {
+    if (!this.slots.length || this.countIn || this.options.extendForRecording) return
+    const elapsed = this.activated ? this.now() - this.musicStartedAt : this.options.resumeMs ?? 0
+    const slot = this.slots.find(item => item.end > elapsed)
+    if (!slot) { this.stop(); return }
+    const firstBar = this.slots[0].barId
+    this.cancel()
+    this.pausedAt = { firstBar, elapsed }
+    this.onState({ playing: true, paused: true, barId: slot.barId, chordId: slot.chordId, error: null })
+  }
+
+  resume(chart: Chart, key: number): Promise<void> {
+    if (!this.pausedAt) return Promise.resolve()
+    return this.play(chart, key, this.pausedAt.firstBar, { resumeMs: this.pausedAt.elapsed })
+  }
+
+  setMetronome(enabled: boolean): void {
+    this.metronomeEnabled = enabled
+    if (!this.activated || this.countIn) return
+    if (!enabled) this.player.stopMetronome()
+    else this.player.startMetronome(this.bpm, this.slots[this.slots.length - 1].end / 1000, this.musicStartedAt / 1000)
   }
 
   /** Null while loading/counting in/inactive; always measured by the audio clock. */
@@ -150,6 +181,7 @@ export class ChartSequencer {
   private isCurrent(request: number): boolean { return !this.disposed && this.request === request }
 
   private cancel(): void {
+    this.pausedAt = undefined
     this.request++
     if (this.timer !== null) this.clock.clearTimeout(this.timer)
     this.timer = null
