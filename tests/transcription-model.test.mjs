@@ -399,7 +399,7 @@ test('9b13 includes both tensions and grades either omission as minor', () => {
 })
 
 test('composed chords round-trip through both degree text and v1 storage', () => {
-  const text = '1dim 1aug 1sus2 16 1m6 16/9/3 2mM7 2mM9 2mM13 4maj9#11 1maj13 2m11 57sus4 59sus4 513sus4 57#9b13 513b9 59#11 57b5 57#5 57no3no5 1add9/3'
+  const text = '1dim 1aug 1sus2 16 1m6 169/3 2mM7 2mM9 2mM13 4maj9#11 1maj13 2m11 57sus4 59sus4 513sus4 57#9b13 513b9 59#11 57b5 57#5 57no3no5 1add9/3'
   const song = createChart()
   song.bars[0].chords = parseBarText(text)
   song.bars[0].referenceText = text
@@ -407,7 +407,7 @@ test('composed chords round-trip through both degree text and v1 storage', () =>
   const bar = saved.bars[0]
   assert.equal(barText(bar), text)
   assert.deepEqual(barVersions(bar).levels, bar.chords.map(() => 'correct'))
-  assert.equal(chordLabel(bar.chords[5], 'letters', 0), 'C6/9/E')
+  assert.equal(chordLabel(bar.chords[5], 'letters', 0), 'C69/E')
   assert.equal(chordLabel(bar.chords[6], 'letters', 0), 'DmM7')
   assert.equal(barText({ chords: parseBarText('57♭9♭13 4maj9♯11/♭3') }), '57b9b13 4maj9#11/b3')
 })
@@ -445,4 +445,11 @@ test('the grammar rejects incomplete, contradictory and malformed combinations o
   for (const quality of ['composed:unknown','composed:7#','composed:7b9#9','composed:constructor']) {
     assert.throws(() => parseCharts(malformedChord({ quality })), /quality/)
   }
+})
+
+test('six-nine chords use a single slash for bass while older text and stored IDs still load', () => {
+  assert.equal(barText({ chords: parseBarText('16/9/3 169/3 2m6/9 2m69 69') }), '169/3 169/3 2m69 2m69 69')
+  const old = parseCharts(malformedChord({ quality: 'composed:6/9', bass: 4 }))[0]
+  assert.equal(barText(old.bars[0]), '169/3')
+  assert.deepEqual(chordMidi(old.bars[0].chords[0], 0), [52, 60, 64, 67, 69, 74])
 })

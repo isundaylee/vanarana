@@ -21,7 +21,7 @@ type Modifier = keyof typeof modifiers
 const symbols = Object.keys(modifiers) as Modifier[]
 
 function compose(suffix: string) {
-  const parts = /^(maj|mM|m|dim|aug)?(6\/9|6|7|9|11|13)?(sus[24])?(.*)$/.exec(suffix)
+  const parts = /^(maj|mM|m|dim|aug)?(69|6|7|9|11|13)?(sus[24])?(.*)$/.exec(suffix)
   if (!parts || parts[0] !== suffix) return
   const [, base, extension, suspension] = parts
   const majorSeventh = base === 'maj' || base === 'mM'
@@ -34,7 +34,7 @@ function compose(suffix: string) {
   const notes = new Map([[1, 0], [3, third], [5, fifth]])
   if (extension?.startsWith('6')) {
     notes.set(6, 9)
-    if (extension === '6/9') notes.set(9, 14)
+    if (extension === '69') notes.set(9, 14)
   } else if (extension) {
     notes.set(7, majorSeventh ? 11 : base === 'dim' ? 9 : 10)
     if (Number(extension) >= 9) notes.set(9, 14)
@@ -70,8 +70,11 @@ function compose(suffix: string) {
   }
 }
 
+// Older charts store the six-nine extension with an internal slash.
+const normalizeSixNine = (suffix: string) => suffix.replace('6/9', '69')
+
 export function parseQuality(suffix: string): Quality | undefined {
-  const normalized = suffix.replaceAll('♭', 'b').replaceAll('♯', '#')
+  const normalized = normalizeSixNine(suffix).replaceAll('♭', 'b').replaceAll('♯', '#')
   return ids.get(normalized) ?? (compose(normalized) ? `composed:${normalized}` : undefined)
 }
 
@@ -80,7 +83,7 @@ const baseline = new Map(Object.entries(legacy).map(([id, suffix]) => [id, compo
 function lookup(id: string) {
   if (baseline.has(id)) return baseline.get(id)
   if (!id.startsWith('composed:')) return
-  const suffix = id.slice('composed:'.length)
+  const suffix = normalizeSixNine(id.slice('composed:'.length))
   if (!ids.has(suffix)) return compose(suffix)
 }
 
