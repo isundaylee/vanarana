@@ -7,9 +7,11 @@ const root = process.env.VANARANA_ROOT || fileURLToPath(new URL('../../../../', 
 const moduleUrl = file => pathToFileURL(resolve(root, 'src/transcription', file))
 const { unpack, pack } = await import(moduleUrl('package.ts'))
 const { parseBarText, barText, barVersions, barKeys, chordMidi } = await import(moduleUrl('model.ts'))
-const [input, review, output] = process.argv.slice(2)
-if (!output || resolve(input) === resolve(output)) {
-  throw Error('Usage: node reference.mjs aligned.zip references.json new-output.zip')
+const challenge = process.argv[2] === '--challenge'
+const args = process.argv.slice(challenge ? 3 : 2)
+const [input, review, output] = args
+if (args.length !== (challenge ? 2 : 3) || (!challenge && resolve(input) === resolve(output))) {
+  throw Error('Usage: node reference.mjs --challenge aligned.zip draft.json OR node reference.mjs aligned.zip references.json new-output.zip')
 }
 const { chart, audio } = unpack(readFileSync(input))
 const references = JSON.parse(readFileSync(review, 'utf8'))
@@ -21,11 +23,14 @@ const counts = { references: 0, unanswered: 0, missing: 0, correct: 0, minor: 0,
 const unresolved = []
 const keys = barKeys(chart.bars, chart.sourceKey)
 const checks = []
+let sounding = []
 chart.bars.forEach((bar, i) => {
   const number = i + 1
   if (!Object.hasOwn(references, number)) throw Error('Missing review for bar ' + number)
   const text = references[number]
   if (text === null) {
+    sounding = []
+    if (challenge) checks.push({ number, slot: 0, slots: 1, label: '?', notes: sounding })
     unresolved.push(number)
     return
   }
@@ -33,11 +38,15 @@ chart.bars.forEach((bar, i) => {
   try {
     const chords = parseBarText(text, true)
     chords.forEach((chord, slot) => {
-      if (chord.hold) return
+      if (!chord.hold) sounding = chordMidi(chord, keys[i])
       const [root, third] = chordMidi({ ...chord, bass: undefined }, keys[i])
-      if (![3, 4].includes(third - root)) return // suspended chord
-      checks.push({ number, slot, slots: chords.length, root, third, label: barText({ chords: [chord] }) })
+      if (!challenge && ![3, 4].includes(third - root)) return // suspended chord
+      checks.push({
+        number, slot, slots: chords.length, root, third,
+        notes: sounding, label: barText({ chords: [chord] }),
+      })
     })
+    if (challenge) return
     // Migrate a legacy correction to the learner's original answer before replacing its reference.
     if (bar.originalText !== undefined) {
       bar.chords = parseBarText(bar.originalText, true).map((chord, index) => ({
@@ -54,8 +63,10 @@ chart.bars.forEach((bar, i) => {
 if (checks.length) {
   const audit = fileURLToPath(new URL('./check_thirds.py', import.meta.url))
   execFileSync('uv', ['run', audit, resolve(input)], {
-    input: JSON.stringify(checks), stdio: ['pipe', 'inherit', 'inherit'],
+    input: JSON.stringify({ checks, challenge }), stdio: ['pipe', 'inherit', 'inherit'],
   })
 }
-writeFileSync(output, pack(chart, audio), { flag: 'wx' })
-console.log(chart.name, counts, 'Unresolved (left unchanged):', unresolved.join(', ') || 'none')
+if (!challenge) {
+  writeFileSync(output, pack(chart, audio), { flag: 'wx' })
+  console.log(chart.name, counts, 'Unresolved (left unchanged):', unresolved.join(', ') || 'none')
+}
