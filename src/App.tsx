@@ -764,16 +764,13 @@ function App() {
 
   return (
     <div className="app-shell">
-      <main>
+      <main aria-label="Chords">
         <div className="content">
-          <section className="page-heading">
-            <h1>Chords by top note</h1>
-            <div className="summary-card">
-              <div><strong>{shapes.length}</strong><span>chord shapes</span></div>
-              <i />
-              <div><strong>{arrangementCount}</strong><span>arrangements</span></div>
-            </div>
-          </section>
+          <div className="summary-card">
+            <div><strong>{shapes.length}</strong><span>chord shapes</span></div>
+            <i />
+            <div><strong>{arrangementCount}</strong><span>arrangements</span></div>
+          </div>
 
           <section className="filter-panel">
             <FilterRow
