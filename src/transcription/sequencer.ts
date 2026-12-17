@@ -248,7 +248,7 @@ function snapshot(chart: Chart, key: number, startBarId: string | undefined): Sn
   let sound: Sound | null = null
   const keys = barKeys(bars, key)
   for (let i = 0; i < first; i++) {
-    for (const chord of bars[i].chords) if (!chord.hold) previousMidi = chordMidi(chord, keys[i])
+    for (const chord of bars[i].chords) if (!chord.hold) previousMidi = chord.unknown ? null : chordMidi(chord, keys[i])
   }
   bars.slice(first).forEach((bar, barIndex) => {
     const start = barIndex * barDuration
@@ -260,7 +260,8 @@ function snapshot(chart: Chart, key: number, startBarId: string | undefined): Sn
     }
     bar.chords.forEach((chord, chordIndex) => {
       const slotEnd = chordIndex === bar.chords.length - 1 ? end : start + (chordIndex + 1) * barDuration / bar.chords.length
-      if (!chord.hold) { previousMidi = chordMidi(chord, keys[first + barIndex]); sound = { midi: previousMidi, end: slotEnd } }
+      if (chord.unknown) { previousMidi = null; sound = null }
+      else if (!chord.hold) { previousMidi = chordMidi(chord, keys[first + barIndex]); sound = { midi: previousMidi, end: slotEnd } }
       else if (sound) sound.end = slotEnd
       else if (previousMidi) sound = { midi: previousMidi, end: slotEnd }
       slots.push({ barId: bar.id, chordId: chord.id, sound, end: slotEnd })

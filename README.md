@@ -17,7 +17,7 @@ Open **Library** to create, import, export or delete a chart. Choose a song from
 
 On a plain chart, click a bar to edit its scale-degree chords. On a synchronized or reviewed chart, click to select a bar, then use **Edit bar**, double-click the cell or press F2 while the cell has focus. Press **Tab** to edit the next bar or **Shift+Tab** for the previous bar. The entire destination bar is selected for replacement. Enter or Escape closes a valid edit. Incomplete text stays in the editor until you fix or discard it. The last valid chart stays saved.
 
-Enter chords such as `1 . 5/7 6m`. A dot holds a chord across slots or bars. Build a chord from a degree, optional quality and extension, then modifiers and a slash bass.
+Enter chords such as `1 . 5/7 6m`. A dot holds a chord across slots or bars. Type `?` for a chord you tried but could not identify, as in `1 ? 6m`. It marks that slot red and leaves it silent until you reveal a reference or replace it. Build a chord from a degree, optional quality and extension, then modifiers and a slash bass.
 
 - Use a bare degree for major, or append `m`, `dim` or `aug`. Put `sus2` or `sus4` after the extension, as in `57sus4`.
 - Extensions include `6`, `69`, `7`, `9`, `11` and `13`. Use `maj` for a major seventh family (`1maj9`) and `mM` for minor with a major seventh (`2mM7`, `2mM9`, `2mM13`). A diminished seventh is `7dim7`, half-diminished is `7m7b5`.

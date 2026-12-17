@@ -45,7 +45,7 @@ export function timeline(chart: Chart, key: number) {
       const start = at(4 * j / count)
       const end = at(4 * (j + 1) / count)
       slots.push({ start, end, barIndex: i, barId: bar.id, chordId: chord?.id ?? null })
-      if (!chord) sound = undefined
+      if (!chord || chord.unknown) sound = undefined
       else if (chord.hold) {
         if (sound) sound.end = end
       } else {

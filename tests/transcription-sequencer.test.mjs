@@ -739,3 +739,17 @@ test('changing chord versions mid-bar keeps the selected start and metronome clo
   assert.equal(states.at(-1).barId, 'third')
   assert.equal(metronomeStarted.length, 1)
 })
+
+test('unknown chords silence plain playback and reset subsequent holds', async t => {
+  const { sequencer, clock, played } = setup(t)
+  const song = chart([
+    { id: 'one', chords: [chord('a'), { ...chord('b'), unknown: true }] },
+    { id: 'two', chords: [hold('c'), chord('d', 7)] },
+  ], 120)
+  await sequencer.play(song, 0)
+  clock.tick(4000)
+  assert.deepEqual(played.map(p => p.at), [0, 3000])
+  await sequencer.play(song, 0, 'two')
+  clock.tick(2000)
+  assert.deepEqual(played.map(p => p.at), [0, 3000, 5000])
+})

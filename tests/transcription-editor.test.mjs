@@ -1271,3 +1271,30 @@ test('partial answers keep their grades and mark missing chords without revealin
     assert.equal(editor.writes.length, 0)
   } finally { await editor.close() }
 })
+
+test('explicit unknowns stay red across reload and reveal, even without a reference', async () => {
+  const chart = createChart('Attempted')
+  chart.bars[0].referenceText = '1 169/3 5'
+  const editor = await mountAutoGrowthEditor([chart])
+  const { click, byLabel, enter, reload } = editor
+  const bar = n => byLabel('Select bar ' + n)
+  const edit = () => click(document.querySelector('.tx-edit-chart'))
+  try {
+    for (const [n, text] of [[1, '1 ?'], [2, '?']]) {
+      await click(bar(n))
+      await edit()
+      await enter(text)
+      await edit()
+    }
+    await reload()
+    assert.equal(bar(1).querySelector('.tx-correct').textContent, '1')
+    assert.equal(bar(1).querySelector('.tx-major').textContent, '?')
+    assert.equal(bar(1).querySelectorAll('.tx-missing').length, 1)
+    assert.equal(bar(2).querySelector('.tx-major').textContent, '?')
+    await click(document.querySelector('.tx-review'))
+    assert.equal(bar(1).querySelector('.tx-major').textContent, '169/3')
+    assert.equal(bar(2).textContent, '?')
+    assert.equal(bar(2).querySelector('.tx-major').textContent, '?')
+    assert.equal(editor.saved()[0].bars[0].chords[1].unknown, true)
+  } finally { await editor.close() }
+})

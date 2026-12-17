@@ -11,6 +11,8 @@ export interface Chord {
   bassSpelling?: string
   /** A timed continuation slot. Pitch fields are inert when this is true. */
   hold?: true
+  /** Attempted but unidentified. Occupies one silent slot. */
+  unknown?: true
 }
 
 /** One note attack, stored at its onset in the chart's original/source key. */
@@ -111,6 +113,7 @@ export function noteName(relative: number, key: number, letterOffset = DEGREE_LE
 }
 
 export function chordLabel(chord: Chord, mode: 'degrees' | 'letters', key: number): string {
+  if (chord.unknown) return '?'
   if (chord.hold) return '.'
   const quality = qualityDefinition(chord.quality)
   const name = (root: number, spelling?: string) => {
@@ -126,7 +129,7 @@ export function chordLabel(chord: Chord, mode: 'degrees' | 'letters', key: numbe
 
 /** Compact playback voicing, with an optional slash bass below the chord. */
 export function chordMidi(chord: Chord, key: number): number[] {
-  if (chord.hold) return []
+  if (chord.hold || chord.unknown) return []
   const quality = qualityDefinition(chord.quality)
   const root = 60 + (pitchClass(chord.root, 'Chord root') + pitchClass(key, 'Key')) % 12
   const notes = quality.voicing.map(interval => root + interval)
@@ -148,13 +151,14 @@ export function parseBarText(text: string, preserveSpelling = false, newId = mak
     throw new Error(`A bar can contain at most ${MAX_CHORDS_PER_BAR} chord or hold entries.`)
   }
   return tokens.map((token, index) => {
+    if (token === '?') return { id: newId(), root: 0, quality: 'major', unknown: true }
     if (token === '.') return { id: newId(), root: 0, quality: 'major', hold: true }
     // Consume the entire token: an unfinished slash or quality is never silently saved.
     const match = /^([b#♭♯]?)([1-7])((?:[a-zM0-9#♭♯]|6\/9)*)(?:\/([b#♭♯]?)([1-7]))?$/u.exec(token)
     const quality = match && parseQuality(match[3])
     if (!match || !quality) {
       const label = token.length > 32 ? `${token.slice(0, 32)}…` : token
-      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality such as mM7, maj9, 7sus4 or 7b9b13, a slash bass, or . to hold.`)
+      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality such as mM7, maj9, 7sus4 or 7b9b13, a slash bass, . to hold or ? for an unknown chord.`)
     }
     const chord: Chord = {
       id: newId(),
@@ -196,7 +200,7 @@ export function originalChords(text: string) {
 }
 
 export function correctionLevel(original: Chord | undefined, current: Chord | undefined) {
-  if (!original || !current || original.hold !== current.hold) return 'major'
+  if (!original || !current || original.unknown || current.unknown || original.hold !== current.hold) return 'major'
   if (current.hold) return
   const a = qualityDefinition(original.quality)
   const b = qualityDefinition(current.quality)
@@ -210,7 +214,7 @@ export function barVersions(bar: Bar) {
   const practice = bar.referenceText !== undefined
   const answer = bar.originalText === undefined ? bar.chords : originalChords(bar.originalText)
   const reference = bar.referenceText === undefined ? bar.chords : originalChords(bar.referenceText)
-  const graded = practice ? answer.length > 0 : bar.originalText !== undefined
+  const graded = practice ? answer.length > 0 : bar.originalText !== undefined || answer.some(c => c.unknown)
   const hasExtra = graded && answer.length > reference.length
   const levels = !graded ? [] : hasExtra ? answer.map(() => 'major' as const)
     : reference.map((chord, i) => {
@@ -311,7 +315,9 @@ function validateCharts(value: unknown): Chart[] {
       if (inputBar.referenceText !== undefined) {
         if (bar.originalText !== undefined) throw new Error(`${barLabel} cannot contain both original and reference text.`)
         bar.referenceText = boundedText(inputBar.referenceText, `${barLabel} reference chords`, 4096)
-        originalChords(bar.referenceText)
+        if (originalChords(bar.referenceText).some(c => c.unknown)) {
+          throw new Error(`${barLabel} reference cannot contain an unknown chord.`)
+        }
       }
       if (inputBar.keyOffset !== undefined) bar.keyOffset = pitchClass(inputBar.keyOffset, `${barLabel} key offset`)
       if (inputBar.newRow !== undefined) {
@@ -345,6 +351,10 @@ function validateCharts(value: unknown): Chart[] {
         if (inputChord.hold !== undefined) {
           if (inputChord.hold !== true) throw new Error(`${chordLabel} hold must be true when present.`)
           chord.hold = true
+        }
+        if (inputChord.unknown !== undefined) {
+          if (inputChord.unknown !== true || chord.hold) throw new Error(`${chordLabel} has an invalid unknown marker.`)
+          chord.unknown = true
         }
         return chord
       })

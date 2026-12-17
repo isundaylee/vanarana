@@ -511,8 +511,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const metronome = chart && <button className="tx-toggle tx-metronome" aria-label="Metronome"
     aria-keyshortcuts="C" title="Toggle metronome (C)" aria-pressed={chart.metronome !== false}
     onClick={() => toggleMetronome(chart.metronome === false)}>Metronome</button>
-  const grades = bar?.referenceText !== undefined && !draftError ? barVersions(bar).levels : []
-  const grade = bar && ungraded(bar) ? 'ungraded' : grades.includes('major') ? 'major' : grades.includes('minor') ? 'minor' : grades.includes('missing') ? 'missing' : grades[0]
+  const grades = bar && !draftError ? barVersions(bar).levels : []
+  const grade = grades.includes('major') ? 'major' : bar && ungraded(bar) ? 'ungraded' : grades.includes('minor') ? 'minor' : grades.includes('missing') ? 'missing' : grades[0]
   const gradeLabel = (level: string) => level === 'ungraded' ? 'Ungraded · No chord reference'
     : level === 'missing' ? 'Missing chord' : level === 'correct' ? 'Correct' : `${level} correction`
   const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
@@ -525,11 +525,11 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       {hasExtra && showCorrections && <del>{answer.map(c => chordLabel(c, mode, key)).join(' ') || '—'} </del>}
       {shown.length ? shown.map((value, index) => {
         const prior = answer[index]
-        const level = ungraded(item) ? 'ungraded' : hasExtra ? 'major' : levels[index]
+        const level = value.unknown ? 'major' : ungraded(item) ? 'ungraded' : levels[index]
         return <span key={item.chords[index]?.id ?? index} className={playback.chordId === (item.chords[index]?.id ?? `${item.id}-original-${index}`) ? 'is-sounding' : ''}>
           {index > 0 && ' '}
-          {showCorrections && (level === 'minor' || level === 'major') && prior && !hasExtra && <del>{chordLabel(prior, mode, key)} </del>}
-          <span title={level && gradeLabel(level)} className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
+          {showCorrections && (level === 'minor' || level === 'major') && prior && !value.unknown && !hasExtra && <del>{chordLabel(prior, mode, key)} </del>}
+          <span title={value.unknown ? 'Unknown chord' : level && gradeLabel(level)} className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
         </span>
       }) : !missing && <span className={hasExtra ? 'tx-major' : ungraded(item) ? 'tx-blank tx-ungraded' : 'tx-blank'}
         title={ungraded(item) ? gradeLabel('ungraded') : undefined}>—</span>}
@@ -634,7 +634,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={event => clickBar(item, index, event.detail)}>
               {renderEntries(item, index)}
             </button>)}</div>
-        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with ^ for a new row, then optionally 1=Eb to change key. A dot holds the previous chord. Tab moves forward, Shift+Tab moves back. Enter to finish.</p>
+        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with ^ for a new row, then optionally 1=Eb to change key. A dot holds the previous chord. Use ? for an unknown chord. Tab moves forward, Shift+Tab moves back. Enter to finish.</p>
         {draftError && <p id="tx-text-error" className="tx-text-error" role="alert">{draftError} Last valid bar unchanged.<button onClick={clearDraft}>Discard unfinished edit</button></p>}
       </section>
     </> : <div className="tx-welcome"><h2>Start with a song title</h2><p>Create a transcription above, or audition chords below.</p></div>}

@@ -39,6 +39,7 @@ chart.bars.forEach((bar, i) => {
   if (typeof text !== 'string' || !text.trim()) throw Error('Expected chords or null at bar ' + number)
   try {
     const chords = parseBarText(text, true)
+    if (chords.some(chord => chord.unknown)) throw Error('Use null for uncertain reference bars, not ?')
     chords.forEach((chord, slot) => {
       const quality = qualityDefinition(chord.quality)
       const root = (keys[i] + chord.root) % 12

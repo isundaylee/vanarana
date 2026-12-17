@@ -453,3 +453,18 @@ test('six-nine chords use a single slash for bass while older text and stored ID
   assert.equal(barText(old.bars[0]), '169/3')
   assert.deepEqual(chordMidi(old.bars[0].chords[0], 0), [52, 60, 64, 67, 69, 74])
 })
+
+test('unknown attempts are silent, red and distinct from blank bars and holds', () => {
+  const song = createChart()
+  song.bars[0].chords = parseBarText('1 ? .')
+  const [saved] = parseCharts(serializeCharts([song]))
+  const bar = saved.bars[0]
+  assert.equal(barText(bar), '1 ? .')
+  assert.equal(chordLabel(bar.chords[1], 'letters', 4), '?')
+  assert.deepEqual(chordMidi(bar.chords[1], 4), [])
+  assert.deepEqual(barVersions(bar).levels, [undefined, 'major', undefined])
+  assert.throws(() => parseCharts(malformedChord({ hold: true, unknown: true })), /unknown marker/)
+  assert.throws(() => parseCharts(malformedChord({ unknown: 'yes' })), /unknown marker/)
+  bar.referenceText = '1 ? .'
+  assert.throws(() => serializeCharts([saved]), /reference cannot contain/)
+})

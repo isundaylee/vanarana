@@ -255,3 +255,12 @@ test('composed chords keep their voicing, bass and timing in recorded chart pack
   assert.deepEqual(events[1].notes, [62, 65, 69, 73])
   assert.equal(events[1].start, 1)
 })
+
+test('unknown slots stop synchronized chords without changing subsequent timing', () => {
+  const chart = study()
+  chart.bars[0].chords = parseBarText('1 ? . 5')
+  const saved = unpack(pack(chart, audio)).chart
+  const { slots, events } = timeline(saved, 0)
+  assert.deepEqual(slots.slice(0,4).map(s => s.start), [0, .5, 1, 1.5])
+  assert.deepEqual(events.filter(e => e.kind === 'chord' && e.start < 2).map(e => [e.start, e.end]), [[0, .5], [1.5, 2]])
+})
