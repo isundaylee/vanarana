@@ -140,7 +140,9 @@
   .transcription .tx-chart-info:has(.tx-review) .tx-edit-chart { margin: 0 auto 0 0; }
 }
 .tx-chart del { color: var(--muted); font-size: .85em; }
-.tx-chart .tx-correct, .tx-chart .tx-minor, .tx-chart .tx-major { padding: 1px 3px; border-radius: 3px; font-weight: 700; }
+.tx-chart .tx-ungraded, .tx-chart .tx-correct, .tx-chart .tx-minor, .tx-chart .tx-major { padding: 1px 3px; border-radius: 3px; font-weight: 700; }
+.tx-chart .tx-ungraded { background: #e3e5e7; color: #555d65; }
+.tx-bar textarea[data-grade=ungraded] { box-shadow: inset 0 -4px #889099; }
 .tx-chart .tx-correct { background: #d8efdd; color: #165634; }
 .tx-chart .tx-correct::after { content: ' ✓'; font-size: .8em; }
 .tx-bar textarea[data-grade=correct] { box-shadow: inset 0 -4px #34805a; }

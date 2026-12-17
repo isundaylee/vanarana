@@ -144,6 +144,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const [showCorrections, setShowCorrections] = useState(false)
   const chart = charts.find(item => item.id === chartId)
   const reviewed = chart?.bars.some(item => item.originalText !== undefined || item.referenceText !== undefined)
+  const practice = chart?.bars.some(item => item.referenceText !== undefined)
+  const ungraded = (item: Bar) => practice && item.referenceText === undefined && item.originalText === undefined
   const collapsed = gridCollapsed ?? !!reviewed
   const [editing, setEditing] = useState(false)
   const explicitEdit = !!chart?.timing || !!reviewed
@@ -486,7 +488,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     aria-keyshortcuts="C" title="Toggle metronome (C)" aria-pressed={chart.metronome !== false}
     onClick={() => toggleMetronome(chart.metronome === false)}>Metronome</button>
   const grades = bar?.referenceText !== undefined && !draftError ? barVersions(bar).levels : []
-  const grade = grades.includes('major') ? 'major' : grades.includes('minor') ? 'minor' : grades[0]
+  const grade = bar && ungraded(bar) ? 'ungraded' : grades.includes('major') ? 'major' : grades.includes('minor') ? 'minor' : grades[0]
+  const gradeLabel = (level: string) => level === 'ungraded' ? 'Ungraded · No chord reference'
+    : level === 'correct' ? 'Correct' : `${level} correction`
   const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
     const { answer, reference, resized, levels } = barVersions(item)
     const key = keys[barIndex]
@@ -496,13 +500,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       {resized && showCorrections && <del>{answer.map(c => chordLabel(c, mode, key)).join(' ') || '—'} </del>}
       {shown.length ? shown.map((value, index) => {
         const prior = answer[index]
-        const level = resized ? 'major' : levels[index]
+        const level = ungraded(item) ? 'ungraded' : resized ? 'major' : levels[index]
         return <span key={item.chords[index]?.id ?? index} className={playback.chordId === (item.chords[index]?.id ?? `${item.id}-original-${index}`) ? 'is-sounding' : ''}>
           {index > 0 && ' '}
-          {showCorrections && level && level !== 'correct' && prior && !resized && <del>{chordLabel(prior, mode, key)} </del>}
-          <span title={level === 'correct' ? 'Correct' : level && `${level} correction`} className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
+          {showCorrections && (level === 'minor' || level === 'major') && prior && !resized && <del>{chordLabel(prior, mode, key)} </del>}
+          <span title={level && gradeLabel(level)} className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
         </span>
-      }) : <span className={resized ? 'tx-major' : 'tx-blank'}>—</span>}
+      }) : <span className={resized ? 'tx-major' : ungraded(item) ? 'tx-blank tx-ungraded' : 'tx-blank'}
+        title={ungraded(item) ? gradeLabel('ungraded') : undefined}>—</span>}
     </span>
   }
   return <main className="transcription content" inert={importing}>
@@ -578,7 +583,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
           ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} aria-label={`Bar ${index + 1} editor`}>
               {renderEntries(item, index, true)}
-              {grade && <span role="status" className="tx-sr-only">{grade === 'correct' ? 'Correct' : `${grade} correction`}</span>}
+              {grade && <span role="status" className="tx-sr-only">{gradeLabel(grade)}</span>}
               <textarea ref={focusEditor} data-grade={grade} aria-label="Bar chord text" aria-describedby={`tx-inline-help${draftError ? ' tx-text-error' : ''}`} aria-invalid={Boolean(draftError)}
                 value={draft ?? (item.newRow ? '^ ' : '') + (item.keyOffset === undefined ? '' : `1=${KEYS[(chart.sourceKey + item.keyOffset) % 12]} `) + barText(item)} onInput={event => editBarText(event.currentTarget.value)} rows={1} maxLength={4096} spellCheck={false} autoCapitalize="off" autoCorrect="off"
                 placeholder="1 . 5/7 6m" onKeyDown={event => {
