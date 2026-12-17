@@ -6,7 +6,7 @@ interface Props {
   ref: Ref<{ cycleMix: () => void }>
   metronome: ReactNode
   chart: Chart
-  selected: number
+  startPosition: number
   playback: SequenceState
   transport: ReactNode
   seek: (position: number, paused: boolean) => void
@@ -18,10 +18,9 @@ function clock(seconds: number) {
   return Math.floor(tenths / 600) + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4, '0')
 }
 
-export default function RecordingControls({ ref, metronome, chart, selected, playback, transport, seek, mix }: Props) {
+export default function RecordingControls({ ref, metronome, chart, startPosition, playback, transport, seek, mix }: Props) {
   const map = chart.timing!
-  const anchor = map.bars[selected]
-  const position = playback.position ?? anchor?.start ?? 0
+  const position = playback.position ?? startPosition
   const [levels, setLevels] = useState([{ volume: 75, muted: false }, { volume: 100, muted: false }])
   const [scrub, setScrub] = useState<number | null>(null)
   function change(index: number, volume: number, muted: boolean) {

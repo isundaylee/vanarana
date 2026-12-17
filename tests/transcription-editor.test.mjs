@@ -1134,3 +1134,41 @@ test('Space immediately after a paused bar click starts from the new selection',
     assert.equal(play.mock.callCount(), 1, 'a delayed seek must not pause the new playback')
   } finally { await editor.close() }
 })
+
+test('Space returns to the last seek point while the transport still pauses and resumes', async t => {
+  const chart = createChart('Repeat listening')
+  chart.timing = { version: 1, title: 'Study', duration: 8, end: 8,
+    bars: chart.bars.map((bar, i) => ({ id: bar.id, start: i * 2 })) }
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, click, window } = editor
+  const starts = []
+  t.mock.method(SynchronizedPlayer.prototype, 'play', function (_, __, position, paused = false) {
+    starts.push(position)
+    this.report({ playing: true, paused, position: paused ? position : position + 1 })
+  })
+  t.mock.method(SynchronizedPlayer.prototype, 'pause', function () {
+    this.report({ playing: true, paused: true, position: 4.25 })
+  })
+  const space = () => act(async () => {
+    byLabel('Mute chords').dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+  })
+  try {
+    const seek = byLabel('Recording position')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(seek, '3.25')
+      seek.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    await space()
+    await click(document.querySelector('.tx-play'))
+    await click(document.querySelector('.tx-play'))
+    assert.equal(seek.value, '5.25')
+    await space()
+    assert.equal(seek.value, '3.25')
+    await space()
+    assert.deepEqual(starts, [3.25, 3.25, 4.25, 3.25])
+    await space()
+    await click(byLabel('Select bar 4'))
+    await space()
+    assert.equal(starts.at(-1), 6)
+  } finally { await editor.close() }
+})

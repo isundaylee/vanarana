@@ -107,6 +107,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     updateCharts(next)
   }, [autosave])
   const [chartId, setChartId] = useState(initial.charts[0]?.id ?? '')
+  // The last playback start survives edits and pauses until a new cue is chosen.
+  const [cue, setCue] = useState<{ index: number; seconds?: number }>()
   const [selectedBar, setSelectedBar] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [draftError, setDraftError] = useState('')
@@ -163,6 +165,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
 
   const keys = barKeys(visibleBars, key)
   const selectedIndex = bar ? visibleBars.indexOf(bar) : -1
+  const startIndex = cue?.index ?? selectedIndex
+  const startPosition = cue?.seconds ?? chart?.timing?.bars[startIndex]?.start ?? 0
   const auditionKey = keys[Math.max(0, selectedIndex)] ?? key
 
   useEffect(() => { if (!active) { void autosave.flush(); sync.current?.stop(); sequencer.current?.stop(); player.current?.stop() } }, [active, autosave])
@@ -200,11 +204,12 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
 
   const stopPlayback = () => { sync.current?.stop(); sequencer.current?.stop(); player.current?.stop(); player.current?.stopMelody() }
   const synchronizedPlayer = () => sync.current ??= new SynchronizedPlayer(setPlayback)
-  const playChart = (index = selectedIndex, paused = playback.paused) => {
+  const playChart = (index: number, paused = playback.paused, seconds?: number) => {
     if (!chart || draftError) return
+    setCue({ index, seconds })
     if (chart.timing) {
       player.current?.stop(true)
-      void synchronizedPlayer().play(forPlayback(chart), key, chart.timing.bars[index]?.start ?? 0, paused)
+      void synchronizedPlayer().play(forPlayback(chart), key, seconds ?? chart.timing.bars[index]?.start ?? 0, paused)
       return
     }
     player.current ??= new ChordPlayer()
@@ -234,14 +239,18 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not change the metronome.') }
   }
 
-  const togglePlayback = () => {
+  const togglePlayback = (repeatPassage = false) => {
     if (!chart?.bars.length || (draftError && (!playback.playing || playback.paused))) return
     // Space or Play can arrive before the double-click window closes.
     if (playback.paused && pendingJump.current !== undefined) {
       cancelJump()
       return playChart(selectedIndex, false)
     }
-    if (!playback.playing) return playChart()
+    if (repeatPassage && playback.playing && !playback.paused) {
+      cancelJump()
+      return stopPlayback()
+    }
+    if (!playback.playing || repeatPassage) return playChart(startIndex, false, cue?.seconds)
     if (chart.timing) {
       if (playback.paused) void synchronizedPlayer().play(forPlayback(chart), key, playback.position ?? 0)
       else sync.current?.pause()
@@ -280,7 +289,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         !target.closest('.tx-play, .tx-bar, .tx-mix button')) return
     event.preventDefault()
     if (event.repeat) return
-    if (space) togglePlayback()
+    if (space) togglePlayback(true)
     else if (cycle) mixer.current?.cycleMix()
     else toggleMetronome(chart.metronome === false)
   })
@@ -355,12 +364,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     }
     if (id === null) returnFocus.current = selectedBar
     priorChords.current = visibleBars.find(item => item.id === id)?.chords ?? []
+    if (!playback.playing) setCue(undefined)
     setEditing(edit)
     setSelectedBar(id); clearDraft()
   }
   const chooseChart = (id: string) => {
     if (!canLeaveDraft()) return
     setEditing(false)
+    setCue(undefined)
     setLibraryOpen(false)
     setCollapsed(undefined)
     setShowCorrections(false); setEmptyBarId(makeId()); setChartId(id); setSelectedBar(null); clearDraft(); setTargetKey(null); stopPlayback()
@@ -462,18 +473,18 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       if (fileInput.current) fileInput.current.value = ''
     }
   }
-  const playLabel = selectedIndex >= 0 ? `Play from bar ${selectedIndex + 1}` : 'Play chart'
+  const playLabel = startIndex >= 0 ? `Play from bar ${startIndex + 1}` : 'Play chart'
   const pausing = playback.playing && !playback.paused
   const action = !playback.playing ? playLabel : pausing ? 'Pause' : 'Resume'
   const transport = chart && <div className="tx-playback" role="group" aria-label="Playback">
-    <button className="tx-primary tx-play" title={`${action} (Space)`}
-      disabled={!chart.bars.length || (!!draftError && !pausing) || playback.audioReady === false} onClick={togglePlayback}>
+    <button className="tx-primary tx-play" title={playback.playing ? action : `${action} (Space)`}
+      disabled={!chart.bars.length || (!!draftError && !pausing) || playback.audioReady === false} onClick={() => togglePlayback()}>
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
         <path d={pausing ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M3 1l11 7-11 7z'} />
       </svg>
       <span className="tx-sr-only">{action}</span>
     </button>
-    <button className="tx-stop" title="Stop playback"
+    <button className="tx-stop" title="Stop and return to start (Space)"
       disabled={!playback.playing} onClick={stopPlayback}>
       <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><rect width="12" height="12" rx="2" /></svg>
       <span className="tx-sr-only">Stop playback</span>
@@ -550,12 +561,12 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           {saveStatus}
         </div>}
         </fieldset>
-        {chart.timing && <RecordingControls ref={mixer} metronome={metronome} key={chart.id} chart={chart} selected={selectedIndex} playback={playback}
+        {chart.timing && <RecordingControls ref={mixer} metronome={metronome} key={chart.id} chart={chart} startPosition={startPosition} playback={playback}
           transport={transport}
           seek={(position, paused) => {
             if (!canLeaveDraft()) return
-            player.current?.stop(true)
-            void synchronizedPlayer().play(forPlayback(chart), key, position, paused)
+            cancelJump()
+            playChart(-1, paused, position)
           }}
           mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}

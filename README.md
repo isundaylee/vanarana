@@ -29,7 +29,7 @@ Click a chord in the grid to preview it. While editing a bar, the grid also appe
 
 Transcriptions autosave to a shared server library. Anyone who can reach the server can read, edit, and delete charts. Wait for **Saved on server** before closing the tab. Reload to see edits made on another device. If a save conflicts, export your edits before reloading. JSON imports add copies without replacing existing charts.
 
-Press **Space** to play, pause or resume and **C** to toggle the metronome. Use the square Stop button to return to the selected start. Plain charts play at 40–240 BPM with four beats per bar.
+Press **Space** to play, then press it again to stop and return to the last starting point. Press **Space** again to repeat the passage. Selecting a bar or seeking with the slider sets a new starting point. Use the on-screen pause and resume button to continue mid-phrase. **C** toggles the metronome. Plain charts play at 40–240 BPM with four beats per bar.
 
 ### Play along with a recording
 
