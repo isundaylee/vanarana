@@ -100,6 +100,6 @@ export default function RecordingControls({ ref, metronome, chart, selected, pla
       </label>
       <button type="submit">Set downbeat</button>
       {invalidBar === anchor.id && <span role="alert">Keep this downbeat between the neighboring bar boundaries.</span>}
-    </form> : <p>Recording sets the tempo. Select a bar to adjust its downbeat. Transposition affects only the synthesized parts.</p>}
+    </form> : null}
   </section>
 }

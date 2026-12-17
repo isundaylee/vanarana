@@ -188,11 +188,11 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const focusEditor = useCallback((element: HTMLTextAreaElement | null) => {
     if (element) { element.focus({ preventScroll: true }); element.select() }
   }, [])
-  const [showAnswers, setShowAnswers] = useState(false)
+  const [showCorrections, setShowCorrections] = useState(false)
   const chart = charts.find(item => item.id === chartId)
   const reviewed = chart?.bars.some(item => item.originalText !== undefined)
   const collapsed = gridCollapsed ?? !!reviewed
-  const hints = reviewed && !showAnswers
+  const hints = reviewed && !showCorrections
   const forPlayback = (source: Chart): Chart => hints ? {
     ...source,
     bars: source.bars.map(item => item.originalText === undefined ? item : {
@@ -408,7 +408,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     if (!canLeaveDraft()) return
     setLibraryOpen(false)
     setCollapsed(undefined)
-    setShowAnswers(false); finishRecording(); setUndoTake(null); setEmptyBarId(makeId()); setChartId(id); setSelectedBar(null); clearDraft(); setTargetKey(null); stopPlayback()
+    setShowCorrections(false); finishRecording(); setUndoTake(null); setEmptyBarId(makeId()); setChartId(id); setSelectedBar(null); clearDraft(); setTargetKey(null); stopPlayback()
     sync.current?.dispose()
     sync.current = null
   }
@@ -555,7 +555,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         <div className="tx-chart-heading"><label className="tx-title">Title<input aria-label="Transcription title" value={chart.name} maxLength={120} onChange={event => update(current => ({ ...current, name: event.target.value.trim() ? event.target.value : 'Untitled' }))} onBlur={() => { if (!chart.name.trim()) update(current => ({ ...current, name: 'Untitled' })) }} /></label>
           <label>Major-key reference<select aria-label="Major-key reference" value={chart.sourceKey} onChange={event => { update(current => { const sourceKey = Number(event.target.value); return { ...current, sourceKey, bars: current.bars.map(item => ({ ...item, ...(item.melody ? { melody: item.melody.map(note => ({ ...note, pitch: note.pitch + sourceKey - current.sourceKey })) } : {}) })) } }); stopPlayback() }}>{KEYS.map((label, index) => <option value={index} key={label}>1={label}</option>)}</select></label>
           <label>Notation<select aria-label="Notation" value={mode} onChange={event => { setMode(event.target.value as typeof mode); stopPlayback() }}><option value="degrees">Scale degrees</option><option value="letters">Letter chords</option></select></label>
-          {mode === 'letters' && <label className="tx-target-key">Render & play in<select aria-label="Render and play in" value={key} onChange={event => { setTargetKey(Number(event.target.value)); stopPlayback() }}>{KEYS.map((label, index) => <option value={index} key={label}>{label} major</option>)}</select></label>}
+          {mode === 'letters' && <label className="tx-target-key">{chart.timing ? 'Chord key (audio unchanged)' : 'Render & play in'}<select aria-label="Render and play in" value={key} onChange={event => { setTargetKey(Number(event.target.value)); stopPlayback() }}>{KEYS.map((label, index) => <option value={index} key={label}>{label} major</option>)}</select></label>}
         </div>
         <div className="tx-transport" aria-label="Chart playback">
           {!chart.timing && <label className="tx-tempo">Tempo (BPM)<input aria-label="Tempo (BPM)" type="number" min={MIN_BPM} max={MAX_BPM} step="1" defaultValue={chart.bpm ?? DEFAULT_BPM} key={`${chart.id}:${chart.bpm}`} onBlur={event => {
@@ -597,9 +597,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         <div className="tx-chart-info">
           <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
           {reviewed && <label className="tx-review">
-            Show answers
-            <input type="checkbox" role="switch" checked={showAnswers} disabled={recording || !!draftError}
-              onChange={event => { stopPlayback(); chooseBar(null); setShowAnswers(event.target.checked) }} />
+            Show corrections
+            <input type="checkbox" role="switch" checked={showCorrections} disabled={recording || !!draftError}
+              onChange={event => { stopPlayback(); chooseBar(null); setShowCorrections(event.target.checked) }} />
           </label>}
         </div>
         <div className="tx-bars">{visibleBars.map((item, index) => !hints && item.id === selectedBar && !playback.playing && !recording
@@ -613,6 +613,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             </div>
           : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
+              title={chart.timing && !playback.playing ? `Bar ${index + 1} · Select to adjust downbeat` : undefined}
               disabled={recording} aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={() => playback.playing ? playChart(index) : chooseBar(item.id)}>
               {renderEntries(item, index)}
             </button>)}</div>
@@ -639,8 +640,12 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         <div><h2>Find a chord</h2>
           <p><button className="tx-grid-help" popoverTarget="tx-grid-tips" aria-label={`${KEYS[auditionKey]} major, chord audition tips`}>
             {KEYS[auditionKey]} major <span aria-hidden="true">ⓘ</span>
-          </button> · {playback.playing ? 'Stop playback to audition chords.' : hints ? 'Audition only.' : bar
-            ? `Click to add to bar ${visibleBars.indexOf(bar) + 1}.` : 'Audition only. Select a bar to add chords.'}</p>
+          </button>
+            {!recording && <span className="tx-grid-instruction"> · {playback.playing
+              ? 'Stop playback to preview chords.'
+              : hints ? 'Preview without editing.' : bar
+                ? `Click to add to bar ${selectedIndex + 1}.` : 'Select a bar to add chords.'}</span>}
+          </p>
         </div>
         <button onClick={stopPlayback}>Stop sound</button>
         <button className="tx-grid-toggle" aria-expanded={!collapsed} aria-controls="tx-chords"
