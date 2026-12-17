@@ -19,7 +19,8 @@ export default function PianoQuizView({ title, quiz }: { title: string; quiz: Pi
   const player = useRef<ChordPlayer | null>(null)
   const target = order[index]
   const answer = answers[index]
-  const missed = order.filter((choice, i) => answers[i] && answers[i] !== choice)
+  const correct = answer && answer.label === target.label
+  const missed = order.filter((choice, i) => answers[i] && answers[i].label !== choice.label)
 
   useEffect(() => {
     const piano = new ChordPlayer()
@@ -80,7 +81,7 @@ export default function PianoQuizView({ title, quiz }: { title: string; quiz: Pi
         {error && <p className="ear-error" role="alert">{error}</p>}
         <div className={quiz.resolution.length ? 'ear-answers' : 'ear-answers piano-colors'}>
           {quiz.choices.map(choice => {
-            const result = !answer ? '' : choice === target ? 'correct' : choice === answer ? 'wrong' : ''
+            const result = !answer ? '' : choice.label === target.label ? 'correct' : choice.label === answer.label ? 'wrong' : ''
             return <button key={choice.label} className={'ear-answer ' + result} disabled={!heard || loading}
               onClick={() => answer ? play(choice) : setAnswers([...answers, choice])}>
               <strong>{choice.label}</strong>
@@ -89,8 +90,8 @@ export default function PianoQuizView({ title, quiz }: { title: string; quiz: Pi
           })}
         </div>
         {answer && <>
-          <div role="status" className={'ear-feedback' + (answer === target ? '' : ' missed')}>
-            <h3>{answer === target ? 'Correct' : 'The answer was ' + target.label}</h3>
+          <div role="status" className={'ear-feedback' + (correct ? '' : ' missed')}>
+            <h3>{correct ? 'Correct' : 'The answer was ' + target.label}</h3>
             <p>{target.hint} Tap any answer to compare.</p>
           </div>
           <button className="ear-primary" disabled={loading} onClick={advance}>{index + 1 === order.length ? 'See results' : 'Play next'}</button>

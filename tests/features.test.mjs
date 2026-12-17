@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom'
 import { installAudioMock } from './audio-mock.mjs'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { pianoQuizzes } from '../src/ear-training/pianoQuizzes.ts'
 import FeatureApp from '../src/FeatureApp.tsx'
 import { initialRound, initialShuffledRound, roundReducer, shuffledStudies } from '../src/ear-training/round.ts'
 import { studies } from '../src/ear-training/studies.ts'
@@ -273,11 +274,29 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
     })
     assert.equal(audio.contexts[0].state, 'closed')
     assert.ok(audio.sources.slice(-12).every(source => source.stopped))
-    await open('dominant-colors')
-    assert.equal(document.querySelectorAll('.ear-answer').length, 8)
-    await click('.ear-play')
-    await click('.ear-answer')
-    assert.ok(document.querySelector('.ear-answer.correct'))
+    const originalRandom = Math.random
+    const quiz = pianoQuizzes['dominant-colors']
+    const choices = quiz.choices
+    try {
+      Math.random = () => 0.999 // Leave the choices in order.
+      await open('dominant-colors')
+      assert.equal(document.querySelectorAll('.ear-answer').length, 8)
+      await click('.ear-play')
+      // Simulate a module refresh while the round still holds the original questions.
+      quiz.choices = structuredClone(choices)
+      await act(async () => root.render(React.createElement(FeatureApp)))
+      for (const choice of choices) {
+        const button = [...document.querySelectorAll('.ear-answer')].find(item => item.textContent === choice.label)
+        await act(async () => button.click())
+        assert.ok(button.classList.contains('correct'), choice.label)
+        assert.equal(document.querySelector('.ear-feedback h3').textContent, 'Correct')
+        await click('.ear-primary')
+      }
+      assert.equal(document.querySelector('.ear-score').textContent, '8 / 8')
+    } finally {
+      Math.random = originalRandom
+      quiz.choices = choices
+    }
   } finally {
     await act(async () => root.unmount())
     audio.restore()
