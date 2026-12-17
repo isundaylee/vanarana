@@ -253,7 +253,7 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
   })
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
-    await open('easily-confused-progressions')
+    await open('5-over-7-vs-7m7b5')
     assert.equal(document.querySelector('.ear-answer').disabled, true)
     await click('.ear-play')
     assert.equal(audio.sources.length, 12)

@@ -7,7 +7,7 @@ export type PianoQuiz = {
 }
 
 export const pianoQuizzes: Record<string, PianoQuiz> = {
-  'easily-confused-progressions': {
+  '5-over-7-vs-7m7b5': {
     prompt: 'Which progression did you hear?',
     context: 'Key of G♭',
     choices: [

@@ -11,6 +11,7 @@ import './features.css'
 const quizzes = quizCategories.flatMap(category => category.quizzes)
 const currentFeature = () => {
   const hash = window.location.hash
+  if (hash === '#quizzes/ear-training/easily-confused-progressions') return '5-over-7-vs-7m7b5'
   if (hash === '#transcription' || hash.startsWith('#transcription/')) return 'transcription'
   const quiz = quizzes.find(entry => entry.href === hash)
   if (hash === '#ear-training' || quiz?.id === 'picardy-thirds') return 'ear-training'
