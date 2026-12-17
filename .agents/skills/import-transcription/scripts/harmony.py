@@ -1,0 +1,51 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=2", "imageio-ffmpeg"]
+# ///
+"""Show strong low and upper spectral peaks per beat of a timed chart."""
+import json
+import subprocess
+import sys
+import imageio_ffmpeg
+import numpy as np
+
+FF = imageio_ffmpeg.get_ffmpeg_exe()
+RATE = 16000
+
+
+def ff(*args):
+    return subprocess.check_output([FF, "-nostdin", "-v", "error", "-xerror", *map(str, args)])
+
+
+chart, = json.load(open(sys.argv[1]))["charts"]
+timing = json.load(open(sys.argv[3])) if len(sys.argv) > 3 else chart["timing"]
+audio = np.frombuffer(ff("-i", sys.argv[2], "-ac", 1, "-ar", RATE, "-f", "f32le", "-"), "<f4")
+
+
+def peaks(start, end):
+    samples = audio[round(start * RATE):round(end * RATE)]
+    size = max(RATE, len(samples))
+    spectrum = abs(np.fft.rfft(samples * np.hanning(len(samples)), size))
+    bins = np.flatnonzero((spectrum > np.roll(spectrum, 1)) & (spectrum > np.roll(spectrum, -1)))
+    names = "C C# D Eb E F F# G Ab A Bb B".split()
+
+    def strongest(low, high, count):
+        notes = {}
+        for index in bins:
+            hz = index * RATE / size
+            if not low <= hz < high:
+                continue
+            midi = round(69 + 12 * np.log2(hz / 440))
+            name = names[midi % 12] + str(midi // 12 - 1)
+            notes[name] = max(notes.get(name, 0), spectrum[index])
+        return " ".join(sorted(notes, key=notes.get, reverse=True)[:count])
+
+    return strongest(35, 160, 2) + " | " + strongest(160, 900, 6)
+
+
+bars = timing["bars"]
+for i, bar in enumerate(bars):
+    end = bars[i + 1]["start"] if i + 1 < len(bars) else timing["end"]
+    points = [bar["start"], *bar.get("beats", np.linspace(bar["start"], end, 5)[1:-1]), end]
+    for beat, (a, b) in enumerate(zip(points, points[1:])):
+        print(f"{i+1}.{beat+1} {a:.2f} {peaks(a, b)}")

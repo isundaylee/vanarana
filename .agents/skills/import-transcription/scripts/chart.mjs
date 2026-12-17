@@ -32,4 +32,17 @@ const charts = data.charts ? parseCharts(input) : convert(data)
 if (charts.length !== 1 || !charts[0].bars.length) throw Error('Expected one nonempty chart')
 console.error(charts[0].name, charts[0].bars.length, 'bars')
 charts[0].bars.forEach((b,i) => { if (b.time || b.section || b.keyOffset !== undefined) console.error(i+1, b.time ?? '', b.section ?? '', 'key offset', b.keyOffset ?? '') })
+if (process.argv[3]) {
+  const changes = JSON.parse(readFileSync(process.argv[3], 'utf8'))
+  for (const [number, text] of Object.entries(changes)) {
+    const bar = charts[0].bars[Number(number) - 1]
+    if (!bar || !/^[1-9]\d*$/.test(number)) throw Error('Invalid correction bar ' + number)
+    const chords = parseBarText(text, true)
+    if (text.trim() === barText(bar)) continue
+    bar.originalText ??= barText(bar)
+    bar.chords = chords.map((chord, i) => ({ ...chord, id: bar.chords[i]?.id ?? chord.id }))
+    if (bar.originalText === barText(bar)) delete bar.originalText
+    console.error('Bar', number, '→', barText(bar))
+  }
+}
 console.log(serializeCharts(charts))
