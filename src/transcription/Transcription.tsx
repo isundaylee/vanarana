@@ -131,7 +131,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const [importing, setImporting] = useState(false)
   const [emptyBarId, setEmptyBarId] = useState(makeId)
   const [playback, setPlayback] = useState<SequenceState>({ playing: false, barId: null, chordId: null, error: null })
-  const mixer = useRef<{ cycleMix: () => void }>(null)
+  const mixer = useRef<{ toggleChords: () => void }>(null)
   const sync = useRef<SynchronizedPlayer | null>(null)
   const sequencer = useRef<ChartSequencer | null>(null)
   const player = useRef<ChordPlayer | null>(null)
@@ -285,14 +285,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     }
     if (!chart || event.shiftKey || event.ctrlKey) return
     const space = event.key === ' ' || event.code === 'Space'
-    const cycle = chart.timing && event.key === '`'
-    if (!space && !cycle && event.key.toLowerCase() !== 'c') return
+    const toggleChords = chart.timing && event.key === '`'
+    if (!space && !toggleChords && event.key.toLowerCase() !== 'c') return
     if (space && target?.closest('a, input[type=checkbox], button') &&
         !target.closest('.tx-play, .tx-bar, .tx-mix button')) return
     event.preventDefault()
     if (event.repeat) return
     if (space) togglePlayback(true)
-    else if (cycle) mixer.current?.cycleMix()
+    else if (toggleChords) mixer.current?.toggleChords()
     else toggleMetronome(chart.metronome === false)
   })
   useEffect(() => {

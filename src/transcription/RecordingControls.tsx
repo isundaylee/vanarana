@@ -3,7 +3,7 @@ import type { Chart } from './model'
 import type { SequenceState } from './sequencer'
 
 interface Props {
-  ref: Ref<{ cycleMix: () => void }>
+  ref: Ref<{ toggleChords: () => void }>
   metronome: ReactNode
   chart: Chart
   startPosition: number
@@ -32,13 +32,8 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
     mix(values[0], values[1])
   }
   useImperativeHandle(ref, () => ({
-    cycleMix() {
-      const [recording, chords] = levels
-      // Both (or neither) → recording → chords → both.
-      applyMix([
-        { ...recording, muted: !recording.muted && chords.muted },
-        { ...chords, muted: recording.muted === chords.muted },
-      ])
+    toggleChords() {
+      change(1, levels[1].volume, !levels[1].muted)
     },
   }))
   function commitSeek(value: number) {
@@ -62,7 +57,7 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
         onPointerCancel={() => setScrub(null)} />
       {metronome}
     </div>
-    <div className="tx-mix" title="Press ` to cycle recording, chords, and both">
+    <div className="tx-mix" title="Press ` to toggle chords">
       {['Recording', 'Chords'].map((name, i) => {
         const { volume, muted } = levels[i]
         return <div key={name}>

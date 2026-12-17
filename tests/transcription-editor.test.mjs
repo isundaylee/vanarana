@@ -905,24 +905,27 @@ test('Space controls playback while either mute button has focus', async t => {
   } finally { await editor.close() }
 })
 
-test('backtick cycles recording, chords and both while preserving slider settings', async () => {
+test('backtick toggles only chords while preserving slider settings', async () => {
   const chart = createChart('Mixer')
   chart.timing = {version: 1, title: 'Study', duration: 8, end: 8, bars: chart.bars.map((bar,i) => ({id:bar.id, start:i*2}))}
   const editor = await mountAutoGrowthEditor([chart])
-  const cycle = async (target = document.body, repeat = false) => act(async () => {
+  const toggle = async (target = document.body, repeat = false) => act(async () => {
     target.dispatchEvent(new editor.window.KeyboardEvent('keydown', {key:'`', bubbles:true, repeat}))
   })
   const muted = () => ['Mute recording', 'Mute chords'].map(label => editor.byLabel(label).getAttribute('aria-pressed') === 'true')
   try {
-    await cycle(editor.byLabel('Transcription title'))
+    await toggle(editor.byLabel('Transcription title'))
     assert.deepEqual(muted(), [false,false])
-    await cycle()
-    await cycle(document.body, true)
+    await toggle()
+    await toggle(document.body, true)
     assert.deepEqual(muted(), [false,true])
-    await cycle()
-    assert.deepEqual(muted(), [true,false])
-    await cycle()
+    await toggle()
     assert.deepEqual(muted(), [false,false])
+    await editor.click(editor.byLabel('Mute recording'))
+    await toggle()
+    assert.deepEqual(muted(), [true,true])
+    await toggle()
+    assert.deepEqual(muted(), [true,false])
     assert.equal(editor.byLabel('Recording volume').value, '75')
     assert.equal(editor.byLabel('Chords volume').value, '100')
     assert.equal(editor.writes.length, 0)
