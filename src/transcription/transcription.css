@@ -118,3 +118,9 @@
   .tx-seek input[type=range] { flex-basis: 100%; order: -1; }
 }
 .transcription .tx-settings .tx-play-status .tx-pause { width: auto; margin-right: 12px; }
+
+.tx-chart del { color: var(--muted); font-size: .85em; }
+.tx-chart .tx-minor, .tx-chart .tx-major { padding: 1px 3px; border-radius: 3px; font-weight: 700; }
+.tx-chart .tx-minor { color: #704509; background: #ffedbe; border-bottom: 2px dotted; }
+.tx-chart .tx-major { color: #872735; background: #ffdedf; border-bottom: 2px solid; }
+.tx-bar-entries > span:has(del) { white-space: normal; }

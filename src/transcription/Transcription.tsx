@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
+import { originalChords, correctionLevel, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
 import { replaceMelodyTake, sourceMelodyPitch, type RecordedMelodyNote } from './melody'
@@ -30,7 +30,7 @@ function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   let empty = 0
   for (let index = end - 1; index >= 0; index--) {
     const bar = chart.bars[index]
-    if (bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.section || bar.time) break
+    if (bar.originalText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.section || bar.time) break
     empty++
   }
   const protectedIndex = chart.bars.findIndex(bar => bar.id === protectedId)
@@ -429,11 +429,24 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       {chart.timing ? 'Metronome' : chart.metronome !== false ? 'On' : 'Off'}
     </span>
   </label>
-  const renderEntries = (item: Bar, barIndex: number, hidden = false) => <span className="tx-bar-entries" aria-hidden={hidden || undefined}>
-    {(barIndex === 0 || item.keyOffset !== undefined) && <strong className="tx-key-change">1={KEYS[keys[barIndex]]}</strong>}
-    {item.chords.length
-    ? item.chords.flatMap((value, index) => [<span className={playback.chordId === value.id ? 'is-sounding' : ''} key={value.id}>{chordLabel(value, mode, keys[barIndex])}</span>, index < item.chords.length - 1 ? ' ' : ''])
-    : <span className="tx-blank" aria-hidden="true">—</span>}</span>
+  const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
+    const original = item.originalText === undefined ? undefined : originalChords(item.originalText)
+    const key = keys[barIndex]
+    const resized = original && original.length !== item.chords.length
+    return <span className="tx-bar-entries" aria-hidden={hidden || undefined}>
+      {(barIndex === 0 || item.keyOffset !== undefined) && <strong className="tx-key-change">1={KEYS[key]}</strong>}
+      {resized && <del>{original.map(c => chordLabel(c, mode, key)).join(' ') || '—'} </del>}
+      {item.chords.length ? item.chords.map((value, index) => {
+        const prior = original?.[index]
+        const level = resized ? 'major' : original && correctionLevel(prior, value)
+        return <span key={value.id} className={playback.chordId === value.id ? 'is-sounding' : ''}>
+          {index > 0 && ' '}
+          {level && prior && !resized && <del>{chordLabel(prior, mode, key)} </del>}
+          <span className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
+        </span>
+      }) : <span className={resized ? 'tx-major' : 'tx-blank'}>—</span>}
+    </span>
+  }
   return <main className="transcription content" inert={importing}>
     <header className="page-heading"><div><p className="eyebrow">Listen · Find · Write</p><h1>Transcription</h1><p className="lede">Build a chord chart, one bar at a time.</p></div></header>
     <fieldset className="tx-library tx-lockable" disabled={recording}>
@@ -497,6 +510,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)}
           save={next => { if (canLeaveDraft()) update(() => next) }} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
+        {visibleBars.some(item => item.originalText !== undefined) &&
+          <p className="tx-footnote"><del>Original</del> → <span className="tx-minor">Minor</span> bass or extension change · <span className="tx-major">Major</span> root, triad or rhythm change. Playback uses the revised chords.</p>}
         <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && !playback.playing && !recording
           ? <div className={`tx-bar is-selected ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} aria-label={`Bar ${index + 1} editor`}>
               {renderEntries(item, index, true)}

@@ -1,5 +1,5 @@
 /** Roots and slash basses are semitones relative to the chart's tonic. */
-export type Quality = 'major' | 'minor' | 'half-diminished' | 'diminished7' | 'dominant' | 'sus4' | 'dominant9' | 'minor9'
+export type Quality = 'major' | 'minor' | 'half-diminished' | 'diminished7' | 'dominant' | 'sus4' | 'dominant9' | 'minor9' | 'minor7' | 'major7'
 
 export interface Chord {
   id: string
@@ -27,6 +27,7 @@ export interface MelodyNote {
 
 export interface Bar {
   id: string
+  originalText?: string
   chords: Chord[]
   melody?: MelodyNote[]
   /** From this bar onward, semitones above the chart tonic. Zero restores it. */
@@ -72,6 +73,8 @@ export const QUALITIES: QualityDefinition[] = [
 // Keep the audition grid compact while allowing richer chords in chart text.
 const chartQualities: QualityDefinition[] = [
   ...QUALITIES,
+  { id: 'major7', label: 'Major seventh', suffix: 'maj7', intervals: [0, 4, 7, 11] },
+  { id: 'minor7', label: 'Minor seventh', suffix: 'm7', intervals: [0, 3, 7, 10] },
   { id: 'sus4', label: 'Suspended fourth', suffix: 'sus4', intervals: [0, 5, 7] },
   { id: 'dominant9', label: 'Dominant ninth', suffix: '9', intervals: [0, 4, 7, 10, 14] },
   { id: 'minor9', label: 'Minor ninth', suffix: 'm9', intervals: [0, 3, 7, 10, 14] },
@@ -160,7 +163,7 @@ export function chordMidi(chord: Chord, key: number): number[] {
 }
 
 /** Parse whitespace-separated degree chords and continuation slots for one bar. */
-export function parseBarText(text: string, preserveSpelling = false): Chord[] {
+export function parseBarText(text: string, preserveSpelling = false, newId = makeId): Chord[] {
   if (typeof text !== 'string') throw new Error('Bar text must be text.')
   const trimmed = text.trim()
   if (!trimmed) return []
@@ -169,16 +172,16 @@ export function parseBarText(text: string, preserveSpelling = false): Chord[] {
     throw new Error(`A bar can contain at most ${MAX_CHORDS_PER_BAR} chord or hold entries.`)
   }
   return tokens.map((token, index) => {
-    if (token === '.') return { id: makeId(), root: 0, quality: 'major', hold: true }
+    if (token === '.') return { id: newId(), root: 0, quality: 'major', hold: true }
     // Consume the entire token: an unfinished slash or quality is never silently saved.
     const match = /^([b#♭♯]?)([1-7])([a-z0-9]*)(?:\/([b#♭♯]?)([1-7]))?$/u.exec(token)
     const quality = match && QUALITY_BY_SUFFIX.get(match[3])
     if (!match || !quality) {
       const label = token.length > 32 ? `${token.slice(0, 32)}…` : token
-      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality (m, m7b5, dim7, 7, sus4, 9, m9), a slash bass, or . to hold.`)
+      throw new Error(`Entry ${index + 1} ("${label}") is not a complete degree chord. Use 1–7 with optional b or #, a quality (m, m7, maj7, m7b5, dim7, 7, sus4, 9, m9), a slash bass, or . to hold.`)
     }
     const chord: Chord = {
-      id: makeId(),
+      id: newId(),
       root: parseDegree(match[1], match[2]),
       quality,
     }
@@ -198,6 +201,21 @@ export function parseBarText(text: string, preserveSpelling = false): Chord[] {
 /** Canonical, key-independent text suitable for editing and round-tripping. */
 export function barText(bar: Bar): string {
   return bar.chords.map(chord => chordLabel(chord, 'degrees', 0)).join(' ')
+}
+
+export function originalChords(text: string) {
+  return parseBarText(text, true, () => '')
+}
+
+function triad(quality: Quality) {
+  return qualityDefinition(quality).intervals.slice(0, 3).join(',')
+}
+
+export function correctionLevel(original: Chord | undefined, current: Chord | undefined) {
+  if (!original || !current || original.hold !== current.hold) return 'major'
+  if (current.hold) return
+  if (original.root !== current.root || triad(original.quality) !== triad(current.quality)) return 'major'
+  if (original.quality !== current.quality || (original.bass ?? original.root) !== (current.bass ?? current.root)) return 'minor'
 }
 
 function parseDegree(accidental: string, degree: string): number {
@@ -279,6 +297,10 @@ function validateCharts(value: unknown): Chart[] {
       const barLabel = `${label}, bar ${barIndex + 1}`
       const inputBar = record(barValue, barLabel)
       const bar: Bar = { id: id(inputBar.id, barLabel), chords: [] }
+      if (inputBar.originalText !== undefined) {
+        bar.originalText = boundedText(inputBar.originalText, `${barLabel} original chords`, 4096)
+        originalChords(bar.originalText)
+      }
       if (inputBar.keyOffset !== undefined) bar.keyOffset = pitchClass(inputBar.keyOffset, `${barLabel} key offset`)
       if (inputBar.section !== undefined) bar.section = boundedText(inputBar.section, `${barLabel} section`, 120)
       if (inputBar.time !== undefined) bar.time = boundedText(inputBar.time, `${barLabel} time`, 32)

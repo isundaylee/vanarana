@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  QUALITIES, KEYS, STORAGE_VERSION, MAX_IMPORT_CHARACTERS,
+  correctionLevel, originalChords, QUALITIES, KEYS, STORAGE_VERSION, MAX_IMPORT_CHARACTERS,
   MAX_CHARTS, MAX_BARS_PER_CHART, MAX_CHORDS_PER_BAR,
   MAX_MELODY_NOTES_PER_BAR, MAX_MELODY_DURATION_BEATS,
   makeId, createChart, degreeName, noteName, chordLabel, chordMidi,
@@ -66,7 +66,7 @@ test('quality choices use the five exact baseline suffixes and correct intervals
   assert.deepEqual(QUALITIES.map(value => chordMidi(chord({ quality: value.id }), 0)), [
     [60, 64, 67], [60, 63, 67], [60, 63, 66, 70], [60, 63, 66, 69], [60, 64, 67, 70],
   ])
-  assert.throws(() => chordLabel(chord({ quality: 'major7' }), 'degrees', 0), /quality/)
+  assert.throws(() => chordLabel(chord({ quality: 'unknown' }), 'degrees', 0), /quality/)
 })
 
 test('fixed MIDI voicings transpose, preserve chord intervals, and put slash bass below', () => {
@@ -128,7 +128,7 @@ test('degree text accepts chromatic degrees and canonicalizes equivalent acciden
 })
 
 test('bar text rejects incomplete and unsupported tokens rather than truncating them', () => {
-  for (const text of ['5/', '5/#', '5/7x', '5//7', '5/7/1', '1m7', '1maj7', '1dim', '1m7b', '8', '0', '11', '12', 'b', '#', 'C', '1,', '1.', '..', '1 . nope']) {
+  for (const text of ['5/', '5/#', '5/7x', '5//7', '5/7/1', '1dim', '1m7b', '8', '0', '11', '12', 'b', '#', 'C', '1,', '1.', '..', '1 . nope']) {
     assert.throws(() => parseBarText(text), /Entry \d+.*not a complete degree chord/)
   }
   for (const value of [null, undefined, 1, []]) assert.throws(() => parseBarText(value), /must be text/)
@@ -245,7 +245,7 @@ test('rejects noninteger/out-of-range pitches, invalid qualities, and oversized 
     assert.throws(() => parseCharts(envelope([chart({ sourceKey: invalid })])), /source key/)
   }
   assert.throws(() => parseCharts(malformedChord({ root: undefined })), /root/)
-  assert.throws(() => parseCharts(malformedChord({ quality: 'major7' })), /quality/)
+  assert.throws(() => parseCharts(malformedChord({ quality: 'unknown' })), /quality/)
   assert.throws(() => parseCharts(envelope([chart({ name: 'x'.repeat(161) })])), /160/)
   assert.throws(() => parseCharts(envelope([chart({ name: 'Line\nbreak' })])), /control/)
   for (const metadata of [{ section: 'x'.repeat(121) }, { time: 'x'.repeat(33) }, { time: 5 }]) {
@@ -318,4 +318,18 @@ test('opt-in chart spellings preserve chromatic roots and bass through backup an
   assert.deepEqual(bar.chords.map(chord => chordLabel(chord, 'letters', 0)), ['F#m/C#', 'Gb/F#'])
   bar.chords[0].rootSpelling = '#2'
   assert.throws(() => serializeCharts([{...song, bars:[bar]}]), /root spelling/)
+})
+
+test('review preserves the original and compares harmony independently of spelling', () => {
+  const chart = createChart()
+  const originalText = '1 2m 5 #4 1 5 .'
+  chart.bars = [{ id: 'bar', originalText, chords: parseBarText('1/3 2m7 57 b5 1m 4 1') }]
+  const [saved] = parseCharts(serializeCharts([chart]))
+  assert.equal(saved.bars[0].originalText, originalText)
+  const before = originalChords(originalText)
+  assert.deepEqual(saved.bars[0].chords.map((c, i) => correctionLevel(before[i], c)),
+    ['minor', 'minor', 'minor', undefined, 'major', 'major', 'major'])
+  assert.deepEqual(chordMidi(parseBarText('1maj7')[0], 0), [60, 64, 67, 71])
+  chart.bars[0].originalText = 'invalid'
+  assert.throws(() => serializeCharts([chart]))
 })
