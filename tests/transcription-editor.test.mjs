@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { JSDOM } from 'jsdom'
 import React, { act } from 'react'
+import { SynchronizedPlayer } from '../src/transcription/synchronized.ts'
 import Transcription from '../src/transcription/Transcription.tsx'
 import { createChart, serializeCharts, parseCharts, MAX_BARS_PER_CHART, MAX_IMPORT_CHARACTERS } from '../src/transcription/model.ts'
 
@@ -1066,5 +1067,28 @@ test('Tab keeps reviewed charts in edit mode and leaves incomplete drafts untouc
     assert.equal(field.value, '1=Eb 57')
     assert.deepEqual([field.selectionStart, field.selectionEnd], [0, field.value.length])
     assert.equal(await tab(), false)
+  } finally { await editor.close() }
+})
+
+
+test('Space immediately after a paused bar click starts from the new selection', async t => {
+  const chart = createChart('Quick resume')
+  chart.timing = { version: 1, title: 'Study', duration: 8, end: 8,
+    bars: chart.bars.map((bar, i) => ({ id: bar.id, start: i * 2 })) }
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, window } = editor
+  try {
+    const seek = byLabel('Recording position')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(seek, '3')
+      seek.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    const play = t.mock.method(SynchronizedPlayer.prototype, 'play', async () => {})
+    const cell = byLabel('Select bar 4')
+    await act(async () => cell.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 1 })))
+    await act(async () => cell.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: ' ' })))
+    assert.deepEqual(play.mock.calls[0].arguments.slice(2), [6, false])
+    await act(async () => new Promise(resolve => setTimeout(resolve, 320)))
+    assert.equal(play.mock.callCount(), 1, 'a delayed seek must not pause the new playback')
   } finally { await editor.close() }
 })

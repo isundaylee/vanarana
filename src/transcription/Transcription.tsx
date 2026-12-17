@@ -191,20 +191,27 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     }
   }, [selectedBar])
 
+  const pendingJump = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const cancelJump = useCallback(() => {
+    clearTimeout(pendingJump.current)
+    pendingJump.current = undefined
+  }, [])
+  useEffect(() => cancelJump, [active, chartId, playback.playing, playback.paused, chart, cancelJump])
+
   const stopPlayback = () => { sync.current?.stop(); sequencer.current?.stop(); player.current?.stop(); player.current?.stopMelody() }
   const synchronizedPlayer = () => sync.current ??= new SynchronizedPlayer(setPlayback)
-  const playChart = (index = selectedIndex) => {
+  const playChart = (index = selectedIndex, paused = playback.paused) => {
     if (!chart || draftError) return
     if (chart.timing) {
       player.current?.stop(true)
-      void synchronizedPlayer().play(forPlayback(chart), key, chart.timing.bars[index]?.start ?? 0, playback.paused)
+      void synchronizedPlayer().play(forPlayback(chart), key, chart.timing.bars[index]?.start ?? 0, paused)
       return
     }
     player.current ??= new ChordPlayer()
     sequencer.current ??= new ChartSequencer(player.current, setPlayback)
     setAudioError('')
     void sequencer.current.play(forPlayback(chart), key, chart.bars[index]?.id)
-    if (playback.paused) sequencer.current.pause()
+    if (paused) sequencer.current.pause()
   }
 
   const toggleMetronome = (enabled: boolean) => {
@@ -219,6 +226,11 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
 
   const togglePlayback = () => {
     if (!chart?.bars.length || (draftError && (!playback.playing || playback.paused))) return
+    // Space or Play can arrive before the double-click window closes.
+    if (playback.paused && pendingJump.current !== undefined) {
+      cancelJump()
+      return playChart(selectedIndex, false)
+    }
     if (!playback.playing) return playChart()
     if (chart.timing) {
       if (playback.paused) void synchronizedPlayer().play(forPlayback(chart), key, playback.position ?? 0)
@@ -322,11 +334,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     setMessage(DRAFT_WARNING)
     return false
   }
-  const pendingJump = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const priorChords = useRef<Chord[]>([])
   const chooseBar = (id: string | null, edit = false) => {
     if (!canLeaveDraft()) return
-    clearTimeout(pendingJump.current)
+    cancelJump()
     if (!playback.playing && !readOnly && selectedBar && chart) {
       const trimmed = trimTrailingBars(chart, id)
       if (trimmed !== chart) commitCharts(charts.map(item => item.id === chartId ? trimmed : item))
@@ -363,16 +374,18 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       setDraftError(''); clearDraftWarning()
     } catch (error) { setDraftError(error instanceof Error ? error.message : 'Check the chord text.') }
   }
-  useEffect(() => () => clearTimeout(pendingJump.current), [active, chartId, playback.playing, playback.paused, chart])
   const clickBar = (item: Bar, index: number, clicks: number) => {
-    clearTimeout(pendingJump.current)
+    cancelJump()
     if (clicks > 1) return
     if (!playback.playing) return chooseBar(item.id === selectedBar ? null : item.id)
     if (draftError) { setMessage(DRAFT_WARNING); return }
     chooseBar(item.id)
     if (!clicks) return playChart(index)
     // Leave time for the second click before seeking the recording.
-    pendingJump.current = setTimeout(() => playChart(index), 280)
+    pendingJump.current = setTimeout(() => {
+      pendingJump.current = undefined
+      playChart(index)
+    }, 280)
   }
   const addChord = (root: number, quality: Quality) => {
     if (playback.playing) return
