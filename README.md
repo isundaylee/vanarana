@@ -23,7 +23,7 @@ Prefix a bar with `^` to start a new row, as in `^ 6m` or `^ 1=Eb 6m`. Remove th
 
 Type `1=Eb` in a bar to set its key without replacing its chords, or enter both together with `1=Eb 1 6m`. Bar 1 sets the opening key. Each change lasts until the next marker. Remove a later marker to continue in the preceding key. In letter notation you can temporarily transpose display and synthesized playback together. The editor always uses degrees.
 
-Reviewed charts start with your original chords and highlight minor bass or extension changes and major harmonic changes. **Show corrections** reveals and plays the revised chords. Editing opens the revised version of that bar even when the other answers are hidden. Your original transcription remains available.
+Reviewed charts start with your original chords and highlight minor bass or extension changes and major harmonic changes. **Show corrections** switches the chart and piano between original and revised chords, even mid-playback. The recording keeps playing at the same position. Editing opens the revised version of that bar even when the other answers are hidden. Your original transcription remains available.
 
 Click a chord in the grid to preview it. While editing a bar, the grid also appends that chord. Outside text fields, press **1–7** for a preview without adding it, **Shift+1–7** for alternate qualities or **Ctrl+1–7** for dominant sevenths.
 
@@ -35,7 +35,7 @@ Press **Space** to play, pause or resume and **C** to toggle the metronome. Use 
 
 Use **Import** to open a ZIP from the [import-transcription skill](.agents/skills/import-transcription/SKILL.md). A single package contains one chart, the MP3 and its timing map. With no bar selected, playback includes the pickup and final decay. Select a bar before pressing Play to start directly on its downbeat. Click the selected bar again to clear it. During playback, click any bar to jump to it. Pause, resume or drag the position slider to move both layers together. While paused, clicking a bar cues its downbeat for resume. Toggle the metronome at any time without moving the playhead. Press **backtick** (&#96;) to cycle through recording only, chords only, and both without changing the volume settings. Click a speaker button to mute that layer, or use its volume slider.
 
-The imported map sets bar and beat timing. To correct timing, revise the map during import. Double-click a bar to edit while the recording continues. Upcoming synthesized chords follow the displayed version, except for attacks already queued for playback. Chord edits preserve bar count and timing. Transposing leaves the recording at its original pitch. Existing melody data in older charts is preserved.
+The imported map sets bar and beat timing. To correct timing, revise the map during import. Double-click a bar to edit while the recording continues. Synthesized chords follow the displayed version. Chord edits preserve bar count and timing. Transposing leaves the recording at its original pitch. Existing melody data in older charts is preserved.
 
 **Export ZIP** downloads the selected recorded chart with its audio and corrections. On a plain chart, JSON export includes all plain charts. Reimporting either format creates new copies.
 

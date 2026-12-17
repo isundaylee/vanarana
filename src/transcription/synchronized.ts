@@ -57,6 +57,18 @@ export function timeline(chart: Chart, key: number) {
   return { slots, events: events.sort((a,b) => a.start - b.start) }
 }
 
+type PianoEvent = Extract<Event, { kind: 'chord' }>
+
+function queuedChords(events: Event[], position: number, through: number) {
+  return events.filter((event): event is PianoEvent =>
+    event.kind === 'chord' && event.end > position && event.start <= through)
+}
+
+function sameChord(a: PianoEvent, b: PianoEvent) {
+  return a.start === b.start && a.end === b.end && a.notes.length === b.notes.length &&
+    a.notes.every((note, i) => note === b.notes[i])
+}
+
 const idle = { playing: false, chordId: null, barId: null, error: null }
 
 export class SynchronizedPlayer {
@@ -182,7 +194,16 @@ export class SynchronizedPlayer {
           if (position >= buffer.duration) { this.stop(); return }
           this.position = position
           if (this.pendingTimeline) {
-            // Already queued attacks must not be scheduled a second time.
+            // Replace only the piano layer. Keep the track, clicks and melody on their original clock.
+            const oldChords = queuedChords(events, position, scheduledThrough)
+            const newChords = queuedChords(this.pendingTimeline.events, position, scheduledThrough)
+            if (oldChords.length !== newChords.length || oldChords.some((event, i) => !sameChord(event, newChords[i]))) {
+              this.player.stop()
+              for (const event of newChords) {
+                const start = Math.max(position, event.start)
+                this.player.scheduleChord(event.notes, this.origin + start, event.end - start, this.piano!, start - event.start)
+              }
+            }
             slots = this.pendingTimeline.slots
             events = this.pendingTimeline.events
             this.pendingTimeline = undefined

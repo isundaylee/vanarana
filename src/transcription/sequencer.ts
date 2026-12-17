@@ -99,6 +99,17 @@ export class ChartSequencer {
     } catch (error) { this.fail(request, error) }
   }
 
+  /** Change chord versions without resetting the metronome or the selected start. */
+  refresh(chart: Chart, key: number): void {
+    if (!this.slots.length) return
+    const { slots } = snapshot(chart, key, this.slots[0].barId)
+    this.slots = slots
+    if (!this.activated) return
+    if (this.timer !== null) this.clock.clearTimeout(this.timer)
+    this.currentSlot = -1
+    this.advance(this.request)
+  }
+
   pause(): void {
     if (!this.slots.length) return
     const elapsed = this.activated ? this.now() - this.musicStartedAt : this.options.resumeMs ?? 0
@@ -181,7 +192,9 @@ export class ChartSequencer {
     if (index !== this.currentSlot) {
       this.currentSlot = index
       const sound = slot.sound
-      const changeSound = sound !== this.currentSound
+      const previous = this.currentSound
+      const changeSound = sound !== previous && !(sound && previous && sound.end === previous.end &&
+        sound.midi.length === previous.midi.length && sound.midi.every((note, i) => note === previous.midi[i]))
       if (changeSound) { this.player.stop(true); this.currentSound = sound }
       this.onState({ playing: true, barId: slot.barId, chordId: slot.chordId, error: null })
       if (!this.isCurrent(request)) return

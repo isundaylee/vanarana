@@ -718,3 +718,24 @@ test('pause and resume preserve the selected start and elapsed fraction of a pla
   clock.tick(1000)
   assert.deepEqual(states.at(-1), idle)
 })
+
+test('changing chord versions mid-bar keeps the selected start and metronome clock', async t => {
+  const { sequencer, clock, played, metronomeStarted, states } = setup(t)
+  const song = chart([
+    { id: 'first', chords: [] },
+    { id: 'second', chords: [chord('a')] },
+    { id: 'third', chords: [chord('b', 7)] },
+  ], 120)
+  await sequencer.play(song, 0, 'second')
+  clock.tick(500)
+  sequencer.refresh(song, 0)
+  assert.equal(played.length, 1)
+  song.bars[1].chords = [chord('changed', 5)]
+  sequencer.refresh(song, 0)
+  assert.deepEqual(played.at(-1), { at: 500, midi: [65, 69, 72], durationSeconds: 1.5 })
+  assert.equal(states.at(-1).chordId, 'changed')
+  clock.tick(1500)
+  assert.equal(played.at(-1).at, 2000)
+  assert.equal(states.at(-1).barId, 'third')
+  assert.equal(metronomeStarted.length, 1)
+})

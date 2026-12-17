@@ -147,7 +147,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const explicitEdit = !!chart?.timing || !!reviewed
   const readOnly = explicitEdit && !editing
   const hints = reviewed && !showCorrections
-  const forPlayback = (source: Chart): Chart => hints ? {
+  const forPlayback = (source: Chart, originals = hints): Chart => originals ? {
     ...source,
     bars: source.bars.map(item => item.originalText === undefined ? item : {
       ...item,
@@ -212,6 +212,16 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     setAudioError('')
     void sequencer.current.play(forPlayback(chart), key, chart.bars[index]?.id)
     if (paused) sequencer.current.pause()
+  }
+
+  const toggleCorrections = () => {
+    if (!chart) return
+    if (playback.playing && !playback.paused) {
+      const next = forPlayback(chart, showCorrections)
+      if (chart.timing) sync.current?.refresh(next, key)
+      else sequencer.current?.refresh(next, key)
+    }
+    setShowCorrections(!showCorrections)
   }
 
   const toggleMetronome = (enabled: boolean) => {
@@ -557,7 +567,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             {editing ? 'Done' : 'Edit bar'}
           </button>}
           {reviewed && <button className="tx-toggle tx-review" aria-pressed={showCorrections} disabled={!!draftError}
-            onClick={() => { stopPlayback(); chooseBar(null); setShowCorrections(!showCorrections) }}>
+            onClick={toggleCorrections}>
             Show corrections
           </button>}
         </div>
