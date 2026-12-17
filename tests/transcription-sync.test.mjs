@@ -8,7 +8,7 @@ import { zipSync, unzipSync, strToU8 } from 'fflate'
 import { transcriptionApi } from '../library.mjs'
 import { createChart, parseBarText, parseCharts, serializeCharts, copyChart, validateTiming } from '../src/transcription/model.ts'
 import { ChordPlayer } from '../src/transcription/player.ts'
-import { beatTime, timeline, moveAnchor, SynchronizedPlayer } from '../src/transcription/synchronized.ts'
+import { beatTime, timeline, SynchronizedPlayer } from '../src/transcription/synchronized.ts'
 import { pack, unpack } from '../src/transcription/package.ts'
 
 // Original synthesized exercise with a change from 120 to 150 BPM.
@@ -45,18 +45,12 @@ test('timeline maps uneven beats, equal chord subdivisions, holds, melody and me
   assert.ok(!timeline(chart, 0).events.some(e => e.kind === 'click'))
 })
 
-test('adjusting a downbeat preserves relative interior beats in both neighboring bars', () => {
+test('copying preserves interior beats and remaps timing IDs', () => {
   const chart = study()
   chart.timing.bars[0].beats = [.5,1,1.5]
   chart.timing.bars[1].beats = [2.5,3,3.5]
-  const moved = moveAnchor(chart, 1, 3)
-  assert.deepEqual(moved.timing.bars[0].beats, [.75,1.5,2.25])
-  assert.deepEqual(moved.timing.bars[1].beats, [3.25,3.5,3.75])
-  assert.equal(chart.timing.bars[1].start, 2)
-  assert.throws(() => moveAnchor(chart, 1, 4))
-  assert.throws(() => moveAnchor(chart, 0, -1))
-  const copy = copyChart(moved)
-  assert.notEqual(copy.bars[1].id, moved.bars[1].id)
+  const copy = copyChart(chart)
+  assert.notEqual(copy.bars[1].id, chart.bars[1].id)
   assert.equal(copy.bars[1].id, copy.timing.bars[1].id)
   assert.deepEqual(parseCharts(serializeCharts([copy]))[0].timing, copy.timing)
 })
@@ -192,6 +186,16 @@ test('play from a bar, pause, seek, resume and stop share the same sample clock'
   assert.equal(clicks.mock.calls[2].arguments[0], sources[2].when + 1.5)
   oldTick()
   assert.equal(states.at(-1).barIndex, 1)
+  chart.bars[2].chords = parseBarText('1')
+  player.refresh(chart, 0)
+  const queued = events.length
+  tick()
+  assert.equal(events.length, queued, 'editing does not repeat queued attacks')
+  context.currentTime = sources[2].when + 1.9
+  tick()
+  assert.deepEqual(events.at(-1).notes, [62, 66, 69], 'next bar uses the revised chord in its own key')
+  assert.equal(sources[2].stopped, undefined)
+  assert.equal(sources.length, 3, 'refresh keeps the same recording source')
   player.stop()
   tick()
   assert.ok(sources[2].stopped)

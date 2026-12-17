@@ -1,7 +1,6 @@
 import { useImperativeHandle, useState, type ReactNode, type Ref } from 'react'
 import type { Chart } from './model'
 import type { SequenceState } from './sequencer'
-import { moveAnchor } from './synchronized'
 
 interface Props {
   ref: Ref<{ cycleMix: () => void }>
@@ -9,10 +8,9 @@ interface Props {
   chart: Chart
   selected: number
   playback: SequenceState
-  togglePlayback: () => void
+  transport: ReactNode
   seek: (position: number, paused: boolean) => void
   mix: (recording: number, piano: number) => void
-  save: (chart: Chart) => void
 }
 
 function clock(seconds: number) {
@@ -20,12 +18,11 @@ function clock(seconds: number) {
   return Math.floor(tenths / 600) + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4, '0')
 }
 
-export default function RecordingControls({ ref, metronome, chart, selected, playback, togglePlayback, seek, mix, save }: Props) {
+export default function RecordingControls({ ref, metronome, chart, selected, playback, transport, seek, mix }: Props) {
   const map = chart.timing!
   const anchor = map.bars[selected]
   const position = playback.position ?? anchor?.start ?? 0
   const [levels, setLevels] = useState([{ volume: 75, muted: false }, { volume: 100, muted: false }])
-  const [invalidBar, setInvalidBar] = useState<string>()
   const [scrub, setScrub] = useState<number | null>(null)
   function change(index: number, volume: number, muted: boolean) {
     applyMix(levels.map((value, i) => i === index ? { volume, muted } : value))
@@ -55,9 +52,7 @@ export default function RecordingControls({ ref, metronome, chart, selected, pla
       <span>{clock(scrub ?? position)} / {clock(map.duration)}</span>
     </div>
     <div className="tx-seek">
-      <button className="tx-pause" title="Pause or resume (Space)" disabled={!playback.playing || playback.audioReady === false} onClick={togglePlayback}>
-        {playback.paused ? 'Resume' : 'Pause'}
-      </button>
+      {transport}
       <input type="range" aria-label="Recording position" min={0} max={map.duration} step="0.01"
         value={scrub ?? position} onChange={event => {
           const value = Number(event.target.value)
@@ -84,22 +79,5 @@ export default function RecordingControls({ ref, metronome, chart, selected, pla
         </div>
       })}
     </div>
-    {playback.playing ? <p aria-live="polite">
-      {playback.paused ? 'Paused' : playback.audioReady === false ? 'Preparing audio…' :
-        playback.barIndex !== undefined ? `Playing bar ${playback.barIndex + 1} of ${chart.bars.length}` :
-        position < map.bars[0].start ? 'Playing lead-in' : 'Playing ending'}
-    </p> : anchor ? <form key={anchor.id + anchor.start} onSubmit={event => {
-      event.preventDefault()
-      try {
-        save(moveAnchor(chart, selected, Number(new FormData(event.currentTarget).get('start'))))
-        setInvalidBar(undefined)
-      } catch { setInvalidBar(anchor.id) }
-    }}>
-      <label>Bar {selected + 1} downbeat (seconds)
-        <input name="start" type="number" defaultValue={anchor.start} required min={0} step="any" onChange={() => setInvalidBar(undefined)} />
-      </label>
-      <button type="submit">Set downbeat</button>
-      {invalidBar === anchor.id && <span role="alert">Keep this downbeat between the neighboring bar boundaries.</span>}
-    </form> : null}
   </section>
 }

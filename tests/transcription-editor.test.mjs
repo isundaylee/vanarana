@@ -687,7 +687,7 @@ test('opening the inline editor retains cell content geometry and toolbar withou
     assert.equal(document.querySelectorAll('.tx-settings').length, 1, 'the chart has one top settings panel')
     assert.equal(actions.closest('.tx-settings'), settings, 'all chart actions belong to the top settings panel')
     assert.ok(settings.compareDocumentPosition(bars) & editor.window.Node.DOCUMENT_POSITION_FOLLOWING, 'settings and actions precede the chart')
-    const controls = ['Major-key reference', 'Notation', 'Tempo (BPM)', 'Metronome', 'Recording speed'].map(label => {
+    const controls = ['Notation', 'Tempo (BPM)', 'Metronome'].map(label => {
       const control = editor.byLabel(label)
       assert.ok(control, `${label} remains accessible by name`)
       assert.equal(control.closest('.tx-settings'), settings, `${label} is in the unified panel`)
@@ -695,10 +695,8 @@ test('opening the inline editor retains cell content geometry and toolbar withou
       return control
     })
     const play = byText('Play chart')
-    const record = byText('Record melody')
     const done = byText('Done editing')
-    const undo = byText('Undo take')
-    for (const action of [play, record, done, undo]) {
+    for (const action of [play, done]) {
       assert.ok(action, 'each main action stays mounted before a bar is selected')
       assert.equal(action.closest('.tx-chart-actions'), actions)
     }
@@ -711,22 +709,16 @@ test('opening the inline editor retains cell content geometry and toolbar withou
       assert.equal(document.querySelector('.tx-chart-actions'), actions)
       assert.equal(document.querySelector('.tx-bars'), bars)
       for (const control of controls) assert.equal(editor.byLabel(control.getAttribute('aria-label')), control, 'selection keeps the same labeled control mounted')
-      assert.equal(byText('Record melody'), record)
       assert.equal(byText('Done editing'), done)
-      assert.equal(byText('Undo take'), undo)
       assert.ok(actions.contains(play), 'the same Play button stays in the action row')
       assert.ok(actions.contains(savedStatus), 'the same save status stays in the action row')
       assert.equal(document.querySelector('.tx-melody-controls'), null)
     }
     assert.ok(done, 'the toolbar action reserves space even before editing starts')
     assert.equal(done.disabled, true)
-    assert.equal(record.disabled, true)
-    assert.equal(undo.disabled, true)
     await editor.click(button)
     assertToolbarStable()
     assert.equal(play.textContent, 'Play from bar 1')
-    assert.equal(record.disabled, false)
-    assert.equal(undo.disabled, true)
     const field = editor.byLabel('Bar chord text')
     const ghost = editor.byLabel('Bar 1 editor').querySelector('.tx-bar-entries')
     assert.equal(ghost.textContent, renderedText, 'the selected cell retains its original layout content')
@@ -755,8 +747,6 @@ test('opening the inline editor retains cell content geometry and toolbar withou
     assert.equal([...document.querySelectorAll('button')].find(item => item.textContent === 'Done editing'), done, 'leaving edit mode keeps the toolbar mounted')
     assert.equal(done.disabled, true)
     assert.equal(play.textContent, 'Play chart')
-    assert.equal(record.disabled, true)
-    assert.equal(undo.disabled, true)
   } finally {
     delete editor.window.HTMLTextAreaElement.prototype.focus
     await editor.close()
@@ -916,5 +906,52 @@ test('review starts with hints and reveals answers without changing the library'
     await click(toggle)
     assert.doesNotMatch(first().textContent, /1\/3|57/)
     assert.equal(writes.length, 0)
+  } finally { await editor.close() }
+})
+
+test('double-click edits just one revised bar without revealing other corrections or changing timing', async () => {
+  const chart = createChart('Review')
+  chart.timing = { version: 1, title: 'Review', url: '', duration: 8, end: 8,
+    bars: chart.bars.map((bar, i) => ({ id: bar.id, start: i * 2 })) }
+  for (const bar of chart.bars) {
+    bar.originalText = '1'
+    bar.chords = [{ id: bar.id + '-chord', root: 7, quality: 'dominant' }]
+  }
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, click, saved, window } = editor
+  try {
+    assert.equal(document.querySelector('.tx-sync form'), null)
+    assert.equal(byLabel('Major-key reference'), null)
+    const cell = byLabel('Select bar 2')
+    await click(cell)
+    assert.equal(byLabel('Bar chord text'), null)
+    await act(async () => cell.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true })))
+    assert.equal(byLabel('Bar chord text').value, '57')
+    assert.equal(byLabel('Select bar 3').textContent, '1')
+    await editor.enter('4m')
+    await click(document.querySelector('.tx-edit-chart'))
+    assert.equal(byLabel('Select bar 2').textContent, '1')
+    assert.equal(saved()[0].bars[1].originalText, '1')
+    assert.equal(saved()[0].bars[1].chords[0].quality, 'minor')
+    assert.deepEqual(saved()[0].timing, chart.timing)
+    await click(document.querySelector('.tx-review input'))
+    assert.equal(byLabel('Select bar 2').querySelector('.tx-major').textContent, '4m')
+  } finally { await editor.close() }
+})
+
+test('changing bar one leaves later explicit keys at the same pitch', async () => {
+  const chart = createChart('Modulation')
+  chart.sourceKey = 2
+  chart.bars[2].keyOffset = 1
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    const key = editor.byLabel('Key from this bar')
+    await act(async () => {
+      key.value = '5'
+      key.dispatchEvent(new editor.window.Event('change', { bubbles: true }))
+    })
+    assert.equal(editor.saved()[0].sourceKey, 5)
+    assert.equal(editor.saved()[0].bars[2].keyOffset, 10)
+    assert.equal(editor.byLabel('Select bar 3').querySelector('.tx-key-change').textContent, '1=Eb')
   } finally { await editor.close() }
 })

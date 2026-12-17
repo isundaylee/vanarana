@@ -2,9 +2,6 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExtern
 import { originalChords, correctionLevel, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
-import { replaceMelodyTake, sourceMelodyPitch, type RecordedMelodyNote } from './melody'
-import MelodyKeyboard from './MelodyKeyboard'
-import RecordingDialog from './RecordingDialog'
 import { Autosave, fetchRecording, loadLibrary, type SaveStatus } from './library'
 import { MAX_PACKAGE, pack, unpack } from './package'
 import { SynchronizedPlayer } from './synchronized'
@@ -82,8 +79,6 @@ function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   return end === chart.bars.length ? chart : { ...chart, bars: chart.bars.slice(0, end) }
 }
 
-type Take = { chart: Chart; charts: Chart[]; key: number; start: number; notes: RecordedMelodyNote[]; held: Map<string, { pitch: number; startBeat: number }>; lastBeat: number }
-
 type Props = { active: boolean; saveDelay?: number }
 
 export default function Transcription(props: Props) {
@@ -119,68 +114,17 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const [targetKey, setTargetKey] = useState<number | null>(null)
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
-  const [recordingNotice, setRecordingNotice] = useState('')
   const [lastAudition, setLastAudition] = useState<{ tonic: number, chord: Chord }>()
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [gridCollapsed, setCollapsed] = useState<boolean>()
   const [audioError, setAudioError] = useState('')
-  const [takeFailed, setTakeFailed] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [recording, setRecording] = useState(false)
-  const [undoTake, setUndoTake] = useState<Chart[] | null>(null)
-  const take = useRef<Take | null>(null)
-  const recordButton = useRef<HTMLButtonElement>(null)
-  const restoreRecordFocus = useRef(false)
   const [emptyBarId, setEmptyBarId] = useState(makeId)
   const [playback, setPlayback] = useState<SequenceState>({ playing: false, barId: null, chordId: null, error: null })
   const mixer = useRef<{ cycleMix: () => void }>(null)
   const sync = useRef<SynchronizedPlayer | null>(null)
   const sequencer = useRef<ChartSequencer | null>(null)
   const player = useRef<ChordPlayer | null>(null)
-  const finishRecording = useCallback((finalBeat?: number) => {
-    const current = take.current
-    if (!current) return
-    const beat = sequencer.current?.getRecordingBeat() ?? finalBeat ?? current.lastBeat
-    current.lastBeat = beat
-    take.current = null
-    for (const [id, held] of current.held) {
-      player.current?.stopMelodyNote(id)
-      if (beat > held.startBeat) current.notes.push({ ...held, duration: beat - held.startBeat, velocity: 0.8 })
-    }
-    current.held.clear()
-    sequencer.current?.stop()
-    player.current?.stopMelody()
-    restoreRecordFocus.current = true
-    setRecording(false)
-    setTakeFailed(false)
-    if (beat <= 0) { setRecordingNotice('Count-in cancelled. Melody unchanged.'); return }
-    try {
-      let recorded = trimTrailingBars(replaceMelodyTake(current.chart, current.start, beat, current.notes), current.chart.bars[current.start]?.id ?? null)
-      // Keep the usual empty workspace available after a take reaches the end.
-      if (current.start + Math.ceil(beat / 4) >= recorded.bars.length && melodyCoverage(recorded.bars).has(recorded.bars.at(-1)!.id) && recorded.bars.length + 8 <= MAX_BARS_PER_CHART) {
-        const expanded = { ...recorded, bars: [...recorded.bars, ...Array.from({ length: 8 }, () => ({ id: makeId(), chords: [] }))] }
-        try { serializeCharts(current.charts.map(item => item.id === recorded.id ? expanded : item)); recorded = expanded } catch { /* Keep the take when an extra block cannot fit. */ }
-      }
-      const next = current.charts.map(item => item.id === recorded.id ? recorded : item)
-      setCharts(next)
-      setUndoTake(current.charts)
-      void autosave.flush()
-      setRecordingNotice(`Melody replaced in ${Math.ceil(beat / 4)} bar${Math.ceil(beat / 4) === 1 ? '' : 's'}.`)
-    } catch (error) {
-      // Keep a recoverable take in memory rather than silently dropping it.
-      take.current = current
-      setRecording(true)
-      setTakeFailed(true)
-      setAudioError(error instanceof Error ? error.message : 'The take could not be saved. Stop to try again.')
-    }
-  }, [setCharts, autosave])
-  const receivePlayback = useCallback((state: SequenceState) => {
-    setPlayback(state)
-    if (take.current) {
-      if (state.elapsedBeats !== undefined) take.current.lastBeat = Math.max(0, state.elapsedBeats)
-      if (!state.playing) finishRecording(state.elapsedBeats)
-    }
-  }, [finishRecording])
   const fileInput = useRef<HTMLInputElement>(null)
   const barButtons = useRef(new Map<string, HTMLButtonElement>())
   const returnFocus = useRef<string | null>(null)
@@ -192,6 +136,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const chart = charts.find(item => item.id === chartId)
   const reviewed = chart?.bars.some(item => item.originalText !== undefined)
   const collapsed = gridCollapsed ?? !!reviewed
+  const [editing, setEditing] = useState(false)
+  const explicitEdit = !!chart?.timing || !!reviewed
+  const readOnly = explicitEdit && !editing
   const hints = reviewed && !showCorrections
   const forPlayback = (source: Chart): Chart => hints ? {
     ...source,
@@ -202,35 +149,32 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       })),
     }),
   } : source
-  const storedBars = chart?.bars.length ? chart.bars : [{ id: emptyBarId, chords: [] }]
-  const recordingBarCount = recording ? Math.min(MAX_BARS_PER_CHART, Math.max(storedBars.length, (playback.barIndex ?? 0) + 1)) : storedBars.length
-  const visibleBars: Bar[] = [...storedBars, ...Array.from({ length: recordingBarCount - storedBars.length }, (_, offset) => ({ id: `recording-bar-${storedBars.length + offset}`, chords: [] }))]
+  const visibleBars: Bar[] = chart?.bars.length ? chart.bars : [{ id: emptyBarId, chords: [] }]
   const bar = chart ? visibleBars.find(item => item.id === selectedBar) : undefined
   const melodyBars = melodyCoverage(chart?.bars ?? [])
   const key = mode === 'letters' ? targetKey ?? chart?.sourceKey ?? 0 : chart?.sourceKey ?? 0
 
   const keys = barKeys(visibleBars, key)
   const selectedIndex = bar ? visibleBars.indexOf(bar) : -1
-  const auditionKey = keys[selectedIndex] ?? key
+  const auditionKey = keys[Math.max(0, selectedIndex)] ?? key
 
-  useEffect(() => { if (!active) { finishRecording(); void autosave.flush(); sync.current?.stop(); sequencer.current?.stop(); player.current?.stop() } }, [active, finishRecording, autosave])
+  useEffect(() => { if (!active) { void autosave.flush(); sync.current?.stop(); sequencer.current?.stop(); player.current?.stop() } }, [active, autosave])
   useEffect(() => {
-    const stop = () => { if (document.hidden) { finishRecording(); void autosave.flush(); sync.current?.stop(); sequencer.current?.stop(); player.current?.stop() } }
-    const leave = () => { finishRecording(); void autosave.flush() }
+    const stop = () => { if (document.hidden) { void autosave.flush(); sync.current?.stop(); sequencer.current?.stop(); player.current?.stop() } }
+    const leave = () => { void autosave.flush() }
     window.addEventListener('pagehide', leave)
     document.addEventListener('visibilitychange', stop)
     return () => { leave(); window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', stop); sync.current?.dispose(); sync.current = null; sequencer.current?.dispose(); sequencer.current = null; player.current?.dispose(); player.current = null }
-  }, [finishRecording, autosave])
+  }, [autosave])
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      finishRecording()
       void autosave.flush()
-      if (draftError || take.current || autosave.dirty) { event.preventDefault(); event.returnValue = '' }
+      if (draftError || autosave.dirty) { event.preventDefault(); event.returnValue = '' }
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [draftError, autosave, finishRecording])
+  }, [draftError, autosave])
 
   useEffect(() => {
     if (selectedBar === null && returnFocus.current) {
@@ -240,15 +184,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     }
   }, [selectedBar])
 
-  useEffect(() => {
-    if (!recording && restoreRecordFocus.current) {
-      restoreRecordFocus.current = false
-      if (active) recordButton.current?.focus({ preventScroll: true })
-    }
-  }, [recording, active])
-
-  const stopPlayback = () => { finishRecording(); sync.current?.stop(); sequencer.current?.stop(); player.current?.stop(); player.current?.stopMelody() }
-  const synchronizedPlayer = () => sync.current ??= new SynchronizedPlayer(receivePlayback)
+  const stopPlayback = () => { sync.current?.stop(); sequencer.current?.stop(); player.current?.stop(); player.current?.stopMelody() }
+  const synchronizedPlayer = () => sync.current ??= new SynchronizedPlayer(setPlayback)
   const playChart = (index = selectedIndex) => {
     if (!chart || draftError) return
     if (chart.timing) {
@@ -257,25 +194,24 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       return
     }
     player.current ??= new ChordPlayer()
-    sequencer.current ??= new ChartSequencer(player.current, receivePlayback)
+    sequencer.current ??= new ChartSequencer(player.current, setPlayback)
     setAudioError('')
     void sequencer.current.play(forPlayback(chart), key, chart.bars[index]?.id)
     if (playback.paused) sequencer.current.pause()
   }
 
   const toggleMetronome = (enabled: boolean) => {
-    if (!chart || recording) return
+    if (!chart) return
     const apply = (items: Chart[]) => items.map(item => item.id === chart.id ? { ...item, metronome: enabled } : item)
     try {
       setCharts(apply(charts))
-      if (undoTake) setUndoTake(apply(undoTake))
       if (chart.timing) sync.current?.setMetronome(enabled)
       else sequencer.current?.setMetronome(enabled)
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not change the metronome.') }
   }
 
   const togglePlayback = () => {
-    if (!chart?.bars.length || draftError) return
+    if (!chart?.bars.length || (draftError && (!playback.playing || playback.paused))) return
     if (!playback.playing) return playChart()
     if (chart.timing) {
       if (playback.paused) void synchronizedPlayer().play(forPlayback(chart), key, playback.position ?? 0)
@@ -285,7 +221,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   }
 
   const audition = (value: Chord) => {
-    if (playback.playing || recording) return
+    if (playback.playing) return
     setLastAudition({ tonic: auditionKey, chord: value })
     player.current ??= new ChordPlayer()
     setAudioError('')
@@ -293,7 +229,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   }
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!active || recording || importing || event.defaultPrevented || event.isComposing ||
+    if (!active || importing || event.defaultPrevented || event.isComposing ||
         event.metaKey || event.altKey || (event.ctrlKey && event.shiftKey)) return
     const target = event.target instanceof HTMLElement ? event.target : null
     if (target?.isContentEditable || target?.closest('textarea, select, input:not([type=range]):not([type=checkbox])')) return
@@ -311,7 +247,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     const space = event.key === ' ' || event.code === 'Space'
     const cycle = chart.timing && event.key === '`'
     if (!space && !cycle && event.key.toLowerCase() !== 'c') return
-    if (space && target?.closest('a, input[type=checkbox], button:not(.tx-play):not(.tx-bar):not(.tx-pause)')) return
+    if (space && target?.closest('a, input[type=checkbox], button:not(.tx-play):not(.tx-bar)')) return
     event.preventDefault()
     if (event.repeat) return
     if (space) togglePlayback()
@@ -323,40 +259,17 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     return () => window.removeEventListener('keydown', onShortcut)
   }, [])
 
-  const startRecording = () => {
-    if (!chart || !bar || draftError || recording) return
-    player.current ??= new ChordPlayer()
-    sequencer.current ??= new ChartSequencer(player.current, receivePlayback)
-    const source = chart.bars.length ? chart : { ...chart, bars: [bar] }
-    take.current = { chart: source, charts, key, start: source.bars.findIndex(item => item.id === bar.id), notes: [], held: new Map(), lastBeat: 0 }
-    setRecording(true); setTakeFailed(false); setRecordingNotice('')
-    void sequencer.current.play(source, key, bar.id, { countIn: true, muteMelody: true, extendForRecording: true, recordingRate: chart.recordingRate ?? 1 })
-  }
-  const melodyOn = (id: string, pitch: number) => {
-    player.current ??= new ChordPlayer()
-    const current = take.current
-    const beat = sequencer.current?.getRecordingBeat() ?? null
-    if (current && !current.held.has(id)) {
-      // Count-in attacks are monitored now and owned by beat zero only if
-      // still held when the recording starts. No new attack at that boundary.
-      current.lastBeat = beat ?? 0
-      current.held.set(id, { pitch: sourceMelodyPitch(pitch, current.chart.sourceKey, current.key), startBeat: beat ?? 0 })
+  const commitCharts = (next: Chart[], chordEdit = false) => {
+    try {
+      serializeCharts(next)
+      if (!chordEdit) stopPlayback()
+      else if (playback.playing && chart?.timing) {
+        const revised = next.find(item => item.id === chart.id)!
+        sync.current?.refresh(forPlayback(revised), key)
+      }
+      setCharts(next)
+      return true
     }
-    void player.current.startMelodyNote(id, pitch).catch(error => setAudioError(error instanceof Error ? error.message : 'Melody audio could not play.'))
-  }
-  const melodyOff = (id: string) => {
-    player.current?.stopMelodyNote(id)
-    const current = take.current
-    const held = current?.held.get(id)
-    if (!current || !held) return
-    const beat = sequencer.current?.getRecordingBeat() ?? current.lastBeat
-    current.lastBeat = beat
-    if (beat > held.startBeat) current.notes.push({ ...held, duration: beat - held.startBeat, velocity: 0.8 })
-    current.held.delete(id)
-  }
-
-  const commitCharts = (next: Chart[]) => {
-    try { serializeCharts(next); stopPlayback(); setUndoTake(null); setCharts(next); return true }
     catch (error) { setMessage(error instanceof Error ? error.message : 'This change exceeds the chart limits.'); return false }
   }
   const update = (fn: (current: Chart) => Chart) => commitCharts(charts.map(item => item.id === chartId ? fn(item) : item))
@@ -379,14 +292,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         try {
           // Check the whole backup too, so auto-growth never rejects an otherwise valid edit.
           serializeCharts(expanded)
-          return commitCharts(expanded)
+          return commitCharts(expanded, true)
         } catch { /* Save the entered chord even if eight more bars cannot fit. */ }
       }
-      const saved = commitCharts(edited)
+      const saved = commitCharts(edited, true)
       if (saved) setMessage('Bar updated. Eight more bars would exceed the chart or backup size limit.')
       return saved
     }
-    return commitCharts(edited)
+    return commitCharts(edited, true)
   }
   const clearDraftWarning = () => setMessage(previous => previous === DRAFT_WARNING ? '' : previous)
   const clearDraft = () => { setDraft(null); setDraftError(''); clearDraftWarning() }
@@ -395,20 +308,22 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     setMessage(DRAFT_WARNING)
     return false
   }
-  const chooseBar = (id: string | null) => {
+  const chooseBar = (id: string | null, edit = false) => {
     if (!canLeaveDraft()) return
-    if (!hints && selectedBar && chart) {
+    if (!readOnly && selectedBar && chart) {
       const trimmed = trimTrailingBars(chart, id)
       if (trimmed !== chart) commitCharts(charts.map(item => item.id === chartId ? trimmed : item))
     }
     if (id === null) returnFocus.current = selectedBar
+    setEditing(edit)
     setSelectedBar(id); clearDraft()
   }
   const chooseChart = (id: string) => {
     if (!canLeaveDraft()) return
+    setEditing(false)
     setLibraryOpen(false)
     setCollapsed(undefined)
-    setShowCorrections(false); finishRecording(); setUndoTake(null); setEmptyBarId(makeId()); setChartId(id); setSelectedBar(null); clearDraft(); setTargetKey(null); stopPlayback()
+    setShowCorrections(false); setEmptyBarId(makeId()); setChartId(id); setSelectedBar(null); clearDraft(); setTargetKey(null); stopPlayback()
     sync.current?.dispose()
     sync.current = null
   }
@@ -420,28 +335,45 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       setDraftError(''); clearDraftWarning()
     } catch (error) { setDraftError(error instanceof Error ? error.message : 'Check the chord text.') }
   }
+  const keyIndex = Math.max(0, selectedIndex)
+  const sourceKeys = chart ? barKeys(chart.bars, chart.sourceKey) : []
   const changeKey = (value: string) => {
-    if (!bar || !canLeaveDraft()) return
-    update(current => ({
-      ...current,
-      bars: current.bars.map(item => {
-        if (item.id !== bar.id) return item
-        const next = { ...item }
-        if (value === '') delete next.keyOffset
-        else next.keyOffset = (Number(value) - key + 12) % 12
-        return next
-      }),
-    }))
+    if (!canLeaveDraft()) return
+    update(current => {
+      if (keyIndex === 0) {
+        // Keep subsequent explicit key changes at their original pitches.
+        const sourceKey = Number(value)
+        const bars = current.bars.map((item, i) => {
+          if (item.keyOffset === undefined) return item
+          return { ...item, keyOffset: i ? (item.keyOffset + current.sourceKey - sourceKey + 12) % 12 : undefined }
+        })
+        return { ...current, sourceKey, bars }
+      }
+      const bars = current.bars.map((item, i) => i !== keyIndex ? item : {
+        ...item, keyOffset: value === '' ? undefined : (Number(value) - current.sourceKey + 12) % 12,
+      })
+      return { ...current, bars }
+    })
+  }
+  const pendingJump = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(pendingJump.current), [active, chartId, playback.playing, playback.paused, selectedBar, chart])
+  const clickBar = (item: Bar, index: number, clicks: number) => {
+    clearTimeout(pendingJump.current)
+    if (clicks > 1) return
+    if (!playback.playing) return chooseBar(item.id === selectedBar ? null : item.id)
+    if (!clicks) return playChart(index)
+    // Leave time for the second click before seeking the recording.
+    pendingJump.current = setTimeout(() => playChart(index), 280)
   }
   const addChord = (root: number, quality: Quality) => {
-    if (playback.playing || recording) return
+    if (playback.playing) return
     const value: Chord = { id: makeId(), root, quality }
     audition(value)
-    if (!hints && bar && canLeaveDraft() && updateBar(current => ({ ...current, chords: [...current.chords, value] }))) clearDraft()
+    if (!readOnly && bar && canLeaveDraft() && updateBar(current => ({ ...current, chords: [...current.chords, value] }))) clearDraft()
   }
   const deleteChart = () => {
     if (!chart || !canLeaveDraft()) return
-    if (!window.confirm(`Delete “${chart.name}” and its ${chart.timing ? 'audio and timing map' : 'recorded melody'} from the server? This cannot be undone.`)) return
+    if (!window.confirm(`Delete “${chart.name}” ${chart.timing ? 'and its audio and timing map ' : ''}from the server? This cannot be undone.`)) return
     const index = charts.indexOf(chart)
     const remaining = charts.filter(item => item.id !== chart.id)
     if (!commitCharts(remaining)) return
@@ -497,6 +429,24 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       if (fileInput.current) fileInput.current.value = ''
     }
   }
+  const playLabel = selectedIndex >= 0 ? `Play from bar ${selectedIndex + 1}` : 'Play chart'
+  const pausing = playback.playing && !playback.paused
+  const action = !playback.playing ? playLabel : pausing ? 'Pause' : 'Resume'
+  const transport = chart && <div className="tx-playback" role="group" aria-label="Playback">
+    <button className="tx-primary tx-play" title={`${action} (Space)`}
+      disabled={!chart.bars.length || (!!draftError && !pausing) || playback.audioReady === false} onClick={togglePlayback}>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+        <path d={pausing ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M3 1l11 7-11 7z'} />
+      </svg>
+      <span className="tx-sr-only">{action}</span>
+    </button>
+    <button className="tx-stop" title="Stop playback"
+      disabled={!playback.playing} onClick={stopPlayback}>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><rect width="12" height="12" rx="2" /></svg>
+      <span className="tx-sr-only">Stop playback</span>
+    </button>
+  </div>
+  const saveStatus = <span className="tx-save-status" role="status">{status === 'saved' ? 'Saved on server' : status === 'saving' ? 'Saving…' : 'Not saved'}</span>
   const metronome = chart && <label className="tx-metronome">
     {!chart.timing && 'Metronome'}
     <span>
@@ -527,14 +477,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     <header className="tx-header">
       <h1>Transcription</h1>
       {chart && <>
-        <select aria-label="Transcriptions" disabled={recording} value={chartId} onChange={event => chooseChart(event.target.value)}>
+        <select aria-label="Transcriptions" value={chartId} onChange={event => chooseChart(event.target.value)}>
           {charts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-        <button disabled={recording} aria-expanded={libraryOpen} aria-controls="tx-library"
+        <button aria-expanded={libraryOpen} aria-controls="tx-library"
           onClick={() => setLibraryOpen(!libraryOpen)}>Library {libraryOpen ? '−' : '+'}</button>
       </>}
     </header>
-    <fieldset id="tx-library" className="tx-library tx-lockable" hidden={!!chart && !libraryOpen} disabled={recording}>
+    <fieldset id="tx-library" className="tx-library tx-lockable" hidden={!!chart && !libraryOpen}>
       <form className="tx-create" onSubmit={event => { event.preventDefault(); if (!name.trim() || !canLeaveDraft()) return; const next = createChart(name.trim()); if (commitCharts([...charts, next])) { chooseChart(next.id); setName('') } }}>
         <label>New transcription<input aria-label="New transcription name" value={name} maxLength={120} onChange={event => setName(event.target.value)} placeholder="Song title" required /></label><button className="tx-primary" type="submit">Create</button>
       </form>
@@ -551,9 +501,15 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     {message && <p className="tx-notice" role="status">{message}<button aria-label="Dismiss notice" onClick={() => setMessage('')}>×</button></p>}
     {chart ? <>
       <section className="tx-chart" aria-label="Chord chart">
-        <fieldset disabled={recording} className={`tx-settings tx-lockable ${chart.timing ? 'has-recording' : ''} ${mode === 'letters' ? 'with-target' : ''}`}>
+        <fieldset className={`tx-settings tx-lockable ${chart.timing ? 'has-recording' : ''} ${mode === 'letters' ? 'with-target' : ''}`}>
         <div className="tx-chart-heading"><label className="tx-title">Title<input aria-label="Transcription title" value={chart.name} maxLength={120} onChange={event => update(current => ({ ...current, name: event.target.value.trim() ? event.target.value : 'Untitled' }))} onBlur={() => { if (!chart.name.trim()) update(current => ({ ...current, name: 'Untitled' })) }} /></label>
-          <label>Major-key reference<select aria-label="Major-key reference" value={chart.sourceKey} onChange={event => { update(current => { const sourceKey = Number(event.target.value); return { ...current, sourceKey, bars: current.bars.map(item => ({ ...item, ...(item.melody ? { melody: item.melody.map(note => ({ ...note, pitch: note.pitch + sourceKey - current.sourceKey })) } : {}) })) } }); stopPlayback() }}>{KEYS.map((label, index) => <option value={index} key={label}>1={label}</option>)}</select></label>
+          <label>Key from bar {keyIndex + 1}
+            <select aria-label="Key from this bar" value={keyIndex > 0 && bar?.keyOffset === undefined ? '' : sourceKeys[keyIndex] ?? chart.sourceKey}
+              disabled={playback.playing || !!draftError} onChange={event => changeKey(event.target.value)}>
+              {keyIndex > 0 && <option value="">Continue in {KEYS[sourceKeys[keyIndex - 1]]}</option>}
+              {KEYS.map((name, index) => <option key={name} value={index}>1={name}</option>)}
+            </select>
+          </label>
           <label>Notation<select aria-label="Notation" value={mode} onChange={event => { setMode(event.target.value as typeof mode); stopPlayback() }}><option value="degrees">Scale degrees</option><option value="letters">Letter chords</option></select></label>
           {mode === 'letters' && <label className="tx-target-key">{chart.timing ? 'Chord key (audio unchanged)' : 'Render & play in'}<select aria-label="Render and play in" value={key} onChange={event => { setTargetKey(Number(event.target.value)); stopPlayback() }}>{KEYS.map((label, index) => <option value={index} key={label}>{label} major</option>)}</select></label>}
         </div>
@@ -565,45 +521,38 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             if (bpm !== (chart.bpm ?? DEFAULT_BPM)) update(current => ({ ...current, bpm }))
           }} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} /></label>}
           {!chart.timing && metronome}
-          {!chart.timing && playback.playing && !recording && <span className="tx-play-status" aria-live="polite"><button className="tx-pause" onClick={togglePlayback}>{playback.paused ? 'Resume' : 'Pause'}</button>{playback.paused ? 'Paused' : playback.countInBeatsRemaining ? `Count in: ${playback.countInBeatsRemaining}` : `Playing bar ${(playback.barIndex ?? chart.bars.findIndex(item => item.id === playback.barId)) + 1}`}</span>}
         </div>
-          {!chart.timing && <label className="tx-recording-rate">Recording speed<select aria-label="Recording speed" disabled={recording || playback.playing} value={chart.recordingRate ?? 1} onChange={event => update(current => ({ ...current, recordingRate: Number(event.target.value) as 1 | 0.5 }))}><option value={1}>1×</option><option value={0.5}>½×</option></select></label>}
-        <div className="tx-chart-actions" aria-label="Chart actions">
-          <button className="tx-primary tx-play" title="Space to play, pause or resume" disabled={!chart.bars.length || Boolean(draftError)} onClick={playback.playing ? stopPlayback : () => playChart()}>{playback.playing ? 'Stop playback' : selectedBar ? `Play from bar ${visibleBars.findIndex(item => item.id === selectedBar) + 1}` : 'Play chart'}</button>
-          {!chart.timing && <button ref={recordButton} className="tx-primary" disabled={hints || !bar || Boolean(draftError) || playback.playing || recording} onClick={startRecording}>Record melody</button>}
-          <button disabled={!bar || playback.playing || recording} onClick={() => chooseBar(null)}>{hints ? 'Clear selection' : 'Done editing'}</button>
-          {!chart.timing && <button disabled={!undoTake || playback.playing || recording} onClick={() => { if (!undoTake) return; stopPlayback(); setCharts(undoTake); setUndoTake(null); setRecordingNotice('Previous melody restored.') }}>Undo take</button>}
-          {!hints && bar && (selectedIndex > 0 || bar.keyOffset !== undefined) && <label className="tx-key-picker">
-            Key from bar {selectedIndex + 1}
-            <select aria-label="Key from this bar" value={bar.keyOffset === undefined ? '' : auditionKey}
-              disabled={playback.playing || Boolean(draftError)} onChange={event => changeKey(event.target.value)}>
-              <option value="">Continue in {KEYS[keys[selectedIndex - 1] ?? key]}</option>
-              {KEYS.map((name, index) => <option key={name} value={index}>1={name}</option>)}
-            </select>
-          </label>}
-          <span>{status === 'saved' ? 'Saved on server' : status === 'saving' ? 'Saving…' : 'Not saved'}</span>
-        </div>
+        {!chart.timing && <div className="tx-chart-actions" aria-label="Chart actions">
+          {transport}
+          {!explicitEdit && <button disabled={!bar} onClick={() => chooseBar(null)}>Done editing</button>}
+          {saveStatus}
+        </div>}
         </fieldset>
         {chart.timing && <RecordingControls ref={mixer} metronome={metronome} key={chart.id} chart={chart} selected={selectedIndex} playback={playback}
-          togglePlayback={togglePlayback}
+          transport={transport}
           seek={(position, paused) => {
             if (!canLeaveDraft()) return
             player.current?.stop(true)
             void synchronizedPlayer().play(forPlayback(chart), key, position, paused)
           }}
-          mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)}
-          save={next => { if (canLeaveDraft()) update(() => next) }} />}
+          mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
         <div className="tx-chart-info">
           <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
+          {chart.timing && saveStatus}
+          {explicitEdit && <button className="tx-edit-chart"
+            title={editing ? 'Finish editing' : 'Double-click a bar to edit its chords'}
+            onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
+            {editing ? 'Done' : 'Edit bar'}
+          </button>}
           {reviewed && <label className="tx-review">
             Show corrections
-            <input type="checkbox" role="switch" checked={showCorrections} disabled={recording || !!draftError}
+            <input type="checkbox" role="switch" checked={showCorrections} disabled={!!draftError}
               onChange={event => { stopPlayback(); chooseBar(null); setShowCorrections(event.target.checked) }} />
           </label>}
         </div>
-        <div className="tx-bars">{visibleBars.map((item, index) => !hints && item.id === selectedBar && !playback.playing && !recording
-          ? <div className={`tx-bar is-selected ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} aria-label={`Bar ${index + 1} editor`}>
+        <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
+          ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} aria-label={`Bar ${index + 1} editor`}>
               {renderEntries(item, index, true)}
               <textarea ref={focusEditor} aria-label="Bar chord text" aria-describedby={`tx-inline-help${draftError ? ' tx-text-error' : ''}`} aria-invalid={Boolean(draftError)}
                 value={draft ?? barText(item)} onInput={event => editBarText(event.currentTarget.value)} rows={1} maxLength={4096} spellCheck={false} autoCapitalize="off" autoCorrect="off"
@@ -613,26 +562,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             </div>
           : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
-              title={chart.timing && !playback.playing ? `Bar ${index + 1} · Select to adjust downbeat` : undefined}
-              disabled={recording} aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={() => playback.playing ? playChart(index) : chooseBar(item.id)}>
+              title={`Bar ${index + 1} · Double-click to edit`}
+              onDoubleClick={() => { clearTimeout(pendingJump.current); chooseBar(item.id, true) }}
+              onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); chooseBar(item.id, true) } }}
+              aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={event => clickBar(item, index, event.detail)}>
               {renderEntries(item, index)}
             </button>)}</div>
         <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees: 1 . 5/7 6m. A dot holds the previous chord. Enter to finish.</p>
         {draftError && <p id="tx-text-error" className="tx-text-error" role="alert">{draftError} Last valid bar unchanged.<button onClick={clearDraft}>Discard unfinished edit</button></p>}
-        <span className="tx-sr-only" role="status">{recordingNotice}</span>
-        {takeFailed && <div className="tx-notice" role="alert">The take is still in memory. Download it before leaving, or discard it to keep the old melody.
-          <button onClick={() => {
-            const pending = take.current
-            if (!pending) return
-            const url = URL.createObjectURL(new Blob([JSON.stringify({ chart: pending.chart, startBar: pending.start, elapsedBeats: pending.lastBeat, notes: pending.notes }, null, 2)], { type: 'application/json' }))
-            const link = document.createElement('a'); link.href = url; link.download = 'vanarana-melody-take.json'; link.click()
-            setTimeout(() => URL.revokeObjectURL(url), 1000)
-          }}>Download take</button>
-          <button onClick={() => { take.current = null; setRecording(false); setTakeFailed(false); setAudioError(''); setRecordingNotice('Take discarded. Previous melody kept.') }}>Discard take</button>
-        </div>}
-        {recording && !takeFailed && <RecordingDialog onStop={() => finishRecording()} status={playback.audioReady !== true ? 'Preparing audio…' : playback.countInBeatsRemaining ? `Count in: ${playback.countInBeatsRemaining}` : 'Recording'}>
-          <MelodyKeyboard disabled={playback.audioReady !== true} onNoteOn={melodyOn} onNoteOff={melodyOff} />
-        </RecordingDialog>}
       </section>
     </> : <div className="tx-welcome"><h2>Start with a song title</h2><p>Create a transcription above, or audition chords below.</p></div>}
     <section className="tx-audition" aria-label="Chord audition grid">
@@ -641,20 +578,20 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           <p><button className="tx-grid-help" popoverTarget="tx-grid-tips" aria-label={`${KEYS[auditionKey]} major, chord audition tips`}>
             {KEYS[auditionKey]} major <span aria-hidden="true">ⓘ</span>
           </button>
-            {!recording && <span className="tx-grid-instruction"> · {playback.playing
+            <span className="tx-grid-instruction"> · {playback.playing
               ? 'Stop playback to preview chords.'
-              : hints ? 'Preview without editing.' : bar
-                ? `Click to add to bar ${selectedIndex + 1}.` : 'Select a bar to add chords.'}</span>}
+              : readOnly ? 'Preview without editing.' : bar
+                ? `Click to add to bar ${selectedIndex + 1}.` : 'Select a bar to add chords.'}</span>
           </p>
         </div>
-        <button onClick={stopPlayback}>Stop sound</button>
+        {!playback.playing && <button onClick={stopPlayback}>Stop sound</button>}
         <button className="tx-grid-toggle" aria-expanded={!collapsed} aria-controls="tx-chords"
           onClick={() => setCollapsed(!collapsed)}>{collapsed ? 'Show chords' : 'Hide chords'}</button>
       </div>
       {audioError && <p role="alert" className="tx-notice">{audioError}</p>}
       <div id="tx-chords" className={collapsed ? 'is-collapsed' : undefined}>
         <div className="tx-grid-scroll">
-          <AuditionGrid mode={mode} tonic={auditionKey} adding={Boolean(bar && !hints)} disabled={playback.playing || recording}
+          <AuditionGrid mode={mode} tonic={auditionKey} adding={Boolean(bar && !readOnly)} disabled={playback.playing}
             last={lastAudition?.tonic === auditionKey ? lastAudition.chord : undefined} onPlay={addChord} />
         </div>
       </div>

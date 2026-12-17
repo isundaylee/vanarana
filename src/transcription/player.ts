@@ -33,7 +33,6 @@ const METRONOME_INTERVAL_MS = 25
 const CLICK_SECONDS = 0.035
 const MELODY_ATTACK_SECONDS = 0.018
 const MELODY_RELEASE_SECONDS = 0.06
-const MAX_HELD_MELODY_SECONDS = 6_000
 
 export interface ChordPlaybackOptions {
   /** Let the piano decay naturally, with a hard cutoff at this interval's end. */
@@ -66,7 +65,6 @@ export class ChordPlayer {
   private readonly clicks = new Set<Voice>()
   private readonly melodyVoices = new Set<Voice>()
   private readonly melodyNotes = new Map<string, Set<Voice>>()
-  private readonly pendingMelody = new Map<string, AbortController>()
   private metronome: Metronome | null = null
   private request = 0
   private controller: AbortController | null = null
@@ -129,41 +127,7 @@ export class ChordPlayer {
     return this.context?.currentTime ?? 0
   }
 
-  /** Call directly from a keyboard/pointer gesture. Each finger has its own ID. */
-  async startMelodyNote(id: string, pitch: number, velocity = 0.8): Promise<void> {
-    if (this.disposed) return
-    this.validateMelody(pitch, velocity)
-    this.stopMelodyNote(id)
-    const controller = new AbortController()
-    this.pendingMelody.set(id, controller)
-    let timeout: ReturnType<typeof setTimeout> | null = null
-    let scheduling = false
-    try {
-      const context = this.getContext()
-      // Resume before the first await, without fetching the piano sample bank.
-      if (context.state !== 'running') {
-        const resumed = context.resume()
-        timeout = setTimeout(() => controller.abort(), LOAD_TIMEOUT_MS)
-        await abortable(resumed, controller.signal)
-      }
-      if (this.disposed || this.pendingMelody.get(id) !== controller) return
-      if (context.state !== 'running') throw new Error('Your browser paused audio. Try playing the melody again.')
-      scheduling = true
-      this.scheduleMelodyNote(id, pitch, context.currentTime, MAX_HELD_MELODY_SECONDS, velocity)
-    } catch (error) {
-      if (this.disposed || (!scheduling && this.pendingMelody.get(id) !== controller)) return
-      this.stopMelodyNote(id)
-      if (error instanceof Error && error.name !== 'AbortError') throw error
-      throw new Error('Melody audio could not start. Please try again.', { cause: error })
-    } finally {
-      if (timeout !== null) clearTimeout(timeout)
-      if (this.pendingMelody.get(id) === controller) this.pendingMelody.delete(id)
-    }
-  }
-
   stopMelodyNote(id: string): void {
-    this.pendingMelody.get(id)?.abort()
-    this.pendingMelody.delete(id)
     const voices = this.melodyNotes.get(id)
     this.melodyNotes.delete(id)
     if (voices) for (const voice of voices) this.stopVoice(voice, false, this.melodyVoices)
@@ -171,8 +135,6 @@ export class ChordPlayer {
 
   /** Cancel live fingers and already-scheduled playback, independently of piano. */
   stopMelody(immediate = true): void {
-    for (const controller of this.pendingMelody.values()) controller.abort()
-    this.pendingMelody.clear()
     this.melodyNotes.clear()
     for (const voice of this.melodyVoices) this.stopVoice(voice, immediate, this.melodyVoices)
   }
@@ -365,7 +327,7 @@ export class ChordPlayer {
     const context = new Context()
     this.context = context
     context.onstatechange = () => {
-      if (this.context === context && (this.voices.size || this.metronome || this.melodyVoices.size || this.pendingMelody.size) && context.state !== 'running') {
+      if (this.context === context && (this.voices.size || this.metronome || this.melodyVoices.size) && context.state !== 'running') {
         this.stop(true)
         this.stopMetronome()
         this.stopMelody()

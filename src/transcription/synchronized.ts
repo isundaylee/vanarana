@@ -24,19 +24,6 @@ export function beatTime(map: Timing, beat: number): number {
   return times[i] + (times[i+1] - times[i]) * (offset - i)
 }
 
-export function moveAnchor(chart: Chart, index: number, start: number): Chart {
-  const map = chart.timing!
-  const bars = map.bars.map((point, i) => {
-    if (i !== index && i !== index - 1) return point
-    const end = map.bars[i+1]?.start ?? map.end
-    const from = i === index ? start : point.start
-    const to = i === index ? end : start
-    const beats = point.beats?.map(t => from + (t - point.start) * (to - from) / (end - point.start))
-    return { ...point, start: from, beats }
-  })
-  return { ...chart, timing: validateTiming({ ...map, bars }, chart.bars) }
-}
-
 export function timeline(chart: Chart, key: number) {
   const map = validateTiming(chart.timing, chart.bars)
   const keys = barKeys(chart.bars, key)
@@ -84,6 +71,12 @@ export class SynchronizedPlayer {
   private origin = 0
   private position = 0
   private report: (state: SequenceState) => void
+  private pendingTimeline?: ReturnType<typeof timeline>
+
+  refresh(chart: Chart, key: number) {
+    if (this.controller) this.pendingTimeline = timeline({ ...chart, metronome: true }, key)
+  }
+
   private levels = [0.75, 1]
 
   constructor(report: (state: SequenceState) => void) { this.report = report }
@@ -99,6 +92,7 @@ export class SynchronizedPlayer {
   }
 
   private cancel() {
+    this.pendingTimeline = undefined
     this.controller?.abort()
     clearInterval(this.timer)
     this.source?.stop()
@@ -156,7 +150,7 @@ export class SynchronizedPlayer {
       this.clicks = context.createGain()
       this.clicks.connect(context.destination)
       this.setMetronome(chart.metronome !== false)
-      const { slots, events } = timeline({ ...chart, metronome: true }, key)
+      let { slots, events } = timeline({ ...chart, metronome: true }, key)
       const [, buffer] = await Promise.all([
         this.player.prepare(),
         this.load(chart, context, signal),
@@ -177,6 +171,7 @@ export class SynchronizedPlayer {
       source.start(when, offset)
       let cursor = 0
       let slotIndex = 0
+      let scheduledThrough = -1
       let lastReport = -1
       let lastSlot: Slot | undefined
       const tick = () => {
@@ -186,7 +181,16 @@ export class SynchronizedPlayer {
           const position = Math.max(offset, now - this.origin)
           if (position >= buffer.duration) { this.stop(); return }
           this.position = position
-          while (cursor < events.length && events[cursor].start <= position + 0.18) {
+          if (this.pendingTimeline) {
+            // Already queued attacks must not be scheduled a second time.
+            slots = this.pendingTimeline.slots
+            events = this.pendingTimeline.events
+            this.pendingTimeline = undefined
+            slotIndex = cursor = 0
+            while (cursor < events.length && events[cursor].start <= scheduledThrough) cursor++
+          }
+          scheduledThrough = position + 0.18
+          while (cursor < events.length && events[cursor].start <= scheduledThrough) {
             const event = events[cursor++]
             if (event.end <= position) continue
             const start = Math.max(position, event.start)
