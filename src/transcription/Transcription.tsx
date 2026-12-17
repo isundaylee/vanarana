@@ -294,7 +294,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (!active || recording || importing || event.defaultPrevented || event.isComposing ||
-        event.ctrlKey || event.metaKey || event.altKey) return
+        event.metaKey || event.altKey || (event.ctrlKey && event.shiftKey)) return
     const target = event.target instanceof HTMLElement ? event.target : null
     if (target?.isContentEditable || target?.closest('textarea, select, input:not([type=range]):not([type=checkbox])')) return
     const digit = /^Digit[1-7]$/.test(event.code) ? event.code.slice(-1) : event.key
@@ -304,10 +304,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       const index = Number(digit) - 1
       const normal = scaleQualities[index]
       const alternate = normal === 'major' ? 'minor' : 'major'
-      audition({ id: '', root: scaleRoots[index], quality: event.shiftKey ? alternate : normal })
+      audition({ id: '', root: scaleRoots[index], quality: event.ctrlKey ? 'dominant' : event.shiftKey ? alternate : normal })
       return
     }
-    if (!chart || event.shiftKey) return
+    if (!chart || event.shiftKey || event.ctrlKey) return
     const space = event.key === ' ' || event.code === 'Space'
     const cycle = chart.timing && event.key === '`'
     if (!space && !cycle && event.key.toLowerCase() !== 'c') return
@@ -660,7 +660,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       </div>
       <div id="tx-grid-tips" popover="auto">
         Chords play in root position. Shaded chords are in {KEYS[auditionKey]} major.
-        Press 1–7 to preview a chord or hold Shift for an alternate quality.
+        Press 1–7 to preview a chord. Hold Shift for an alternate quality or Ctrl for a dominant seventh.
         {!chart?.timing && ' Play your reference track separately.'}
       </div>
     </section>

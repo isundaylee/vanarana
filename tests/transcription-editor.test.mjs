@@ -852,6 +852,10 @@ test('C toggles the metronome once per press and shortcuts leave text editing al
     return event.defaultPrevented
   }
   try {
+    assert.equal(await press(document.body, '6', { ctrlKey: true }), true)
+    assert.equal(document.querySelector('.tx-grid [aria-current]').textContent, '67')
+    assert.equal(await press(document.body, '5', { ctrlKey: true, shiftKey: true }), false)
+    assert.equal(await press(editor.byLabel('Transcription title'), '5', { ctrlKey: true }), false)
     assert.equal(await press(document.body, 'c'), true)
     assert.equal(editor.byLabel('Metronome').checked, false)
     await press(document.body, 'c', { repeat: true })
@@ -859,6 +863,7 @@ test('C toggles the metronome once per press and shortcuts leave text editing al
     assert.equal(await press(editor.byLabel('Transcription title'), 'c'), false)
     await editor.click(editor.byLabel('Select bar 1'))
     assert.equal(await press(editor.byLabel('Bar chord text'), ' '), false)
+    assert.equal(await press(editor.byLabel('Bar chord text'), 'x', { ctrlKey: true }), false)
     assert.equal(editor.writes.length, 1)
   } finally { await editor.close() }
 })
