@@ -386,3 +386,14 @@ test('dominant thirteenths play the natural extension and grade seventh-only ans
   assert.deepEqual(chordMidi(bar.chords[0], 0), [67, 71, 74, 77, 88])
   assert.deepEqual(barVersions(bar).levels, ['correct', 'minor', 'minor'])
 })
+
+test('9b13 includes both tensions and grades either omission as minor', () => {
+  const study = createChart('Combined tensions')
+  study.bars[0].chords = parseBarText('69♭13 67b13 69 67')
+  study.bars[0].referenceText = '69b13 69b13 69b13 69b13'
+  const bar = parseCharts(serializeCharts([study]))[0].bars[0]
+  assert.equal(barText(bar), '69b13 67b13 69 67')
+  assert.equal(chordLabel(bar.chords[0], 'letters', 6), 'Eb9b13')
+  assert.deepEqual(chordMidi(bar.chords[0], 6), [63, 67, 70, 73, 77, 83])
+  assert.deepEqual(barVersions(bar).levels, ['correct', 'minor', 'minor', 'minor'])
+})
