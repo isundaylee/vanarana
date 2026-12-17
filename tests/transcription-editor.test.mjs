@@ -46,7 +46,16 @@ test('inline bar editor supports focus, audition-only, slash edits, transpositio
     assert.equal(document.querySelectorAll('.tx-grid td button').length, 60)
     assert.equal(byLabel('Select bar 1').textContent.includes('Bar 1'), false, 'compact bars have no separate titles')
     assertLegacyHidden()
+    assert.equal(document.querySelectorAll('.tx-grid .is-diatonic').length, 8)
     await click(byLabel('Play 1'))
+    assert.equal(byLabel('Play 1').getAttribute('aria-current'), 'true')
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+    await act(async () => root.render(React.createElement(Transcription, { saveDelay: 0, active: true })))
+    assert.deepEqual([...document.querySelectorAll('.tx-grid tbody th')].map(th => th.textContent),
+      ['Major', 'Minor', 'Dominant seventh', 'Half-diminished', 'Diminished seventh'])
+    assert.deepEqual([...document.querySelectorAll('.tx-grid thead th')].slice(1).map(th => th.textContent),
+      ['1', '2', '3', '4', '5', '6', '7', 'b2', 'b3', 'b5', 'b6', 'b7'])
+    assert.equal(document.querySelectorAll('.tx-grid td button').length, 60)
     assert.equal(saved().bars[0].chords.length, 0)
     await click(byLabel('Select bar 1'))
     const field = byLabel('Bar chord text')
@@ -64,6 +73,13 @@ test('inline bar editor supports focus, audition-only, slash edits, transpositio
     assert.equal(byText('Move earlier'), undefined)
     assert.equal(byText('Move later'), undefined)
     assertLegacyHidden()
+    await pressEditorKey('6')
+    assert.equal(byLabel('Play and add 1').getAttribute('aria-current'), 'true')
+    for (const shiftKey of [false, true]) {
+      await act(async () => { window.dispatchEvent(new window.KeyboardEvent('keydown', { code: 'Digit6', shiftKey })) })
+      assert.equal(document.querySelector('.tx-grid [aria-current]').textContent, shiftKey ? '6' : '6m')
+      assert.equal(saved().bars[0].chords.length, 0, 'keyboard previews never append')
+    }
     await click(byLabel('Play and add 1'))
     await click(byLabel('Play and add 6m'))
     assert.equal(saved().bars[0].chords.length, 2)

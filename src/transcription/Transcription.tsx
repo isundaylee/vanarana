@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { originalChords, correctionLevel, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
@@ -10,6 +10,50 @@ import { MAX_PACKAGE, pack, unpack } from './package'
 import { SynchronizedPlayer } from './synchronized'
 import RecordingControls from './RecordingControls'
 import './transcription.css'
+
+const scaleRoots = [0, 2, 4, 5, 7, 9, 11]
+const gridRoots = [...scaleRoots, 1, 3, 6, 8, 10]
+const scaleQualities: Quality[] = ['major', 'minor', 'minor', 'major', 'major', 'minor', 'half-diminished']
+const gridQualities = ['major', 'minor', 'dominant', 'half-diminished', 'diminished7']
+  .map(id => QUALITIES.find(q => q.id === id)!)
+
+const wideGrid = '(min-width: 960px)'
+function subscribeGrid(listener: () => void) {
+  const media = window.matchMedia?.(wideGrid)
+  media?.addEventListener('change', listener)
+  return () => media?.removeEventListener('change', listener)
+}
+
+function AuditionGrid({ mode, tonic, adding, disabled, last, onPlay }: {
+  mode: 'degrees' | 'letters'
+  tonic: number
+  adding: boolean
+  disabled: boolean
+  last?: Chord
+  onPlay: (root: number, quality: Quality) => void
+}) {
+  const wide = useSyncExternalStore(subscribeGrid, () => window.matchMedia?.(wideGrid).matches ?? false)
+  const rootName = (root: number) => mode === 'degrees' ? degreeName(root) : noteName(root, tonic)
+  const cell = (root: number, quality: Quality) => {
+    const label = chordLabel({ id: '', root, quality }, mode, tonic)
+    const diatonic = scaleQualities[scaleRoots.indexOf(root)] === quality || (root === 7 && quality === 'dominant')
+    return <td key={root + quality}>
+      <button disabled={disabled} className={diatonic ? 'is-diatonic' : undefined}
+        aria-current={last?.root === root && last.quality === quality ? 'true' : undefined}
+        aria-label={`${adding ? 'Play and add' : 'Play'} ${label}`} onClick={() => onPlay(root, quality)}>{label}</button>
+    </td>
+  }
+  return <table className="tx-grid">
+    <thead><tr><th scope="col">{wide ? 'Quality' : 'Root'}</th>
+      {wide ? gridRoots.map(root => <th scope="col" key={root}>{rootName(root)}</th>)
+        : gridQualities.map(q => <th scope="col" key={q.id}>{q.label}</th>)}
+    </tr></thead>
+    <tbody>{wide
+      ? gridQualities.map(q => <tr key={q.id}><th scope="row">{q.label}</th>{gridRoots.map(root => cell(root, q.id))}</tr>)
+      : KEYS.map((_, root) => <tr key={root}><th scope="row">{rootName(root)}</th>{gridQualities.map(q => cell(root, q.id))}</tr>)}
+    </tbody>
+  </table>
+}
 
 const DRAFT_WARNING = 'Finish the bar text or discard the unfinished edit first. Your last valid chart is unchanged.'
 /** Melody coverage includes bars crossed by one sustained note. */
@@ -76,6 +120,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
   const [recordingNotice, setRecordingNotice] = useState('')
+  const [lastAudition, setLastAudition] = useState<{ tonic: number, chord: Chord }>()
+  const [collapsed, setCollapsed] = useState(false)
   const [audioError, setAudioError] = useState('')
   const [takeFailed, setTakeFailed] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -236,11 +282,30 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     else sequencer.current?.pause()
   }
 
+  const audition = (value: Chord) => {
+    if (playback.playing || recording) return
+    setLastAudition({ tonic: auditionKey, chord: value })
+    player.current ??= new ChordPlayer()
+    setAudioError('')
+    void player.current.play(chordMidi(value, auditionKey)).catch(error => setAudioError(error instanceof Error ? error.message : 'Audio could not play. Try again.'))
+  }
+
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!active || !chart || recording || importing || event.defaultPrevented || event.isComposing ||
-        event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    if (!active || recording || importing || event.defaultPrevented || event.isComposing ||
+        event.ctrlKey || event.metaKey || event.altKey) return
     const target = event.target instanceof HTMLElement ? event.target : null
     if (target?.isContentEditable || target?.closest('textarea, select, input:not([type=range]):not([type=checkbox])')) return
+    const digit = /^Digit[1-7]$/.test(event.code) ? event.code.slice(-1) : event.key
+    if (/^[1-7]$/.test(digit) && !playback.playing && !target?.closest('input')) {
+      event.preventDefault()
+      if (event.repeat) return
+      const index = Number(digit) - 1
+      const normal = scaleQualities[index]
+      const alternate = normal === 'major' ? 'minor' : 'major'
+      audition({ id: '', root: scaleRoots[index], quality: event.shiftKey ? alternate : normal })
+      return
+    }
+    if (!chart || event.shiftKey) return
     const space = event.key === ' ' || event.code === 'Space'
     const cycle = chart.timing && event.key === '`'
     if (!space && !cycle && event.key.toLowerCase() !== 'c') return
@@ -363,12 +428,6 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         return next
       }),
     }))
-  }
-  const audition = (value: Chord) => {
-    if (playback.playing || recording) return
-    player.current ??= new ChordPlayer()
-    setAudioError('')
-    void player.current.play(chordMidi(value, auditionKey)).catch(error => setAudioError(error instanceof Error ? error.message : 'Audio could not play. Try again.'))
   }
   const addChord = (root: number, quality: Quality) => {
     if (playback.playing || recording) return
@@ -562,10 +621,26 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         </RecordingDialog>}
       </section>
     </> : <div className="tx-welcome"><h2>Start with a song title</h2><p>Create a transcription above, or audition chords below.</p></div>}
-    <section className="tx-audition" aria-label="Chord audition grid"><div className="tx-grid-heading"><div><h2>Find a chord</h2><p>{playback.playing ? 'Click a bar to jump. Stop to audition or edit chords.' : hints ? 'Audition only. Try a chord without changing the chart.' : bar ? `Editing bar ${visibleBars.indexOf(bar) + 1}: each chord you play is also added.` : 'Audition only. Select a bar to add chords as you play.'}</p></div><button onClick={stopPlayback}>Stop sound</button></div>
+    <section className="tx-audition" aria-label="Chord audition grid">
+      <div className="tx-grid-heading">
+        <div><h2>Find a chord</h2>
+          <p>{playback.playing ? 'Stop playback to audition chords.' : hints ? 'Audition only.' : bar
+            ? `Click to add to bar ${visibleBars.indexOf(bar) + 1}.` : 'Audition only. Select a bar to add chords.'}</p>
+        </div>
+        <button onClick={stopPlayback}>Stop sound</button>
+        <button className="tx-grid-toggle" aria-expanded={!collapsed} aria-controls="tx-chords"
+          onClick={() => setCollapsed(!collapsed)}>{collapsed ? 'Show chords' : 'Hide chords'}</button>
+      </div>
       {audioError && <p role="alert" className="tx-notice">{audioError}</p>}
-      <div className="tx-grid-scroll"><table className="tx-grid"><thead><tr><th scope="col">Root</th>{QUALITIES.map(q => <th scope="col" key={q.id}>{q.label}</th>)}</tr></thead><tbody>{KEYS.map((_, root) => <tr key={root}><th scope="row">{mode === 'degrees' ? degreeName(root) : noteName(root, auditionKey)}</th>{QUALITIES.map(q => { const value = { id: '', root, quality: q.id }; return <td key={q.id}><button disabled={playback.playing || recording} aria-label={`${bar && !hints ? 'Play and add' : 'Play'} ${chordLabel(value, mode, auditionKey)}`} onClick={() => addChord(root, q.id)}>{chordLabel(value, mode, auditionKey)}</button></td> })}</tr>)}</tbody></table></div>
-      <p className="tx-footnote">Grid chords use root position. Audio follows {KEYS[auditionKey]} major.{!chart?.timing && ' Play your reference track separately.'}</p>
+      <div id="tx-chords" className={collapsed ? 'is-collapsed' : undefined}>
+        <div className="tx-grid-scroll">
+          <AuditionGrid mode={mode} tonic={auditionKey} adding={Boolean(bar && !hints)} disabled={playback.playing || recording}
+            last={lastAudition?.tonic === auditionKey ? lastAudition.chord : undefined} onPlay={addChord} />
+        </div>
+        <p className="tx-footnote">Root position · {KEYS[auditionKey]} major · In-key chords are shaded.
+          <span> Preview with 1–7 · Shift for alternate quality</span>
+          {!chart?.timing && ' Play your reference track separately.'}</p>
+      </div>
     </section>
   </main>
 }
