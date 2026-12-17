@@ -128,9 +128,16 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const fileInput = useRef<HTMLInputElement>(null)
   const barButtons = useRef(new Map<string, HTMLButtonElement>())
   const returnFocus = useRef<string | null>(null)
+  const scrollOnTab = useRef(false)
   // A stable ref runs only when the inline field mounts, never on text updates.
   const focusEditor = useCallback((element: HTMLTextAreaElement | null) => {
-    if (element) { element.focus({ preventScroll: true }); element.select() }
+    if (!element) return
+    element.focus({ preventScroll: true })
+    element.select()
+    if (scrollOnTab.current) {
+      scrollOnTab.current = false
+      element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    }
   }, [])
   const [showCorrections, setShowCorrections] = useState(false)
   const chart = charts.find(item => item.id === chartId)
@@ -547,6 +554,15 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               <textarea ref={focusEditor} aria-label="Bar chord text" aria-describedby={`tx-inline-help${draftError ? ' tx-text-error' : ''}`} aria-invalid={Boolean(draftError)}
                 value={draft ?? (item.keyOffset === undefined ? '' : `1=${KEYS[(chart.sourceKey + item.keyOffset) % 12]} `) + barText(item)} onInput={event => editBarText(event.currentTarget.value)} rows={1} maxLength={4096} spellCheck={false} autoCapitalize="off" autoCorrect="off"
                 placeholder="1 . 5/7 6m" onKeyDown={event => {
+                  if (event.nativeEvent.isComposing) return
+                  if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+                    const next = visibleBars[index + (event.shiftKey ? -1 : 1)]
+                    if (!next || draftError) return
+                    event.preventDefault()
+                    scrollOnTab.current = true
+                    chooseBar(next.id, true)
+                    return
+                  }
                   if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Escape') { event.preventDefault(); chooseBar(null) }
                 }} />
             </div>
@@ -558,7 +574,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={event => clickBar(item, index, event.detail)}>
               {renderEntries(item, index)}
             </button>)}</div>
-        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with 1=Eb to change key from this bar. A dot holds the previous chord. Enter to finish.</p>
+        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with 1=Eb to change key from this bar. A dot holds the previous chord. Tab moves forward, Shift+Tab moves back. Enter to finish.</p>
         {draftError && <p id="tx-text-error" className="tx-text-error" role="alert">{draftError} Last valid bar unchanged.<button onClick={clearDraft}>Discard unfinished edit</button></p>}
       </section>
     </> : <div className="tx-welcome"><h2>Start with a song title</h2><p>Create a transcription above, or audition chords below.</p></div>}

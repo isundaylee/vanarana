@@ -1007,3 +1007,64 @@ test('typing a key alone retains chords and a combined edit accepts sharps and r
     assert.equal(bar().chords.length, 3)
   } finally { await editor.close() }
 })
+
+test('Tab and Shift+Tab select the full adjacent bar and follow automatic chart growth', async () => {
+  const chart = createChart('Continuous entry')
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, click, enter, window, saved } = editor
+  const tab = async (shiftKey = false) => {
+    const event = new window.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
+    await act(async () => { byLabel('Bar chord text').dispatchEvent(event) })
+    return event.defaultPrevented
+  }
+  const check = (n, text) => {
+    const field = byLabel('Bar chord text')
+    assert.equal(document.activeElement, field)
+    assert.equal(field.closest('.tx-bar'), byLabel(`Bar ${n} editor`))
+    assert.equal(field.value, text)
+    assert.deepEqual([field.selectionStart, field.selectionEnd], [0, text.length])
+  }
+  try {
+    await click(byLabel('Select bar 1'))
+    assert.equal(await tab(true), false)
+    for (let n = 1; n <= 8; n++) {
+      await enter('6m 5/7')
+      assert.equal(await tab(), true)
+      check(n + 1, '')
+    }
+    await tab(true)
+    check(8, '6m 5/7')
+    await enter('4')
+    await tab()
+    check(9, '')
+    assert.equal(saved()[0].bars[7].chords.length, 1)
+    assert.equal(saved()[0].bars[7].chords[0].root, 5)
+  } finally { await editor.close() }
+})
+
+test('Tab keeps reviewed charts in edit mode and leaves incomplete drafts untouched', async () => {
+  const chart = createChart('Review')
+  chart.bars[3].originalText = '4'
+  chart.bars[3].keyOffset = 3
+  chart.bars[3].chords = [{ id: 'revised', root: 7, quality: 'dominant' }]
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, click, enter, window } = editor
+  const tab = async () => {
+    const event = new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    await act(async () => { byLabel('Bar chord text').dispatchEvent(event) })
+    return event.defaultPrevented
+  }
+  try {
+    await click(byLabel('Select bar 3'))
+    await click(document.querySelector('.tx-edit-chart'))
+    await enter('5/')
+    assert.equal(await tab(), false)
+    assert.equal(byLabel('Bar chord text').value, '5/')
+    await enter('5/7')
+    assert.equal(await tab(), true)
+    const field = byLabel('Bar chord text')
+    assert.equal(field.value, '1=Eb 57')
+    assert.deepEqual([field.selectionStart, field.selectionEnd], [0, field.value.length])
+    assert.equal(await tab(), false)
+  } finally { await editor.close() }
+})
