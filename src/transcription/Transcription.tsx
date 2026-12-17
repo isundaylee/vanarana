@@ -276,7 +276,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     const space = event.key === ' ' || event.code === 'Space'
     const cycle = chart.timing && event.key === '`'
     if (!space && !cycle && event.key.toLowerCase() !== 'c') return
-    if (space && target?.closest('a, input[type=checkbox], button:not(.tx-play):not(.tx-bar)')) return
+    if (space && target?.closest('a, input[type=checkbox], button') &&
+        !target.closest('.tx-play, .tx-bar, .tx-mix button')) return
     event.preventDefault()
     if (event.repeat) return
     if (space) togglePlayback()

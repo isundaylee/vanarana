@@ -882,6 +882,26 @@ test('C toggles the metronome once per press and shortcuts leave text editing al
   } finally { await editor.close() }
 })
 
+test('Space controls playback while either mute button has focus', async t => {
+  const chart = createChart('Mixer shortcuts')
+  chart.timing = { version: 1, title: 'Study', duration: 8, end: 8,
+    bars: chart.bars.map((bar, i) => ({ id: bar.id, start: i * 2 })) }
+  const editor = await mountAutoGrowthEditor([chart])
+  const play = t.mock.method(SynchronizedPlayer.prototype, 'play', async () => {})
+  try {
+    for (const label of ['Mute chords', 'Mute recording']) {
+      const button = editor.byLabel(label)
+      await editor.click(button)
+      button.focus()
+      const space = new editor.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+      await act(async () => document.activeElement.dispatchEvent(space))
+      assert.equal(space.defaultPrevented, true)
+      assert.equal(button.getAttribute('aria-pressed'), 'true')
+    }
+    assert.equal(play.mock.callCount(), 2)
+  } finally { await editor.close() }
+})
+
 test('backtick cycles recording, chords and both while preserving slider settings', async () => {
   const chart = createChart('Mixer')
   chart.timing = {version: 1, title: 'Study', duration: 8, end: 8, bars: chart.bars.map((bar,i) => ({id:bar.id, start:i*2}))}
