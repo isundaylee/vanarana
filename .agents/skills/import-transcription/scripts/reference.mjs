@@ -24,12 +24,14 @@ const unresolved = []
 const keys = barKeys(chart.bars, chart.sourceKey)
 const checks = []
 let sounding = []
+let dominant
 chart.bars.forEach((bar, i) => {
   const number = i + 1
   if (!Object.hasOwn(references, number)) throw Error('Missing review for bar ' + number)
   const text = references[number]
   if (text === null) {
     sounding = []
+    dominant = undefined
     if (challenge) checks.push({ number, slot: 0, slots: 1, label: '?', notes: sounding })
     unresolved.push(number)
     return
@@ -38,12 +40,16 @@ chart.bars.forEach((bar, i) => {
   try {
     const chords = parseBarText(text, true)
     chords.forEach((chord, slot) => {
-      if (!chord.hold) sounding = chordMidi(chord, keys[i])
-      const [root, third] = chordMidi({ ...chord, bass: undefined }, keys[i])
-      if (!challenge && ![3, 4].includes(third - root)) return // suspended chord
+      const tones = chordMidi({ ...chord, bass: undefined }, keys[i])
+      const [root, third] = tones
+      if (!chord.hold) {
+        sounding = chordMidi(chord, keys[i])
+        dominant = chord.quality.startsWith('dominant') ? tones : undefined
+      }
+      if (!challenge && !dominant && ![3, 4].includes(third - root)) return
       checks.push({
         number, slot, slots: chords.length, root, third,
-        notes: sounding, label: barText({ chords: [chord] }),
+        notes: sounding, dominant, label: barText({ chords: [chord] }),
       })
     })
     if (challenge) return

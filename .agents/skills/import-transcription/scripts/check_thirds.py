@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "imageio-ffmpeg"]
 # ///
-"""Review proposed chord tones and flag competing thirds. Called by reference.mjs with parsed chords."""
+"""Review proposed chord tones, competing thirds and dominant tensions. Called by reference.mjs with parsed chords."""
 import json
 import subprocess
 import sys
@@ -56,6 +56,40 @@ def evidence(check, start, end, windows):
           f"{' '.join(observations)} weak={weak}")
 
 
+TENSIONS = {1: "b9", 2: "9", 3: "#9", 6: "#11", 8: "b13", 9: "13"}
+
+
+def dominant_evidence(audio, start, end, tones):
+    """Check for tensions sounding together with the major third and minor seventh."""
+    root = tones[0]
+    declared = {(note - root) % 12 for note in tones}
+    width = min(.24, end - start)
+    # Cover the whole slot so a voicing arriving on the last beat still counts.
+    starts = np.linspace(start, end - width, 1 + int(np.ceil((end - start - width) / .12)))
+    frames = np.array([pitch_classes(spectrum_notes(audio, t, t + width)) for t in starts])
+    if not frames.any():
+        return "n/a", []
+    third = frames[:, (root + 4) % 12]
+    seventh = frames[:, (root + 10) % 12]
+    shell = (third >= .12) & (seventh >= .12)
+    evidence = []
+    review = []
+    for interval, name in TENSIONS.items():
+        pitch = (root + interval) % 12
+        strong = frames[:, pitch] >= .25
+        together = strong & shell
+        count = int(together.sum())
+        evidence.append(f"{name}({NAMES[pitch]})={count}/{strong.sum()}")
+        # Require evidence across time, not just one overlapping transient.
+        if count and interval not in declared:
+            hits = np.flatnonzero(together)
+            for run in np.split(hits, np.flatnonzero(np.diff(hits) > 1) + 1):
+                if len(starts) == 1 or starts[run[-1]] - starts[run[0]] >= width / 2:
+                    review.append(f"{name}@{starts[run[0]]:.2f}s")
+                    break
+    return " ".join(evidence), review
+
+
 def audit(audio, timing, checks, challenge):
     if challenge:
         print("Bar.slot seconds draft | early/middle/late: lowest strong note + unexplained pitch classes | weak draft tones")
@@ -74,6 +108,11 @@ def audit(audio, timing, checks, challenge):
             mid = (a + b) / 2
             middle = spectrum_notes(audio, mid - width / 2, mid + width / 2)
             evidence(check, a, b, (first, middle, last))
+        if "dominant" in check:
+            detail, review = dominant_evidence(audio, a, b, check["dominant"])
+            if challenge or review:
+                print(f"Dominant {n}.{slot+1} ({check['label']}) {detail}"
+                      + (" review " + ", ".join(review) if review else ""))
         if "third" not in check or check["third"] - check["root"] not in (3, 4):
             continue
         candidates += 1
