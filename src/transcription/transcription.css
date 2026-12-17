@@ -11,7 +11,15 @@
 .content.transcription { padding-top: 20px; }
 .tx-header { display: flex; gap: 10px; align-items: center; }
 .tx-header h1 { margin: 0 auto 0 0; font-size: 34px; letter-spacing: -1px; }
-.tx-header select { width: min(38%, 360px); min-width: 0; }
+.tx-header :is(select, button) { height: 44px; }
+.transcription .tx-header select {
+  -webkit-appearance: none; appearance: none;
+  width: min(38%, 360px); min-width: 0; padding: 0 34px 0 12px; text-overflow: ellipsis;
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23282823' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+}
+@media (forced-colors: active) {
+  .transcription .tx-header select { appearance: auto; background-image: none; }
+}
 .tx-header button { white-space: nowrap; }
 .tx-header button[aria-expanded=true] { background: var(--green-soft); color: var(--green); }
 .tx-library:not([hidden]) { margin: 14px 0 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
@@ -58,7 +66,7 @@
 @media (max-width: 760px) {
   .tx-header { flex-wrap: wrap; }
   .tx-header h1 { width: 100%; font-size: 28px; }
-  .tx-header select { flex: 1; font-size: 16px; }
+  .transcription .tx-header select { flex: 1; font-size: 16px; }
   .tx-create { flex-basis: 100%; }
   .tx-chart, .tx-audition { padding: 14px; }
   .tx-bars { grid-template-columns: repeat(4, minmax(0, 1fr)); }.transcription .tx-bar { font-size: 16px; padding: 9px 10px; }
