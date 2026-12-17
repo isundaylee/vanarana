@@ -699,3 +699,12 @@ test('enabling the metronome mid-bar joins the original clock on the next downbe
   assert.equal(sources[0].starts[0].when, 2)
   assert.equal(sources[0].frequency.events[0][1], 1320)
 })
+
+test('piano quiz schedules the whole phrase together and cancels upcoming chords on replay', async t => {
+  const { player, sources } = setup(t)
+  await player.playPhrase([[53, 56, 61, 65], [46, 56, 62, 65], [51, 58, 63, 66]])
+  assert.deepEqual(sources.map(source => source.starts[0].when), [0, 0, 0, 0, 0.9, 0.9, 0.9, 0.9, 1.8, 1.8, 1.8, 1.8])
+  await player.playPhrase([[60]])
+  assert.ok(sources.slice(4, 12).every(source => source.stopped))
+  assert.equal(sources.at(-1).starts[0].when, 0)
+})

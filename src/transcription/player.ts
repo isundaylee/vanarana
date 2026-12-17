@@ -103,6 +103,20 @@ export class ChordPlayer {
     })
   }
 
+  /** Load all pitches together so the gaps between chords stay exact. */
+  async playPhrase(chords: number[][]): Promise<void> {
+    if (this.disposed) return
+    this.stop()
+    const needed = new Set(chords.flat().map(note => this.nearestSample(note)))
+    await this.activate(this.request, [...needed], context => {
+      const start = context.currentTime
+      chords.forEach((notes, index) => {
+        const duration = index === chords.length - 1 ? DURATION_SECONDS : 0.9
+        this.scheduleChord(notes, start + index * 0.9, duration, context.destination, 0)
+      })
+    })
+  }
+
   /** Activate synchronously, then preload the small piano bank before the chart clock starts. */
   async prepare(): Promise<void> {
     if (this.disposed) return
@@ -336,7 +350,7 @@ export class ChordPlayer {
     return context
   }
 
-  scheduleChord(notes: number[], when: number, duration: number, output: GainNode, elapsed: number): void {
+  scheduleChord(notes: number[], when: number, duration: number, output: AudioNode, elapsed: number): void {
     const context = this.getContext()
     for (const note of notes) {
       const sample = this.nearestSample(note)
