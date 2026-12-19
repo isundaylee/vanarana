@@ -1,3 +1,4 @@
+import { keyReviews } from './key-review.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -6,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = process.env.VANARANA_ROOT || fileURLToPath(new URL('../../../../', import.meta.url))
 const moduleUrl = file => pathToFileURL(resolve(root, 'src/transcription', file))
 const { unpack, pack } = await import(moduleUrl('package.ts'))
-const { parseBarText, barText, barVersions, barKeys, qualityDefinition } = await import(moduleUrl('model.ts'))
+const { KEYS, parseBarText, barText, barVersions, barKeys, qualityDefinition } = await import(moduleUrl('model.ts'))
 const challenge = process.argv[2] === '--challenge'
 const args = process.argv.slice(challenge ? 3 : 2)
 const [input, review, output] = args
@@ -23,6 +24,7 @@ const counts = { references: 0, unanswered: 0, missing: 0, correct: 0, minor: 0,
 const unresolved = []
 const keys = barKeys(chart.bars, chart.sourceKey)
 const checks = []
+const triads = chart.bars.map(() => [])
 let sounding = []
 let dominant
 chart.bars.forEach((bar, i) => {
@@ -30,6 +32,7 @@ chart.bars.forEach((bar, i) => {
   if (!Object.hasOwn(references, number)) throw Error('Missing review for bar ' + number)
   const text = references[number]
   if (text === null) {
+    triads[i] = null
     sounding = []
     dominant = undefined
     if (challenge) checks.push({ number, slot: 0, slots: 1, label: '?', notes: sounding })
@@ -45,6 +48,7 @@ chart.bars.forEach((bar, i) => {
       const root = (keys[i] + chord.root) % 12
       const third = !chord.hold && quality.third !== undefined ? root + quality.third : undefined
       if (!chord.hold) {
+        if (quality.fifth === 7 && [3, 4].includes(quality.third)) triads[i].push({ root, third: quality.third })
         // Audit all written tones, even when the piano omits one for clarity.
         const tones = quality.intervals.map(interval => root + interval)
         sounding = chord.bass === undefined ? tones : [...tones, keys[i] + chord.bass]
@@ -70,6 +74,9 @@ chart.bars.forEach((bar, i) => {
     for (const level of barVersions(bar).levels) counts[level]++
   } catch (error) { throw Error('Bar ' + number + ': ' + error.message) }
 })
+for (const { from, to, active, candidate } of keyReviews(triads, keys)) {
+  console.log(`Key review bars ${from}–${to}: compare 1=${KEYS[active]} with 1=${KEYS[candidate]} and its relative minor. Check entry and return.`)
+}
 if (checks.length) {
   const audit = fileURLToPath(new URL('./check_thirds.py', import.meta.url))
   execFileSync('uv', ['run', audit, resolve(input)], {
