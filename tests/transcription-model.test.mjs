@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  barVersions, playbackVersion, correctionLevel, originalChords, QUALITIES, KEYS, STORAGE_VERSION, MAX_IMPORT_CHARACTERS,
+  barVersions, chartVersions, playbackVersion, correctionLevel, originalChords, QUALITIES, KEYS, STORAGE_VERSION, MAX_IMPORT_CHARACTERS,
   MAX_CHARTS, MAX_BARS_PER_CHART, MAX_CHORDS_PER_BAR,
   MAX_MELODY_NOTES_PER_BAR, MAX_MELODY_DURATION_BEATS,
   makeId, createChart, degreeName, noteName, chordLabel, chordMidi,
@@ -423,6 +423,27 @@ test('chord construction replaces altered intervals, keeps suspensions and appli
   for (const [text, intervals] of Object.entries(expected)) {
     assert.deepEqual(chordMidi(parseBarText(text)[0], 0).map(n => n - 60), intervals, text)
   }
+})
+
+test('grade the harmony sustained on both sides without changing written slots', () => {
+  const grade = (answer, referenceText) => barVersions({ chords: parseBarText(answer), referenceText }).levels
+  assert.deepEqual(grade('6m . 1/5 .', '6m7 . 6m7/5 1'), ['minor', 'minor', 'major', 'minor'])
+  assert.deepEqual(grade('1/5 . .', '1/5 1 4'), ['correct', 'minor', 'major'])
+  assert.deepEqual(grade('1 1/5 1', '1 . .'), ['correct', 'minor', 'correct'])
+  assert.deepEqual(grade('1 . .', '4 . .'), ['major', 'major', 'major'])
+  assert.deepEqual(grade('1 ? .', '1 5 1'), ['correct', 'major', 'major'])
+  assert.deepEqual(grade('. .', '1 1'), ['major', 'major'])
+  assert.deepEqual(grade('1', '1 .'), ['correct', 'missing'])
+})
+
+test('holds cross bars and key changes at the original pitch and stop at empty bars', () => {
+  const bar = (answer, referenceText, keyOffset) => ({ chords: parseBarText(answer), referenceText, keyOffset })
+  const bars = [bar('5/7', '5'), bar('.', '.'), bar('. .', '1/3 .', 7), bar('', '1'), bar('.', '1')]
+  const versions = chartVersions(bars)
+  assert.deepEqual(versions.map(v => v.levels), [['minor'], ['minor'], ['correct', 'correct'], [], ['major']])
+  assert.equal(barText({ chords: versions[2].answer }), '. .')
+  assert.equal(barText({ chords: versions[2].reference }), '1/3 .')
+  assert.deepEqual(chartVersions([bar('1', undefined), bar('1', '.')])[1].levels, ['major'])
 })
 
 test('suspensions are minor differences unless the root or fifth also changes', () => {

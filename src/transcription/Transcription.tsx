@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
-import { barVersions, playbackVersion, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BAR_NOTE, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
+import { chartVersions, playbackVersion, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BAR_NOTE, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
 import type { Conflict, Choice } from './merge'
@@ -594,7 +594,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const metronome = chart && <button className="tx-toggle tx-metronome" aria-label="Metronome"
     aria-keyshortcuts="C" title="Toggle metronome (C)" aria-pressed={chart.metronome !== false}
     onClick={() => toggleMetronome(chart.metronome === false)}>Metronome</button>
-  const grades = bar && !draftError ? barVersions(bar).levels : []
+  const versions = chartVersions(visibleBars)
+  const grades = bar && !draftError ? versions[selectedIndex].levels : []
   const grade = grades.includes('major') ? 'major' : bar && ungraded(bar) ? 'ungraded' : grades.includes('minor') ? 'minor' : grades.includes('missing') ? 'missing' : grades[0]
   const gradeLabel = (level: string) => level === 'ungraded' ? 'Ungraded · No chord reference'
     : level === 'missing' ? 'Missing chord' : level === 'correct' ? 'Correct' : `${level} correction`
@@ -617,7 +618,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     return note && <span className="tx-note-preview" role="tooltip">{note}</span>
   }
   const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
-    const { answer, reference, hasExtra, levels } = barVersions(item)
+    const { answer, reference, hasExtra, levels } = versions[barIndex]
     const key = keys[barIndex]
     const shown = showCorrections ? reference : answer
     const missing = !showCorrections && levels.length > answer.length

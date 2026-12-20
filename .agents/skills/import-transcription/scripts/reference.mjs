@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = process.env.VANARANA_ROOT || fileURLToPath(new URL('../../../../', import.meta.url))
 const moduleUrl = file => pathToFileURL(resolve(root, 'src/transcription', file))
 const { unpack, pack } = await import(moduleUrl('package.ts'))
-const { KEYS, parseBarText, barText, barVersions, barKeys, qualityDefinition } = await import(moduleUrl('model.ts'))
+const { KEYS, parseBarText, barText, chartVersions, barKeys, qualityDefinition } = await import(moduleUrl('model.ts'))
 const challenge = process.argv[2] === '--challenge'
 const args = process.argv.slice(challenge ? 3 : 2)
 const [input, review, output] = args
@@ -71,7 +71,6 @@ chart.bars.forEach((bar, i) => {
     bar.referenceText = barText({ chords })
     counts.references++
     if (!bar.chords.length) counts.unanswered++
-    for (const level of barVersions(bar).levels) counts[level]++
   } catch (error) { throw Error('Bar ' + number + ': ' + error.message) }
 })
 for (const { from, to, active, candidate } of keyReviews(triads, keys)) {
@@ -84,6 +83,9 @@ if (checks.length) {
   })
 }
 if (!challenge) {
+  chartVersions(chart.bars).forEach(({ levels }, i) => {
+    if (references[i + 1] !== null) for (const level of levels) counts[level]++
+  })
   writeFileSync(output, pack(chart, audio), { flag: 'wx' })
   console.log(chart.name, counts, 'Unresolved (left unchanged):', unresolved.join(', ') || 'none')
 }

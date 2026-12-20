@@ -215,19 +215,54 @@ export function correctionLevel(original: Chord | undefined, current: Chord | un
   if (a.identity !== b.identity || (original.bass ?? original.root) !== (current.bass ?? current.root)) return 'minor'
 }
 
-/** Old reviews store the correction in chords. Practice charts keep the reference separate. */
-export function barVersions(bar: Bar) {
-  const practice = bar.referenceText !== undefined
-  const answer = bar.originalText === undefined ? bar.chords : originalChords(bar.originalText)
-  const reference = bar.referenceText === undefined ? bar.chords : originalChords(bar.referenceText)
-  const graded = practice ? answer.length > 0 : bar.originalText !== undefined || answer.some(c => c.unknown)
-  const hasExtra = graded && answer.length > reference.length
-  const levels = !graded ? [] : hasExtra ? answer.map(() => 'major' as const)
-    : reference.map((chord, i) => {
-      if (!answer[i]) return 'missing' as const
-      return correctionLevel(answer[i], chord) ?? (practice ? 'correct' : undefined)
+// Track each side independently. Offsets from the opening key keep a sustained
+// pitch fixed even when the next bar uses different scale degrees.
+function holdResolver() {
+  let sounding: Chord | undefined
+  return (chords: Chord[], offset: number) => {
+    if (!chords.length) sounding = undefined
+    return chords.map(chord => {
+      if (chord.hold) return sounding
+      if (chord.unknown) sounding = undefined
+      else sounding = offset === 0 ? chord : {
+        ...chord, root: (chord.root + offset) % 12,
+        bass: chord.bass === undefined ? undefined : (chord.bass + offset) % 12,
+      }
+      return sounding
     })
-  return { answer, reference, hasExtra, levels }
+  }
+}
+
+/** Old reviews store the correction in chords. Practice charts keep the reference separate. */
+export function chartVersions(bars: Bar[]) {
+  const resolveAnswer = holdResolver()
+  const resolveReference = holdResolver()
+  const practiceChart = bars.some(bar => bar.referenceText !== undefined)
+  let offset = 0
+  return bars.map(bar => {
+    offset = bar.keyOffset ?? offset
+    const practice = bar.referenceText !== undefined
+    const answer = bar.originalText === undefined ? bar.chords : originalChords(bar.originalText)
+    const reference = bar.referenceText === undefined ? bar.chords : originalChords(bar.referenceText)
+    const graded = practice ? answer.length > 0 : bar.originalText !== undefined
+    const hasExtra = graded && answer.length > reference.length
+    const actual = resolveAnswer(answer, offset)
+    // An ungraded practice bar cannot supply a reference from the learner's answer.
+    const ungraded = practiceChart && !practice && bar.originalText === undefined
+    const expected = resolveReference(ungraded ? [] : reference, offset)
+    const levels = !graded
+      ? answer.some(c => c.unknown) ? answer.map(c => c.unknown ? 'major' as const : undefined) : []
+      : hasExtra ? answer.map(() => 'major' as const)
+      : reference.map((_, i) => {
+        if (!answer[i]) return 'missing' as const
+        return correctionLevel(actual[i], expected[i]) ?? (practice ? 'correct' : undefined)
+      })
+    return { answer, reference, hasExtra, levels }
+  })
+}
+
+export function barVersions(bar: Bar) {
+  return chartVersions([bar])[0]
 }
 
 export function playbackVersion(chart: Chart, reveal: boolean): Chart {
