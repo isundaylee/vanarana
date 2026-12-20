@@ -605,6 +605,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   ].filter(Boolean).join('\n\n')
   const noteProps = (item: Bar) => {
     const note = visibleNote(item)
+    if (!note && item.referenceNote) {
+      const hint = 'Turn on Show corrections to read the analysis.'
+      return { 'data-has-note': 'hidden', 'aria-description': hint, title: hint }
+    }
     if (!note) return {}
     return {
       'data-has-note': true,
@@ -746,9 +750,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
                   if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Escape') { event.preventDefault(); chooseBar(null) }
                 }} />
             </div>
-          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow} {...noteProps(item)}
+          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
               title={visibleNote(item) ? undefined : `Bar ${index + 1} · Double-click to edit`}
+              {...noteProps(item)}
               onDoubleClick={() => chooseBar(item.id, true)}
               onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); chooseBar(item.id, true) } }}
               aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={event => clickBar(item, index, event.detail)}>
