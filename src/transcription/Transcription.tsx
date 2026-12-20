@@ -9,6 +9,7 @@ import { SynchronizedPlayer } from './synchronized'
 import RecordingControls from './RecordingControls'
 import './transcription.css'
 
+const chartNames = new Intl.Collator(undefined, { numeric: true, sensitivity: 'accent' })
 const scaleRoots = [0, 2, 4, 5, 7, 9, 11]
 const gridRoots = [...scaleRoots, 1, 3, 6, 8, 10]
 const scaleQualities: Quality[] = ['major', 'minor', 'minor', 'major', 'major', 'minor', 'half-diminished']
@@ -195,6 +196,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   }, [])
   const [showCorrections, setShowCorrections] = useState(false)
   const chart = charts.find(item => item.id === chartId)
+  const sortedCharts = [...charts].sort((a, b) => chartNames.compare(a.name, b.name))
   const reviewed = chart?.bars.some(item => item.originalText !== undefined || item.referenceText !== undefined)
   const hasAnalysis = chart?.bars.some(item => item.referenceNote)
   const practice = chart?.bars.some(item => item.referenceText !== undefined)
@@ -518,10 +520,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const deleteChart = () => {
     if (!chart || !canLeaveDraft()) return
     if (!window.confirm(`Delete “${chart.name}” ${chart.timing ? 'and its audio and timing map ' : ''}from the server? This cannot be undone.`)) return
-    const index = charts.indexOf(chart)
+    const index = sortedCharts.indexOf(chart)
     const remaining = charts.filter(item => item.id !== chart.id)
     if (!commitCharts(remaining)) return
-    chooseChart(remaining[index]?.id ?? remaining[index - 1]?.id ?? '')
+    chooseChart(sortedCharts[index + 1]?.id ?? sortedCharts[index - 1]?.id ?? '')
     setMessage('')
     setAudioError('')
   }
@@ -669,7 +671,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       <h1>Transcription</h1>
       {chart && <>
         <select aria-label="Transcriptions" value={chartId} onChange={event => chooseChart(event.target.value)}>
-          {charts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {sortedCharts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
         <button aria-expanded={libraryOpen} aria-controls="tx-library"
           onClick={() => setLibraryOpen(!libraryOpen)}>Library</button>

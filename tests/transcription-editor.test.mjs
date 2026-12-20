@@ -1258,6 +1258,21 @@ test('empty practice bars hide the answer, grade as typed and retain the attempt
   } finally { await editor.close() }
 })
 
+test('the transcription picker sorts names naturally and keeps the selected chart', async () => {
+  const charts = ['Study 2', 'Andante', 'study 10'].map(name => createChart(name))
+  const editor = await mountAutoGrowthEditor(charts)
+  try {
+    const picker = editor.byLabel('Transcriptions')
+    assert.deepEqual([...picker.options].map(option => option.text), ['Andante', 'Study 2', 'study 10'])
+    assert.equal(picker.value, charts[0].id)
+    assert.equal(editor.writes.length, 0)
+    editor.window.confirm = () => true
+    await editor.click(document.querySelector('.tx-delete'))
+    assert.equal(picker.value, charts[2].id)
+    assert.deepEqual(editor.saved().map(chart => chart.id), [charts[1].id, charts[2].id])
+  } finally { await editor.close() }
+})
+
 test('song links survive refresh and follow direct links without writing the library', async () => {
   const charts = [createChart('First'), createChart('Second')]
   const editor = await mountAutoGrowthEditor(charts)
