@@ -82,7 +82,7 @@ function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   let empty = 0
   for (let index = end - 1; index >= 0; index--) {
     const bar = chart.bars[index]
-    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.note || bar.referenceNote || bar.section || bar.time) break
+    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.note || bar.referenceNote || bar.gradeOverrides?.length || bar.section || bar.time) break
     empty++
   }
   const protectedIndex = chart.bars.findIndex(bar => bar.id === protectedId)
@@ -599,8 +599,22 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const grade = grades.includes('major') ? 'major' : bar && ungraded(bar) ? 'ungraded' : grades.includes('minor') ? 'minor' : grades.includes('missing') ? 'missing' : grades[0]
   const gradeLabel = (level: string) => level === 'ungraded' ? 'Ungraded · No chord reference'
     : level === 'missing' ? 'Missing chord' : level === 'correct' ? 'Correct' : `${level} correction`
+  const reviewNotes = new Map<string, string[]>()
+  versions.forEach(({ overrides, automatic }, index) => {
+    if (!overrides.size) return
+    const notes = Array.from(overrides, ([i, review]) => {
+      const grade = review.level === 'minor' ? 'partial credit' : gradeLabel(review.level)
+      const detail = showCorrections
+        ? [`Automatic grade · ${automatic[i] ?? 'correct'}`, review.reason].filter(Boolean).join(' — ')
+        : 'Turn on Show corrections for details.'
+      return `Slot ${review.slot} · Reviewed · ${grade}\n${detail}`
+    })
+    reviewNotes.set(visibleBars[index].id, notes)
+  })
+  const selectedReviews = bar && reviewNotes.get(bar.id)
   const visibleNote = (item: Bar) => [
     item.note && `My note · ${item.note}`,
+    ...(reviewNotes.get(item.id) ?? []),
     showCorrections && item.referenceNote && `Analysis · ${item.referenceNote}`,
   ].filter(Boolean).join('\n\n')
   const noteProps = (item: Bar) => {
@@ -622,7 +636,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     return note && <span className="tx-note-preview" role="tooltip">{note}</span>
   }
   const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
-    const { answer, reference, hasExtra, levels } = versions[barIndex]
+    const { answer, reference, hasExtra, levels, overrides } = versions[barIndex]
     const key = keys[barIndex]
     const shown = showCorrections ? reference : answer
     const missing = !showCorrections && levels.length > answer.length
@@ -635,7 +649,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         return <span key={item.chords[index]?.id ?? index} className={playback.chordId === (item.chords[index]?.id ?? `${item.id}-original-${index}`) ? 'is-sounding' : ''}>
           {index > 0 && ' '}
           {showCorrections && (level === 'minor' || level === 'major') && prior && !value.unknown && !hasExtra && <del>{chordLabel(prior, mode, key)} </del>}
-          <span title={value.unknown ? 'Unknown chord' : level && gradeLabel(level)} className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
+          <span data-reviewed={overrides.has(index) || undefined}
+            title={value.unknown ? 'Unknown chord' : level && gradeLabel(level)}
+            className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
         </span>
       }) : !missing && <span className={hasExtra ? 'tx-major' : ungraded(item) ? 'tx-blank tx-ungraded' : 'tx-blank'}
         title={ungraded(item) ? gradeLabel('ungraded') : undefined}>—</span>}
@@ -703,8 +719,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         <div className="tx-chart-info">
           <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
           {bar && <>
-            <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : showCorrections && bar.referenceNote ? 'Notes' : 'Add note'}</button>
+            <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : selectedReviews || (showCorrections && bar.referenceNote) ? 'Notes' : 'Add note'}</button>
             <div key={bar.id} id="tx-bar-note" popover="auto">
+              {selectedReviews?.map(text => <p key={text} className="tx-reviewed-note">{text}</p>)}
               {showCorrections && bar.referenceNote && <p><strong>Analysis</strong> · {bar.referenceNote}</p>}
               <label>Bar {selectedIndex + 1} · My note
                 <textarea rows={3} maxLength={MAX_BAR_NOTE} value={bar.note ?? ''} placeholder="Add a short listening cue"

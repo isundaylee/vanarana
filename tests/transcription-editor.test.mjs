@@ -1328,3 +1328,27 @@ test('explicit unknowns stay red across reload and reveal, even without a refere
     assert.equal(editor.saved()[0].bars[0].chords[1].unknown, true)
   } finally { await editor.close() }
 })
+
+test('reviewed grades mark only matching slots and hide the reason until correction reveal', async () => {
+  const chart = createChart('Reviewed grade')
+  const bar = chart.bars[0]
+  bar.chords = parseBarText('2m b2aug', true)
+  bar.referenceText = '2m7 2mM7/#1'
+  bar.gradeOverrides = [{slot: 2, answer: 'b2aug', reference: '2mM7/#1', level: 'minor', reason: 'Shared descending bass.'}]
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    const first = () => editor.byLabel('Select bar 1')
+    const mark = () => first().querySelector('[data-reviewed]')
+    assert.equal(first().querySelectorAll('[data-reviewed]').length, 1)
+    assert.equal(mark().textContent, 'b2aug')
+    assert.ok(mark().classList.contains('tx-minor'))
+    assert.match(first().getAttribute('aria-description'), /Slot 2 · Reviewed · partial credit/)
+    await editor.click(first())
+    assert.doesNotMatch(document.querySelector('.tx-chart').innerHTML, /Shared descending bass|2mM7|Automatic grade/)
+    await editor.click(document.querySelector('.tx-review'))
+    assert.equal(mark().textContent, '2mM7/#1')
+    assert.match(first().getAttribute('aria-description'), /Automatic grade · major.*Shared descending bass/)
+    assert.match(document.querySelector('#tx-bar-note').textContent, /Shared descending bass/)
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})
