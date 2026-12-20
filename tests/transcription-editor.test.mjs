@@ -1450,3 +1450,25 @@ test('opening and inherited time signatures can be changed, reset and removed wi
     assert.deepEqual(saved()[0].bars[0].chords, song.bars[0].chords)
   } finally { await editor.close() }
 })
+
+test('partial credit distinguishes bass mistakes before and after revealing corrections', async () => {
+  const chart = createChart('Bass hints')
+  chart.bars[0].chords = parseBarText('4 4/6 .')
+  chart.bars[0].referenceText = '4maj7 4maj7/6 4'
+  chart.bars[0].note = 'Listen again'
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    const first = () => editor.byLabel('Select bar 1')
+    const marked = () => first().querySelector('[data-bass-warning]')
+    assert.equal(first().querySelectorAll('.tx-minor').length, 3)
+    assert.equal(first().querySelectorAll('[data-bass-warning]').length, 1)
+    assert.equal(marked().textContent, '.')
+    assert.match(marked().title, /bass note/)
+    assert.match(first().getAttribute('aria-description'), /bass in slot 3.*Listen again/)
+    assert.doesNotMatch(first().innerHTML, /4maj7/)
+    await editor.click(document.querySelector('.tx-review'))
+    assert.equal(marked().textContent, '4')
+    assert.equal(first().querySelectorAll('.tx-minor').length, 3)
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})

@@ -601,3 +601,21 @@ test('adding a dominant seventh is major while omitting it earns partial credit'
   assert.deepEqual(reviewed.automatic, ['major'])
   assert.deepEqual(reviewed.levels, ['minor'])
 })
+
+test('bass warnings use sounding bass after holds, key changes and reviewed grades', () => {
+  const bar = (answer, referenceText) => ({ chords: parseBarText(answer), referenceText })
+  const versions = chartVersions([
+    bar('1/5 .', '1/5 1'),
+    { ...bar('. .', '4/1 4'), keyOffset: 7 },
+    bar('4 4/6 4/1 4 4 ?', '4maj7 4maj7/6 4/6 4/6 5 4'),
+  ])
+  assert.deepEqual(versions[0].bassWarnings, [false, true])
+  assert.deepEqual(versions[1].bassWarnings, [false, true])
+  assert.deepEqual(versions[2].bassWarnings, [false, false, true, true, false, false])
+  const reviewed = barVersions({ ...bar('1 1 1/5', '6m 6m/1 1'), gradeOverrides: [
+    {slot: 1, answer: '1', reference: '6m', level: 'minor'},
+    {slot: 2, answer: '1', reference: '6m/1', level: 'minor'},
+    {slot: 3, answer: '1/5', reference: '1', level: 'correct'},
+  ] })
+  assert.deepEqual(reviewed.bassWarnings, [true, false, false])
+})

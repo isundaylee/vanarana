@@ -246,6 +246,10 @@ export function originalChords(text: string) {
   return parseBarText(text, true, () => '')
 }
 
+function bassPitch(chord: Chord) {
+  return chord.bass ?? chord.root
+}
+
 /** Compare the learner answer first and the reference second. */
 export function correctionLevel(original: Chord | undefined, current: Chord | undefined) {
   if (!original || !current || original.unknown || current.unknown || original.hold !== current.hold) return 'major'
@@ -258,7 +262,7 @@ export function correctionLevel(original: Chord | undefined, current: Chord | un
   if (original.root !== current.root || thirdConflict || addedDominantSeventh ||
       (a.fifth !== undefined && b.fifth !== undefined && a.fifth !== b.fifth) ||
       (a.seventh !== undefined && b.seventh !== undefined && a.seventh !== b.seventh)) return 'major'
-  if (a.identity !== b.identity || (original.bass ?? original.root) !== (current.bass ?? current.root)) return 'minor'
+  if (a.identity !== b.identity || bassPitch(original) !== bassPitch(current)) return 'minor'
 }
 
 function offsetChord(chord: Chord, offset: number): Chord {
@@ -334,7 +338,10 @@ export function chartVersions(bars: Bar[]) {
       }
     }
     const levels = overrides.size ? automatic.map((level, i) => overrides.get(i)?.level ?? level) : automatic
-    return { answer, reference, hasExtra, levels, automatic, overrides, holdHints }
+    // Only distinguish bass mistakes within partial credit, after resolving holds and reviews.
+    const bassWarnings = levels.map((level, i) =>
+      level === 'minor' && bassPitch(actual[i]!) !== bassPitch(expected[i]!))
+    return { answer, reference, hasExtra, levels, automatic, overrides, holdHints, bassWarnings }
   })
 }
 

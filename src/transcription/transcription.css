@@ -152,7 +152,8 @@
 .tx-chart .tx-missing[data-hold-hint] { min-width: 1.2em; text-align: center; border-color: #488479; background: #e7f5ef; color: #165745; }
 .tx-chart .tx-ungraded { background: #e3e5e7; color: #555d65; }
 .tx-chart .tx-bar-entries .tx-correct { background: #d8efdd; color: #165634; }
-.tx-chart .tx-minor { color: #704509; background: #ffedbe; border-bottom: 2px dotted; }
+.tx-chart .tx-minor { color: #704509; background: #fff3d6; border-bottom: 2px dotted #b58a40; }
+.tx-chart .tx-minor[data-bass-warning] { color: #793709; background: #ffdbac; border-bottom: 2px solid #b6500d; }
 .tx-chart .tx-major { color: #872735; background: #ffdedf; border-bottom: 2px solid; }
 .tx-chart-info { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 32px; margin-bottom: 4px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .tx-chart-info .tx-save-status { margin: 0; }
