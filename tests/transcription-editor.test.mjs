@@ -1389,3 +1389,21 @@ test('skippable bars show their origin and keep their own hidden reference and b
     assert.equal(editor.writes.length, 0)
   } finally { await editor.close() }
 })
+
+test('a dashed hold hint distinguishes repeatable omissions without revealing or filling them', async () => {
+  const chart = createChart('Hold hint')
+  chart.bars[0].referenceText = '4 4maj7 5'
+  chart.bars[0].chords = parseBarText('4')
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    const bar = () => editor.byLabel('Select bar 1')
+    const missing = () => [...bar().querySelectorAll('.tx-missing')].map(el => el.textContent)
+    assert.deepEqual(missing(), ['.', '?'])
+    assert.match(bar().querySelector('[data-hold-hint]').getAttribute('aria-label'), /Hold the last chord/)
+    assert.doesNotMatch(bar().innerHTML, /4maj7/)
+    await editor.click(document.querySelector('.tx-review'))
+    assert.deepEqual(missing(), ['4maj7', '5'])
+    assert.equal(bar().querySelector('[data-hold-hint]'), null)
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})

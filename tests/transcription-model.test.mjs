@@ -549,3 +549,23 @@ test('a single reference spans every answer slot without changing playback or th
   assert.equal(barText(bar), '513sus4 5')
   assert.equal(bar.referenceText, '59sus4')
 })
+
+test('missing slots suggest only consecutive holds that avoid a major correction', () => {
+  const bar = (answer, referenceText) => ({ chords: parseBarText(answer), referenceText })
+  const hints = (answer, reference) => barVersions(bar(answer, reference)).holdHints
+  assert.equal(hints('4', '4 4'), 1)
+  assert.equal(hints('4', '4maj7 . 4/6'), 2)
+  assert.equal(hints('4 .', '4 . 4sus4'), 1)
+  assert.equal(hints('4', '4 4m 4'), 0)
+  assert.equal(hints('4', '4 4 5 4'), 1)
+  assert.equal(hints('4 ?', '4 4 4'), 0)
+  assert.equal(hints('', '4 4'), 0)
+  assert.equal(hints('.', '. .'), 0)
+  const next = { ...bar('.', '1 .'), keyOffset: 5 }
+  assert.equal(chartVersions([bar('4', '4'), next])[1].holdHints, 1)
+  const reviewed = { ...bar('4', '4 2m'), gradeOverrides: [{slot: 2, answer: '4', reference: '2m', level: 'minor'}] }
+  const preview = barVersions(reviewed)
+  assert.equal(preview.holdHints, 1)
+  assert.deepEqual(preview.levels, ['correct', 'missing'])
+  assert.equal(preview.overrides.size, 0)
+})

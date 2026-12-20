@@ -637,7 +637,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     return note && <span className="tx-note-preview" role="tooltip">{note}</span>
   }
   const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
-    const { answer, reference, hasExtra, levels, overrides } = versions[barIndex]
+    const { answer, reference, hasExtra, levels, overrides, holdHints } = versions[barIndex]
     const key = keys[barIndex]
     const shown = showCorrections ? reference : answer
     const missing = !showCorrections && levels.length > answer.length
@@ -656,8 +656,12 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         </span>
       }) : !missing && <span className={hasExtra ? 'tx-major' : ungraded(item) ? 'tx-blank tx-ungraded' : 'tx-blank'}
         title={ungraded(item) ? gradeLabel('ungraded') : undefined}>{item.repeatOf ? <span className="tx-repeat">↺ {item.repeatOf}</span> : '—'}</span>}
-      {missing && levels.slice(answer.length).map((_, i) =>
-        <span key={i} className="tx-missing" title="Missing chord" aria-label="Missing chord">?</span>)}
+      {missing && levels.slice(answer.length).map((_, i) => {
+        const hold = i < holdHints
+        const hint = hold ? 'Missing chord · Hold the last chord with . for full or partial credit' : 'Missing chord'
+        return <span key={i} className="tx-missing" data-hold-hint={hold || undefined}
+          title={hint} aria-label={hint}>{hold ? '.' : '?'}</span>
+      })}
     </span>
   }
   return <main className="transcription content" inert={importing}>

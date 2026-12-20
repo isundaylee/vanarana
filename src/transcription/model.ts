@@ -281,17 +281,25 @@ export function chartVersions(bars: Bar[]) {
     // Match the reviewed pair by sounding harmony. Edits regenerate chord IDs,
     // and a dot can sustain a different chord after an earlier bar changes.
     const overrides = new Map<number, GradeOverride>()
+    // Preview consecutive holds without counting missing slots as answered.
+    let holdHints = 0
     if (graded && !hasExtra) {
-      for (const review of bar.gradeOverrides ?? []) {
-        const i = review.slot - 1
-        if (!actual[i] || !expected[i]) continue
-        if (correctionLevel(actual[i], offsetChord(originalChords(review.answer)[0], offset))) continue
-        if (correctionLevel(expected[i], offsetChord(originalChords(review.reference)[0], offset))) continue
-        overrides.set(i, review)
+      const last = actual.at(-1)
+      for (let i = 0; i < expected.length; i++) {
+        const missing = i >= answer.length
+        const candidate = missing ? last : actual[i]
+        if (missing && (!candidate || !expected[i])) break
+        const review = bar.gradeOverrides?.find(r => r.slot === i + 1 &&
+          !correctionLevel(candidate, offsetChord(originalChords(r.answer)[0], offset)) &&
+          !correctionLevel(expected[i], offsetChord(originalChords(r.reference)[0], offset)))
+        if (missing) {
+          if ((review?.level ?? correctionLevel(candidate, expected[i])) === 'major') break
+          holdHints++
+        } else if (review) overrides.set(i, review)
       }
     }
     const levels = overrides.size ? automatic.map((level, i) => overrides.get(i)?.level ?? level) : automatic
-    return { answer, reference, hasExtra, levels, automatic, overrides }
+    return { answer, reference, hasExtra, levels, automatic, overrides, holdHints }
   })
 }
 
