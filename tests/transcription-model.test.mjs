@@ -585,3 +585,19 @@ test('missing slots suggest only consecutive holds that avoid a major correction
   assert.deepEqual(preview.levels, ['correct', 'missing'])
   assert.equal(preview.overrides.size, 0)
 })
+
+test('adding a dominant seventh is major while omitting it earns partial credit', () => {
+  const bar = (answer, referenceText) => ({ chords: parseBarText(answer), referenceText })
+  for (const [dominant, plain] of [['17', '1'], ['57/7', '5/7'], ['19', '1add9'], ['57sus4', '5sus4']]) {
+    assert.deepEqual(barVersions(bar(dominant, plain)).levels, ['major'])
+    assert.deepEqual(barVersions(bar(plain, dominant)).levels, ['minor'])
+  }
+  assert.deepEqual(barVersions(bar('1maj7 2m7 17add9', '1 2m 17')).levels, ['minor', 'minor', 'minor'])
+  assert.deepEqual(barVersions(bar('17 .', '17 1')).levels, ['correct', 'major'])
+  assert.equal(barVersions(bar('17', '17 1')).holdHints, 0)
+  assert.equal(barVersions(bar('1', '1 17')).holdHints, 1)
+  const override = {slot: 1, answer: '17', reference: '1', level: 'minor'}
+  const reviewed = barVersions({...bar('17', '1'), gradeOverrides: [override]})
+  assert.deepEqual(reviewed.automatic, ['major'])
+  assert.deepEqual(reviewed.levels, ['minor'])
+})

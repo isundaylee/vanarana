@@ -246,6 +246,7 @@ export function originalChords(text: string) {
   return parseBarText(text, true, () => '')
 }
 
+/** Compare the learner answer first and the reference second. */
 export function correctionLevel(original: Chord | undefined, current: Chord | undefined) {
   if (!original || !current || original.unknown || current.unknown || original.hold !== current.hold) return 'major'
   if (current.hold) return
@@ -253,7 +254,8 @@ export function correctionLevel(original: Chord | undefined, current: Chord | un
   const b = qualityDefinition(current.quality)
   // Suspensions occupy the third slot, but only a minor vs major third changes the grade to major.
   const thirdConflict = (a.third === 3 && b.third === 4) || (a.third === 4 && b.third === 3)
-  if (original.root !== current.root || thirdConflict ||
+  const addedDominantSeventh = a.dominant && b.seventh === undefined
+  if (original.root !== current.root || thirdConflict || addedDominantSeventh ||
       (a.fifth !== undefined && b.fifth !== undefined && a.fifth !== b.fifth) ||
       (a.seventh !== undefined && b.seventh !== undefined && a.seventh !== b.seventh)) return 'major'
   if (a.identity !== b.identity || (original.bass ?? original.root) !== (current.bass ?? current.root)) return 'minor'
