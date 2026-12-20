@@ -194,3 +194,9 @@
 .tx-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tx-choices button { padding: 12px; text-align: left; }
 .tx-choices code { display: block; margin-top: 8px; max-height: 25vh; overflow: auto; white-space: pre-wrap; color: var(--green); }
+
+.tx-bar[data-has-note]::before { content: ''; position: absolute; right: 3px; top: 4px; width: 9px; height: 9px; background: var(--ochre); clip-path: polygon(0 0, 100% 0, 100% 100%); pointer-events: none; }
+#tx-bar-note { width: min(380px, 90vw); margin: auto; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--muted); box-shadow: 0 4px 20px #30281622; }
+#tx-bar-note label { font-size: 14px; }
+#tx-bar-note textarea { padding: 8px; border-radius: 6px; }
+#tx-bar-note > div { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }

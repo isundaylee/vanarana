@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
-import { barVersions, playbackVersion, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
+import { barVersions, playbackVersion, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BAR_NOTE, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
 import type { Conflict, Choice } from './merge'
@@ -72,7 +72,7 @@ function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   let empty = 0
   for (let index = end - 1; index >= 0; index--) {
     const bar = chart.bars[index]
-    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.section || bar.time) break
+    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.note || bar.section || bar.time) break
     empty++
   }
   const protectedIndex = chart.bars.findIndex(bar => bar.id === protectedId)
@@ -360,7 +360,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       })
       if (!bars.length && selectedBar === emptyBarId) {
         const first = fn({ id: emptyBarId, chords: [] })
-        if (first.chords.length || first.newRow || openingKey !== undefined) bars.push(first)
+        if (first.chords.length || first.note || first.newRow || openingKey !== undefined) bars.push(first)
       }
       return trimTrailingBars({ ...current, sourceKey, bars }, selectedBar)
     })
@@ -668,6 +668,22 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
         <div className="tx-chart-info">
           <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
+          {bar && <>
+            <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'View note' : 'Add note'}</button>
+            <div key={bar.id} id="tx-bar-note" popover="auto">
+              <label>Bar {selectedIndex + 1} note
+                <textarea rows={3} maxLength={MAX_BAR_NOTE} value={bar.note ?? ''} placeholder="Add a short listening cue"
+                  onChange={event => {
+                    const note = event.target.value.replace(/[\r\n\t]+/g, ' ')
+                    updateBar(current => ({ ...current, note: note || undefined }))
+                  }} />
+              </label>
+              <div>
+                <span>{bar.note?.length ?? 0} / {MAX_BAR_NOTE}</span>
+                <button popoverTarget="tx-bar-note" popoverTargetAction="hide">Done</button>
+              </div>
+            </div>
+          </>}
           {chart.timing && saveStatus}
           {explicitEdit && <button className="tx-edit-chart"
             title={editing ? 'Finish editing' : 'Double-click a bar to edit chords. Prefix with ^ for a new row or 1=Eb for a key change.'}
@@ -680,7 +696,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           </button>}
         </div>
         <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
-          ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} aria-label={`Bar ${index + 1} editor`}>
+          ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} data-has-note={item.note ? true : undefined} aria-label={`Bar ${index + 1} editor`}>
               {renderEntries(item, index, true)}
               {grade && <span role="status" className="tx-sr-only">{gradeLabel(grade)}</span>}
               <textarea ref={focusEditor} data-grade={grade} aria-label="Bar chord text" aria-describedby={`tx-inline-help${draftError ? ' tx-text-error' : ''}`} aria-invalid={Boolean(draftError)}
@@ -698,9 +714,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
                   if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Escape') { event.preventDefault(); chooseBar(null) }
                 }} />
             </div>
-          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow}
+          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow} data-has-note={item.note ? true : undefined}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
-              title={`Bar ${index + 1} · Double-click to edit`}
+              title={`Bar ${index + 1}${item.note ? ' · Note available' : ''} · Double-click to edit`}
+              aria-description={item.note ? 'Note available. Select this bar and choose View note.' : undefined}
               onDoubleClick={() => chooseBar(item.id, true)}
               onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); chooseBar(item.id, true) } }}
               aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={event => clickBar(item, index, event.detail)}>

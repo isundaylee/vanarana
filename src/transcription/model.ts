@@ -38,6 +38,7 @@ export interface Bar {
   /** From this bar onward, semitones above the chart tonic. Zero restores it. */
   keyOffset?: number
   newRow?: boolean
+  note?: string
   section?: string
   time?: string
 }
@@ -75,6 +76,7 @@ export const MAX_BPM = 240
 export const STORAGE_VERSION = 1
 export const MAX_IMPORT_CHARACTERS = 2_000_000
 export const MAX_CHARTS = 200
+export const MAX_BAR_NOTE = 240
 export const MAX_BARS_PER_CHART = 1_000
 export const MAX_CHORDS_PER_BAR = 64
 export const MAX_MELODY_NOTES_PER_BAR = 256
@@ -326,6 +328,7 @@ function validateCharts(value: unknown): Chart[] {
         if (typeof inputBar.newRow !== 'boolean') throw new Error(`${barLabel} newRow must be a boolean.`)
         if (inputBar.newRow) bar.newRow = true
       }
+      if (inputBar.note !== undefined) bar.note = boundedText(inputBar.note, `${barLabel} note`, MAX_BAR_NOTE)
       if (inputBar.section !== undefined) bar.section = boundedText(inputBar.section, `${barLabel} section`, 120)
       if (inputBar.time !== undefined) bar.time = boundedText(inputBar.time, `${barLabel} time`, 32)
       bar.chords = list(inputBar.chords, `${barLabel} chords`, MAX_CHORDS_PER_BAR).map((chordValue, chordIndex) => {
