@@ -64,6 +64,16 @@ function melodyCoverage(bars: Bar[]): Set<string> {
   let active = 0
   return new Set(bars.filter((_, index) => { active += changes[index]; return active > 0 }).map(bar => bar.id))
 }
+function positionNote(event: { currentTarget: HTMLElement }) {
+  const cell = event.currentTarget
+  const preview = cell.querySelector<HTMLElement>('.tx-note-preview')
+  if (!preview) return
+  const bounds = cell.getBoundingClientRect()
+  const left = Math.min(Math.max(8, bounds.left), window.innerWidth - preview.offsetWidth - 8)
+  cell.style.setProperty('--note-left', (left - bounds.left) + 'px')
+  cell.toggleAttribute('data-note-below', bounds.top < preview.offsetHeight + 12)
+}
+
 /** Retain a working trailing block; never remove the cell currently being edited. */
 function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   if (chart.timing) return chart
@@ -72,7 +82,7 @@ function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   let empty = 0
   for (let index = end - 1; index >= 0; index--) {
     const bar = chart.bars[index]
-    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.note || bar.section || bar.time) break
+    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.note || bar.referenceNote || bar.section || bar.time) break
     empty++
   }
   const protectedIndex = chart.bars.findIndex(bar => bar.id === protectedId)
@@ -186,6 +196,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const [showCorrections, setShowCorrections] = useState(false)
   const chart = charts.find(item => item.id === chartId)
   const reviewed = chart?.bars.some(item => item.originalText !== undefined || item.referenceText !== undefined)
+  const hasAnalysis = chart?.bars.some(item => item.referenceNote)
   const practice = chart?.bars.some(item => item.referenceText !== undefined)
   const ungraded = (item: Bar) => practice && item.referenceText === undefined && item.originalText === undefined
   const collapsed = gridCollapsed ?? !!reviewed
@@ -587,6 +598,24 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const grade = grades.includes('major') ? 'major' : bar && ungraded(bar) ? 'ungraded' : grades.includes('minor') ? 'minor' : grades.includes('missing') ? 'missing' : grades[0]
   const gradeLabel = (level: string) => level === 'ungraded' ? 'Ungraded · No chord reference'
     : level === 'missing' ? 'Missing chord' : level === 'correct' ? 'Correct' : `${level} correction`
+  const visibleNote = (item: Bar) => [
+    item.note && `My note · ${item.note}`,
+    showCorrections && item.referenceNote && `Analysis · ${item.referenceNote}`,
+  ].filter(Boolean).join('\n\n')
+  const noteProps = (item: Bar) => {
+    const note = visibleNote(item)
+    if (!note) return {}
+    return {
+      'data-has-note': true,
+      'aria-description': note,
+      onMouseEnter: positionNote,
+      onFocus: positionNote,
+    }
+  }
+  const previewNote = (item: Bar) => {
+    const note = visibleNote(item)
+    return note && <span className="tx-note-preview" role="tooltip">{note}</span>
+  }
   const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
     const { answer, reference, hasExtra, levels } = barVersions(item)
     const key = keys[barIndex]
@@ -669,9 +698,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         <div className="tx-chart-info">
           <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
           {bar && <>
-            <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'View note' : 'Add note'}</button>
+            <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : showCorrections && bar.referenceNote ? 'Notes' : 'Add note'}</button>
             <div key={bar.id} id="tx-bar-note" popover="auto">
-              <label>Bar {selectedIndex + 1} note
+              {showCorrections && bar.referenceNote && <p><strong>Analysis</strong> · {bar.referenceNote}</p>}
+              <label>Bar {selectedIndex + 1} · My note
                 <textarea rows={3} maxLength={MAX_BAR_NOTE} value={bar.note ?? ''} placeholder="Add a short listening cue"
                   onChange={event => {
                     const note = event.target.value.replace(/[\r\n\t]+/g, ' ')
@@ -690,13 +720,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
             {editing ? 'Done' : 'Edit bar'}
           </button>}
-          {reviewed && <button className="tx-toggle tx-review" aria-pressed={showCorrections} disabled={!!draftError}
+          {(reviewed || hasAnalysis) && <button className="tx-toggle tx-review" aria-pressed={showCorrections} disabled={!!draftError}
             onClick={toggleCorrections}>
             Show corrections
           </button>}
         </div>
         <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
-          ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} data-has-note={item.note ? true : undefined} aria-label={`Bar ${index + 1} editor`}>
+          ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} {...noteProps(item)} aria-label={`Bar ${index + 1} editor`}>
+              {previewNote(item)}
               {renderEntries(item, index, true)}
               {grade && <span role="status" className="tx-sr-only">{gradeLabel(grade)}</span>}
               <textarea ref={focusEditor} data-grade={grade} aria-label="Bar chord text" aria-describedby={`tx-inline-help${draftError ? ' tx-text-error' : ''}`} aria-invalid={Boolean(draftError)}
@@ -714,13 +745,13 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
                   if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Escape') { event.preventDefault(); chooseBar(null) }
                 }} />
             </div>
-          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow} data-has-note={item.note ? true : undefined}
+          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow} {...noteProps(item)}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
-              title={`Bar ${index + 1}${item.note ? ' · Note available' : ''} · Double-click to edit`}
-              aria-description={item.note ? 'Note available. Select this bar and choose View note.' : undefined}
+              title={visibleNote(item) ? undefined : `Bar ${index + 1} · Double-click to edit`}
               onDoubleClick={() => chooseBar(item.id, true)}
               onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); chooseBar(item.id, true) } }}
               aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={event => clickBar(item, index, event.detail)}>
+              {previewNote(item)}
               {renderEntries(item, index)}
             </button>)}</div>
         <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with ^ for a new row, then optionally 1=Eb to change key. A dot holds the previous chord. Use ? for an unknown chord. Tab moves forward, Shift+Tab moves back. Enter to finish.</p>

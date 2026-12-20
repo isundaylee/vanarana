@@ -38,7 +38,9 @@ export interface Bar {
   /** From this bar onward, semitones above the chart tonic. Zero restores it. */
   keyOffset?: number
   newRow?: boolean
+  /** Learner note and optional analysis revealed with corrections. */
   note?: string
+  referenceNote?: string
   section?: string
   time?: string
 }
@@ -328,6 +330,7 @@ function validateCharts(value: unknown): Chart[] {
         if (typeof inputBar.newRow !== 'boolean') throw new Error(`${barLabel} newRow must be a boolean.`)
         if (inputBar.newRow) bar.newRow = true
       }
+      if (inputBar.referenceNote !== undefined) bar.referenceNote = boundedText(inputBar.referenceNote, `${barLabel} reference note`, MAX_BAR_NOTE)
       if (inputBar.note !== undefined) bar.note = boundedText(inputBar.note, `${barLabel} note`, MAX_BAR_NOTE)
       if (inputBar.section !== undefined) bar.section = boundedText(inputBar.section, `${barLabel} section`, 120)
       if (inputBar.time !== undefined) bar.time = boundedText(inputBar.time, `${barLabel} time`, 32)

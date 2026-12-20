@@ -935,6 +935,27 @@ test('backtick toggles only chords while preserving slider settings', async () =
   } finally { await editor.close() }
 })
 
+test('bar previews reveal analysis only with corrections and keep learner notes visible', async () => {
+  const chart = createChart()
+  chart.bars[0].referenceNote = 'Picardy third'
+  chart.bars[1].note = 'Listen again'
+  chart.bars[1].referenceNote = 'Cadence'
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    const toggle = document.querySelector('.tx-review')
+    const preview = n => editor.byLabel('Select bar ' + n).querySelector('[role=tooltip]')?.textContent
+    assert.equal(preview(1), undefined)
+    assert.equal(editor.byLabel('Select bar 1').hasAttribute('data-has-note'), false)
+    assert.equal(preview(2), 'My note · Listen again')
+    await editor.click(toggle)
+    assert.match(preview(1), /Picardy third/)
+    assert.match(preview(2), /Listen again[\s\S]*Cadence/)
+    await editor.click(toggle)
+    assert.equal(preview(1), undefined)
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})
+
 test('review starts with hints and reveals answers without changing the library', async () => {
   const chart = createChart()
   chart.bars[0].originalText = '1 2m'

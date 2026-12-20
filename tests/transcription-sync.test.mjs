@@ -268,9 +268,11 @@ test('unknown slots stop synchronized chords without changing subsequent timing'
 test('short bar notes round-trip in ZIPs without affecting playback', () => {
   const chart = study()
   const before = timeline(chart, 0)
-  chart.bars[0].note = 'Picardy third — the chorus lands in A♭ major.'
+  chart.bars[0].note = 'Listen again.'
+  chart.bars[0].referenceNote = 'Picardy third — the chorus lands in A♭ major.'
   const saved = unpack(pack(chart, audio)).chart
   assert.equal(saved.bars[0].note, chart.bars[0].note)
+  assert.equal(saved.bars[0].referenceNote, chart.bars[0].referenceNote)
   assert.deepEqual(timeline(saved, 0), before)
   chart.bars[0].note = 'a'.repeat(241)
   assert.throws(() => pack(chart, audio), /note/)
