@@ -78,7 +78,9 @@ export class SynchronizedPlayer {
   private clicks?: GainNode
   private piano?: GainNode
   private controller?: AbortController
-  private cache?: { id: string; buffer: AudioBuffer }
+  private cache?: { id: string; bytes: ArrayBuffer; buffer?: AudioBuffer }
+  private media?: HTMLAudioElement
+  private speed = 1
   private timer?: ReturnType<typeof setInterval>
   private origin = 0
   private position = 0
@@ -106,6 +108,8 @@ export class SynchronizedPlayer {
   private cancel() {
     this.pendingTimeline = undefined
     this.controller?.abort()
+    this.controller = undefined
+    this.media = undefined
     clearInterval(this.timer)
     this.source?.stop()
     this.source?.disconnect()
@@ -121,15 +125,29 @@ export class SynchronizedPlayer {
   stop() { this.cancel(); this.report(idle) }
   dispose() { this.cancel(); this.player.dispose(); this.cache = undefined }
 
+  private currentPosition() {
+    if (this.media) return Math.max(this.position, this.media.currentTime)
+    if (this.source) return Math.max(this.position, this.player.getContext().currentTime - this.origin)
+    return this.position
+  }
+
+  setSpeed(speed: number, chart: Chart, key: number) {
+    if (speed === this.speed) return
+    this.speed = speed
+    // Rebuild queued notes and clicks from the same musical position.
+    if (this.controller) return this.play(chart, key, this.currentPosition())
+  }
+
   pause() {
-    if (this.source) this.position = Math.max(this.position, this.player.getContext().currentTime - this.origin)
+    this.position = this.currentPosition()
     this.cancel()
     this.report({ ...idle, playing: true, paused: true, position: this.position })
   }
 
   private async load(chart: Chart, context: AudioContext, signal: AbortSignal) {
-    if (this.cache?.id === chart.id) return this.cache.buffer
-    const bytes = await fetchRecording(chart.id, signal)
+    const cached = this.cache?.id === chart.id ? this.cache : undefined
+    const bytes = cached?.bytes ?? await fetchRecording(chart.id, signal)
+    if (this.speed !== 1 || cached?.buffer) return { id: chart.id, bytes, buffer: cached?.buffer }
     const duration = chart.timing!.duration
     let buffer: AudioBuffer | undefined
     await decodeRecording(new Uint8Array(bytes), duration, (channels, rate, offset) => {
@@ -140,7 +158,7 @@ export class SynchronizedPlayer {
       })
     }, signal)
     if (!buffer) throw Error('Empty recording.')
-    return buffer
+    return { id: chart.id, bytes, buffer }
   }
 
   async play(chart: Chart, key: number, offset: number, paused = false) {
@@ -163,24 +181,46 @@ export class SynchronizedPlayer {
       this.clicks.connect(context.destination)
       this.setMetronome(chart.metronome !== false)
       let { slots, events } = timeline({ ...chart, metronome: true }, key)
-      const [, buffer] = await Promise.all([
+      const [, recording] = await Promise.all([
         this.player.prepare(),
         this.load(chart, context, signal),
       ])
       if (signal.aborted) return
-      this.cache = { id: chart.id, buffer }
+      this.cache = recording
       this.track = context.createGain()
       this.piano = context.createGain()
       this.track.connect(context.destination)
       this.piano.connect(context.destination)
       this.mix(this.levels[0], this.levels[1])
-      const source = context.createBufferSource()
-      this.source = source
-      source.buffer = buffer
-      source.connect(this.track)
-      const when = this.player.audioTime() + 0.05
-      this.origin = when - offset
-      source.start(when, offset)
+      const speed = this.speed
+      if (speed === 1) {
+        const source = context.createBufferSource()
+        this.source = source
+        source.buffer = recording.buffer!
+        source.connect(this.track)
+        const when = this.player.audioTime() + 0.05
+        this.origin = when - offset
+        source.start(when, offset)
+      } else {
+        // BufferSource playbackRate shifts pitch. Let the browser time-stretch
+        // the MP3 and use its media clock for the synchronized layers.
+        const media = new Audio()
+        this.media = media
+        const node = context.createMediaElementSource(media)
+        node.connect(this.track)
+        const url = URL.createObjectURL(new Blob([recording.bytes], { type: 'audio/mpeg' }))
+        signal.addEventListener('abort', () => {
+          media.pause()
+          node.disconnect()
+          URL.revokeObjectURL(url)
+        }, { once: true })
+        media.src = url
+        media.preservesPitch = true
+        media.defaultPlaybackRate = media.playbackRate = speed
+        media.currentTime = offset
+        await media.play()
+        if (signal.aborted) return
+      }
       let cursor = 0
       let slotIndex = 0
       let scheduledThrough = -1
@@ -190,8 +230,9 @@ export class SynchronizedPlayer {
         if (signal.aborted) return
         try {
           const now = this.player.audioTime()
-          const position = Math.max(offset, now - this.origin)
-          if (position >= buffer.duration) { this.stop(); return }
+          const position = this.media ? this.currentPosition() : Math.max(offset, now - this.origin)
+          const audioAt = (time: number) => this.media ? now + (time - position) / speed : this.origin + time
+          if (this.media?.ended || position >= chart.timing!.duration) { this.stop(); return }
           this.position = position
           if (this.pendingTimeline) {
             // Replace only the piano layer. Keep the track, clicks and melody on their original clock.
@@ -201,7 +242,7 @@ export class SynchronizedPlayer {
               this.player.stop()
               for (const event of newChords) {
                 const start = Math.max(position, event.start)
-                this.player.scheduleChord(event.notes, this.origin + start, event.end - start, this.piano!, start - event.start)
+                this.player.scheduleChord(event.notes, audioAt(start), (event.end - start) / speed, this.piano!, (start - event.start) / speed)
               }
             }
             slots = this.pendingTimeline.slots
@@ -210,15 +251,15 @@ export class SynchronizedPlayer {
             slotIndex = cursor = 0
             while (cursor < events.length && events[cursor].start <= scheduledThrough) cursor++
           }
-          scheduledThrough = position + 0.18
+          scheduledThrough = position + 0.18 * speed
           while (cursor < events.length && events[cursor].start <= scheduledThrough) {
             const event = events[cursor++]
             if (event.end <= position) continue
             const start = Math.max(position, event.start)
-            const at = this.origin + start
-            const duration = event.end - start
+            const at = audioAt(start)
+            const duration = (event.end - start) / speed
             if (event.kind === 'chord') {
-              this.player.scheduleChord(event.notes, at, duration, this.piano!, start - event.start)
+              this.player.scheduleChord(event.notes, at, duration, this.piano!, (start - event.start) / speed)
             } else if (event.kind === 'melody') {
               this.player.scheduleMelodyNote(event.id, event.pitch, at, duration, event.velocity)
             } else if (start - event.start < 0.015) {
@@ -227,7 +268,7 @@ export class SynchronizedPlayer {
           }
           while (slotIndex < slots.length && slots[slotIndex].end <= position) slotIndex++
           const slot = slots[slotIndex]?.start <= position ? slots[slotIndex] : undefined
-          if (lastSlot !== slot || position - lastReport >= 0.1) {
+          if (lastSlot !== slot || position - lastReport >= 0.1 * speed) {
             this.report({ ...idle, playing: true, audioReady: true, position, barIndex: slot?.barIndex,
               barId: slot?.barId ?? null, chordId: slot?.chordId ?? null })
             lastReport = position

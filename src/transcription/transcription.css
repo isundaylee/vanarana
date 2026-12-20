@@ -107,7 +107,8 @@
 .tx-sync { background: var(--green-soft); border-radius: 9px; padding: 12px 16px; margin-bottom: 8px; font-size: 13px; }
 .tx-sync-heading, .tx-seek, .tx-mix > div { display: flex; align-items: center; gap: 12px; }
 .tx-sync-heading { justify-content: space-between; margin-bottom: 8px; }
-.tx-sync-heading strong { overflow-wrap: anywhere; }
+.tx-sync-heading strong { overflow-wrap: anywhere; margin-right: auto; }
+.transcription .tx-sync-heading select { flex: none; width: auto; min-height: 32px; padding: 4px 6px; }
 .tx-sync-heading a { color: var(--green); }
 .tx-sync-heading span { flex: none; font-variant-numeric: tabular-nums; }
 .tx-sync input[type=range] { flex: 1; min-width: 0; padding: 0; accent-color: var(--green); cursor: pointer; }
@@ -130,6 +131,8 @@
 
 @media (max-width: 480px) {
   .tx-sync { padding: 10px; }
+  .tx-sync-heading { flex-wrap: wrap; row-gap: 4px; }
+  .tx-sync-heading strong { flex-basis: 100%; }
   .tx-seek { gap: 8px; flex-wrap: wrap; justify-content: space-between; }
   .tx-seek input[type=range] { flex: 1 0 76px; margin: 0; }
   .tx-seek .tx-metronome { padding-inline: 6px; }

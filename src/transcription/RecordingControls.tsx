@@ -10,6 +10,7 @@ interface Props {
   playback: SequenceState
   transport: ReactNode
   seek: (position: number, paused: boolean) => void
+  setSpeed: (speed: number) => void
   mix: (recording: number, piano: number) => void
 }
 
@@ -18,7 +19,7 @@ function clock(seconds: number) {
   return Math.floor(tenths / 600) + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4, '0')
 }
 
-export default function RecordingControls({ ref, metronome, chart, startPosition, playback, transport, seek, mix }: Props) {
+export default function RecordingControls({ ref, metronome, chart, startPosition, playback, transport, seek, setSpeed, mix }: Props) {
   const map = chart.timing!
   const position = playback.position ?? startPosition
   const [levels, setLevels] = useState([{ volume: 75, muted: false }, { volume: 100, muted: false }])
@@ -43,6 +44,10 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
   return <section className="tx-sync" aria-label="Synchronized recording">
     <div className="tx-sync-heading">
       <strong>{map.url ? <a href={map.url} target="_blank" rel="noreferrer">{map.title}</a> : map.title}</strong>
+      <select aria-label="Playback speed" title="Playback speed" defaultValue="1"
+        onChange={event => setSpeed(Number(event.target.value))}>
+        {[0.5, 0.75, 1].map(speed => <option key={speed} value={speed}>{speed}×</option>)}
+      </select>
       <span>{clock(scrub ?? position)} / {clock(map.duration)}</span>
     </div>
     <div className="tx-seek">

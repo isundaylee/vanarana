@@ -224,6 +224,56 @@ test('play from a bar, pause, seek, resume and stop share the same sample clock'
   assert.equal(states.at(-1).playing, false)
 })
 
+test('slow playback follows the pitch-preserved recording across rate changes and pause', async t => {
+  let media, tick
+  const original = globalThis.Audio
+  globalThis.Audio = class {
+    play() { media = this }
+    pause() { this.paused = true }
+  }
+  t.after(() => { if (original) globalThis.Audio = original; else delete globalThis.Audio })
+  const context = {
+    currentTime: 10,
+    createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
+    createMediaElementSource: () => ({ connect() {}, disconnect() {} }),
+  }
+  t.mock.method(globalThis, 'setInterval', fn => { tick = fn; return 0 })
+  t.mock.method(globalThis, 'fetch', async () => new Response(audio))
+  t.mock.method(ChordPlayer.prototype, 'getContext', () => context)
+  t.mock.method(ChordPlayer.prototype, 'audioTime', () => context.currentTime)
+  t.mock.method(ChordPlayer.prototype, 'prepare', async () => {})
+  const chords = t.mock.method(ChordPlayer.prototype, 'scheduleChord', () => {})
+  const clicks = t.mock.method(ChordPlayer.prototype, 'scheduleClick', () => {})
+  const states = []
+  const player = new SynchronizedPlayer(state => states.push(state))
+  t.after(() => player.dispose())
+  const chart = study()
+  player.setSpeed(.5, chart, 0)
+  await player.play(chart, 0, 2)
+  assert.equal(media.preservesPitch, true)
+  assert.equal(media.playbackRate, .5)
+  assert.equal(media.currentTime, 2)
+  assert.equal(chords.mock.calls[0].arguments[2], 2)
+  media.currentTime = 2.45
+  context.currentTime = 10.9
+  tick()
+  assert.equal(clicks.mock.calls.at(-1).arguments[0], 11)
+  const previous = media
+  media.currentTime = 2.625
+  await player.setSpeed(.75, chart, 0)
+  assert.ok(previous.paused)
+  assert.equal(media.currentTime, 2.625)
+  assert.equal(media.playbackRate, .75)
+  assert.equal(chords.mock.calls.at(-1).arguments[2], .5)
+  media.currentTime = 3.1
+  tick()
+  assert.equal(states.at(-1).chordId, chart.bars[1].chords[1].id)
+  player.pause()
+  player.setSpeed(1, chart, 0)
+  assert.equal(states.at(-1).position, 3.1)
+  assert.ok(states.at(-1).paused)
+})
+
 test('missing recording and cancellation while loading leave no active transport', async t => {
   t.mock.method(ChordPlayer.prototype, 'getContext', () => ({ createGain: () => ({ gain: {}, connect() {}, disconnect() {} }) }))
   t.mock.method(ChordPlayer.prototype, 'prepare', async () => {})

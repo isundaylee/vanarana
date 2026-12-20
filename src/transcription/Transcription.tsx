@@ -721,6 +721,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             cancelJump()
             playChart(-1, paused, position)
           }}
+          setSpeed={speed => void synchronizedPlayer().setSpeed(speed, forPlayback(chart), key)}
           mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
         <div className="tx-chart-info">
