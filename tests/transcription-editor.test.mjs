@@ -885,23 +885,26 @@ test('C toggles the metronome once per press and shortcuts leave text editing al
   } finally { await editor.close() }
 })
 
-test('Space controls playback while either mute button has focus', async t => {
-  const chart = createChart('Mixer shortcuts')
+test('Space controls playback after clicking transcription buttons without toggling them again', async t => {
+  const chart = createChart('Playback shortcuts')
+  chart.bars[0].referenceText = '5sus4'
   chart.timing = { version: 1, title: 'Study', duration: 8, end: 8,
     bars: chart.bars.map((bar, i) => ({ id: bar.id, start: i * 2 })) }
   const editor = await mountAutoGrowthEditor([chart])
   const play = t.mock.method(SynchronizedPlayer.prototype, 'play', async () => {})
   try {
-    for (const label of ['Mute chords', 'Mute recording']) {
-      const button = editor.byLabel(label)
+    const buttons = [document.querySelector('.tx-review'), editor.byLabel('Mute chords'),
+      editor.byLabel('Mute recording'), editor.byLabel('Metronome'), document.querySelector('[aria-controls="tx-library"]')]
+    for (const button of buttons) {
       await editor.click(button)
       button.focus()
+      const pressed = button.getAttribute('aria-pressed')
       const space = new editor.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
       await act(async () => document.activeElement.dispatchEvent(space))
       assert.equal(space.defaultPrevented, true)
-      assert.equal(button.getAttribute('aria-pressed'), 'true')
+      assert.equal(button.getAttribute('aria-pressed'), pressed)
     }
-    assert.equal(play.mock.callCount(), 2)
+    assert.equal(play.mock.callCount(), buttons.length)
   } finally { await editor.close() }
 })
 

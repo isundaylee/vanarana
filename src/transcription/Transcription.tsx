@@ -320,8 +320,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     const space = event.key === ' ' || event.code === 'Space'
     const toggleChords = chart.timing && event.key === '`'
     if (!space && !toggleChords && event.key.toLowerCase() !== 'c') return
+    // Enter activates a focused editor button. Space stays with the transport.
     if (space && target?.closest('a, input[type=checkbox], button') &&
-        !target.closest('.tx-play, .tx-bar, .tx-mix button')) return
+        !target.closest('.transcription button')) return
     event.preventDefault()
     if (event.repeat) return
     if (space) togglePlayback(true)
