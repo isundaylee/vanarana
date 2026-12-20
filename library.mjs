@@ -92,6 +92,10 @@ export function transcriptionApi({
       }
       if (req.method === 'GET') {
         const { json, revision } = store.read()
+        if (req.headers['if-none-match'] === revision) {
+          res.setHeader('ETag', revision)
+          return end(304)
+        }
         res.writeHead(200, { 'Content-Type': 'application/json', ETag: revision })
         return res.end(json)
       }
@@ -112,19 +116,20 @@ export function transcriptionApi({
       }
       const current = store.read()
       const before = parseCharts(current.json)
+      const stale = req.headers['if-match'] !== current.revision
       let charts, json
       try {
         charts = imported ? [...before, imported.chart] : parseCharts(Buffer.concat(chunks).toString('utf8'))
         for (const chart of charts) {
           if (!/^[a-zA-Z0-9_-]{1,128}$/.test(chart.id)) return end(400)
-          if (chart === imported?.chart) continue
+          if (stale || chart === imported?.chart) continue
           const prior = before.find(item => item.id === chart.id)
           if (chart.timing?.duration !== prior?.timing?.duration) return end(400)
         }
         json = serializeCharts(charts)
       } catch { return end(400) }
       if (current.json !== json) {
-        if (req.headers['if-match'] !== current.revision) return end(412)
+        if (stale) return end(412)
         store.save(current.entries, charts, imported)
       }
       res.setHeader('ETag', '"' + hash(json) + '"')

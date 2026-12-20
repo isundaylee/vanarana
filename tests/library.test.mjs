@@ -26,6 +26,7 @@ test('library without sign-in persists across restarts and rejects stale or inva
   assert.equal(empty.status, 200)
   assert.equal(await empty.text(), serializeCharts([]))
   const tag = empty.headers.get('etag')
+  assert.equal((await fetch(url, { headers: { 'If-None-Match': tag } })).status, 304)
   const first = createChart('One'), second = createChart('Two')
   const both = serializeCharts([first, second])
   const saved = await put(tag, both)
