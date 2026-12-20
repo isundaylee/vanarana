@@ -65,7 +65,7 @@ function compose(suffix: string) {
   const voicing = intervals.filter(n => !(n === 14 && extension === '13' && !changed.has(9)))
   if (voicing.length > 6 && fifth === 7 && notes.has(5)) voicing.splice(voicing.indexOf(7), 1)
   return {
-    suffix, intervals, identity, voicing, third: notes.get(3), fifth: notes.get(5),
+    suffix, intervals, identity, voicing, third: notes.get(3), fifth: notes.get(5), seventh: notes.get(7),
     dominant: notes.get(7) === 10 && (third === 4 || !!suspension),
   }
 }

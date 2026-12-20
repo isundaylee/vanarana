@@ -446,7 +446,23 @@ test('holds cross bars and key changes at the original pitch and stop at empty b
   assert.deepEqual(chartVersions([bar('1', undefined), bar('1', '.')])[1].levels, ['major'])
 })
 
-test('suspensions are minor differences unless the root or fifth also changes', () => {
+test('conflicting sevenths are major errors while omissions retain partial credit', () => {
+  for (const [a, b, level] of [
+    ['17add9', '1maj9', 'major'], ['17', '1maj7', 'major'], ['2m7', '2mM7', 'major'],
+    ['7dim7', '7m7b5', 'major'], ['59sus4', '5maj9sus4', 'major'],
+    ['1', '1maj7', 'minor'], ['1add9', '1maj9', 'minor'], ['16', '1maj7', 'minor'],
+    ['17add9', '19', 'correct'], ['511sus4', '59sus4', 'correct'],
+  ]) {
+    for (const [answer, referenceText] of [[a, b], [b, a]]) {
+      assert.deepEqual(barVersions({ chords: parseBarText(answer), referenceText }).levels, [level], answer + ' vs ' + referenceText)
+    }
+  }
+  const bar = { chords: parseBarText('17'), referenceText: '17 1maj7' }
+  assert.equal(barVersions(bar).holdHints, 0)
+  assert.deepEqual(barVersions({ ...bar, chords: parseBarText('17 .') }).levels, ['correct', 'major'])
+})
+
+test('suspensions alone are minor differences', () => {
   for (const [answer, reference, level] of [
     ['5', '5sus4', 'minor'], ['5', '5sus2', 'minor'], ['57', '57sus4', 'minor'],
     ['5sus2', '5sus4', 'minor'], ['5sus4', '4sus4', 'major'], ['5sus4', '5aug', 'major'],
@@ -466,7 +482,7 @@ test('grading compares musical identity independently of spelling and compact pi
   }
   for (const b of ['57no3','57no5','57#11','57b9b13','513','57/7']) assert.equal(grade('57',b), 'minor')
   for (const b of ['5m7','5aug','5dim7','47']) assert.equal(grade('57',b), 'major')
-  assert.equal(grade('2m7','2mM7'), 'minor')
+  assert.equal(grade('2m7','2mM7'), 'major')
   assert.equal(grade('513','57add13'), 'minor')
 })
 
