@@ -204,7 +204,9 @@ export function correctionLevel(original: Chord | undefined, current: Chord | un
   if (current.hold) return
   const a = qualityDefinition(original.quality)
   const b = qualityDefinition(current.quality)
-  if (original.root !== current.root || (a.third !== undefined && b.third !== undefined && a.third !== b.third) ||
+  // Suspensions occupy the third slot, but only a minor vs major third changes the grade to major.
+  const thirdConflict = (a.third === 3 && b.third === 4) || (a.third === 4 && b.third === 3)
+  if (original.root !== current.root || thirdConflict ||
       (a.fifth !== undefined && b.fifth !== undefined && a.fifth !== b.fifth)) return 'major'
   if (a.identity !== b.identity || (original.bass ?? original.root) !== (current.bass ?? current.root)) return 'minor'
 }

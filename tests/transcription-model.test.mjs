@@ -425,6 +425,18 @@ test('chord construction replaces altered intervals, keeps suspensions and appli
   }
 })
 
+test('suspensions are minor differences unless the root or fifth also changes', () => {
+  for (const [answer, reference, level] of [
+    ['5', '5sus4', 'minor'], ['5', '5sus2', 'minor'], ['57', '57sus4', 'minor'],
+    ['5sus2', '5sus4', 'minor'], ['5sus4', '4sus4', 'major'], ['5sus4', '5aug', 'major'],
+    ['5', '5m', 'major'], ['5', '5dim', 'major'],
+  ]) {
+    for (const [a, b] of [[answer, reference], [reference, answer]]) {
+      assert.deepEqual(barVersions({ chords: parseBarText(a), referenceText: b }).levels, [level], a + ' vs ' + b)
+    }
+  }
+})
+
 test('grading compares musical identity independently of spelling and compact piano voicings', () => {
   const grade = (a, b) => correctionLevel(...parseBarText(a + ' ' + b))
   for (const [a, b] of [['57b9b13','57b13b9'], ['57add9','59'], ['16/9','16add9'],
@@ -432,7 +444,7 @@ test('grading compares musical identity independently of spelling and compact pi
     assert.equal(grade(a,b), undefined)
   }
   for (const b of ['57no3','57no5','57#11','57b9b13','513','57/7']) assert.equal(grade('57',b), 'minor')
-  for (const b of ['5m7','57sus4','5aug','5dim7','47']) assert.equal(grade('57',b), 'major')
+  for (const b of ['5m7','5aug','5dim7','47']) assert.equal(grade('57',b), 'major')
   assert.equal(grade('2m7','2mM7'), 'minor')
   assert.equal(grade('513','57add13'), 'minor')
 })
