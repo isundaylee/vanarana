@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "imageio-ffmpeg"]
 # ///
-"""Show strong low and upper spectral peaks per beat of a timed chart."""
+"""Show low and upper spectral peaks per beat with approximate levels in dBFS."""
 import json
 import subprocess
 import sys
@@ -25,7 +25,9 @@ audio = np.frombuffer(ff("-i", sys.argv[2], "-ac", 1, "-ar", RATE, "-f", "f32le"
 def peaks(start, end):
     samples = audio[round(start * RATE):round(end * RATE)]
     size = max(RATE, len(samples))
-    spectrum = abs(np.fft.rfft(samples * np.hanning(len(samples)), size))
+    window = np.hanning(len(samples))
+    # Normalize for beat length so a fading note can be tracked across the bar line.
+    spectrum = abs(np.fft.rfft(samples * window, size)) * (2 / max(window.sum(), 1))
     bins = np.flatnonzero((spectrum > np.roll(spectrum, 1)) & (spectrum > np.roll(spectrum, -1)))
     names = "C C# D Eb E F F# G Ab A Bb B".split()
 
@@ -38,7 +40,8 @@ def peaks(start, end):
             midi = round(69 + 12 * np.log2(hz / 440))
             name = names[midi % 12] + str(midi // 12 - 1)
             notes[name] = max(notes.get(name, 0), spectrum[index])
-        return " ".join(sorted(notes, key=notes.get, reverse=True)[:count])
+        ranked = sorted(notes, key=notes.get, reverse=True)[:count]
+        return " ".join(f"{name}({20 * np.log10(notes[name]):.0f})" for name in ranked)
 
     return strongest(35, 160, 2) + " | " + strongest(160, 900, 6)
 
