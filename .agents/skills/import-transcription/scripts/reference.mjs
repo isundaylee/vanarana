@@ -27,6 +27,7 @@ const checks = []
 const triads = chart.bars.map(() => [])
 let sounding = []
 let dominant
+let bass
 chart.bars.forEach((bar, i) => {
   const number = i + 1
   if (!Object.hasOwn(references, number)) throw Error('Missing review for bar ' + number)
@@ -34,6 +35,7 @@ chart.bars.forEach((bar, i) => {
   if (text === null) {
     triads[i] = null
     sounding = []
+    bass = undefined
     dominant = undefined
     if (challenge) checks.push({ number, slot: 0, slots: 1, label: '?', notes: sounding })
     unresolved.push(number)
@@ -51,13 +53,14 @@ chart.bars.forEach((bar, i) => {
         if (quality.fifth === 7 && [3, 4].includes(quality.third)) triads[i].push({ root, third: quality.third })
         // Audit all written tones, even when the piano omits one for clarity.
         const tones = quality.intervals.map(interval => root + interval)
+        bass = (keys[i] + (chord.bass ?? chord.root)) % 12
         sounding = chord.bass === undefined ? tones : [...tones, keys[i] + chord.bass]
         dominant = quality.dominant ? tones : undefined
       }
       if (!challenge && !dominant && ![3, 4].includes(third - root)) return
       checks.push({
         number, slot, slots: chords.length, root, third,
-        notes: sounding, dominant, label: barText({ chords: [chord] }),
+        notes: sounding, dominant, bass, label: barText({ chords: [chord] }),
       })
     })
     if (challenge) return
