@@ -15,7 +15,9 @@ type Voice = {
   cleanupTimer: ReturnType<typeof setTimeout> | null
   melodyId?: string
 }
+export type ClickPattern = { quarter: number; accent: boolean }[]
 type Metronome = {
+  pattern?: ClickPattern
   startedAt: number
   endAt: number
   secondsPerBeat: number
@@ -210,7 +212,7 @@ export class ChordPlayer {
   }
 
   /** Chart-only: requires prepare() to have activated the existing audio context. */
-  startMetronome(bpm: number, durationSeconds: number, atSeconds?: number): void {
+  startMetronome(bpm: number, durationSeconds: number, atSeconds?: number, pattern?: ClickPattern): void {
     if (this.disposed) return
     this.stopMetronome()
     if (!Number.isFinite(bpm) || bpm < MIN_BPM / 2 || bpm > MAX_BPM ||
@@ -223,7 +225,7 @@ export class ChordPlayer {
     if (!Number.isFinite(startedAt) || startedAt < 0) throw new Error('Metronome start time is invalid.')
     const metronome: Metronome = {
       startedAt, endAt: startedAt + durationSeconds,
-      secondsPerBeat: 60 / bpm, nextBeat: 0, timer: null,
+      pattern, secondsPerBeat: 60 / bpm, nextBeat: 0, timer: null,
     }
     this.metronome = metronome
     try {
@@ -393,16 +395,17 @@ export class ChordPlayer {
     if (context.state !== 'running' || now >= metronome.endAt) { this.stopMetronome(); return }
     // Skip expired beats after timer throttling, rather than playing a burst of late clicks.
     // Live re-enabling uses the original start. Allow a small clock advance on initial activation.
-    if (metronome.nextBeat > 0 || now - metronome.startedAt > 0.015) {
-      metronome.nextBeat = Math.max(metronome.nextBeat, Math.ceil((now - metronome.startedAt) / metronome.secondsPerBeat))
-    }
+    const { pattern, startedAt, secondsPerBeat } = metronome
+    const skipLate = metronome.nextBeat > 0 || now - startedAt > 0.015
     const horizon = Math.min(now + METRONOME_LOOKAHEAD_SECONDS, metronome.endAt)
     while (true) {
-      const when = metronome.startedAt + metronome.nextBeat * metronome.secondsPerBeat
+      const beat = metronome.nextBeat
+      if (pattern && beat >= pattern.length) break
+      const when = startedAt + (pattern?.[beat].quarter ?? beat) * secondsPerBeat
       if (when > horizon || when >= metronome.endAt) break
-      const accented = metronome.nextBeat % 4 === 0
+      const accented = pattern?.[beat].accent ?? (beat % 4 === 0)
       metronome.nextBeat++
-      this.scheduleClick(when, accented, metronome.endAt)
+      if (!skipLate || when >= now) this.scheduleClick(when, accented, metronome.endAt)
     }
   }
 

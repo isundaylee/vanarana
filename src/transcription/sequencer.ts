@@ -1,5 +1,5 @@
-import { barKeys, chordMidi, DEFAULT_BPM, MAX_BPM, MIN_BPM, type Chart } from './model'
-import type { ChordPlayer } from './player'
+import { barKeys, barMeters, chordMidi, DEFAULT_BPM, MAX_BPM, MIN_BPM, type Chart } from './model'
+import type { ChordPlayer, ClickPattern } from './player'
 
 export interface ChartPlaybackState {
   position?: number
@@ -36,7 +36,7 @@ type SequencePlayer = Pick<ChordPlayer, 'prepare' | 'play' | 'stop' | 'startMetr
 type Sound = { midi: number[]; end: number }
 type Slot = { barId: string; chordId: string | null; sound: Sound | null; end: number }
 type Melody = { id: string; pitch: number; velocity: number; start: number; end: number }
-type Snapshot = { slots: Slot[]; melody: Melody[]; bpm: number; metronome: boolean }
+type Snapshot = { pattern: ClickPattern; slots: Slot[]; melody: Melody[]; bpm: number; metronome: boolean }
 const idle = (): ChartPlaybackState => ({ playing: false, barId: null, chordId: null, error: null })
 const MELODY_LOOKAHEAD_MS = 100
 const AUDIO_WATCHDOG_MS = 100
@@ -60,6 +60,7 @@ export class ChartSequencer {
   private activated = false
   private metronomeEnabled = false
   private bpm = DEFAULT_BPM
+  private pattern: ClickPattern = []
   private options: ChartPlaybackOptions = {}
 
   constructor(player: SequencePlayer, onState: (state: ChartPlaybackState) => void, clock: SequencerClock = browserClock) {
@@ -79,6 +80,7 @@ export class ChartSequencer {
       this.slots = sequence.slots
       this.melody = sequence.melody
       this.bpm = sequence.bpm
+      this.pattern = sequence.pattern
       this.metronomeEnabled = sequence.metronome
       if (!this.slots.length) { this.onState(idle()); return }
       const cancelled = new Promise<void>(resolve => { this.cancelActivation = resolve })
@@ -93,7 +95,7 @@ export class ChartSequencer {
       this.activated = true
       if (this.metronomeEnabled) {
         const duration = this.slots[this.slots.length - 1].end / 1000
-        this.player.startMetronome(sequence.bpm, duration, startedAt / 1000)
+        this.player.startMetronome(sequence.bpm, duration, startedAt / 1000, this.pattern)
       }
       this.advance(request)
     } catch (error) { this.fail(request, error) }
@@ -130,7 +132,7 @@ export class ChartSequencer {
     this.metronomeEnabled = enabled
     if (!this.activated) return
     if (!enabled) this.player.stopMetronome()
-    else this.player.startMetronome(this.bpm, this.slots[this.slots.length - 1].end / 1000, this.musicStartedAt / 1000)
+    else this.player.startMetronome(this.bpm, this.slots[this.slots.length - 1].end / 1000, this.musicStartedAt / 1000, this.pattern)
   }
 
   stop(): void {
@@ -240,7 +242,9 @@ function snapshot(chart: Chart, key: number, startBarId: string | undefined): Sn
   const requestedBpm = chart.bpm ?? DEFAULT_BPM
   const bpm = Number.isFinite(requestedBpm) ? Math.max(MIN_BPM, Math.min(MAX_BPM, requestedBpm)) : DEFAULT_BPM
   const beatDuration = 60_000 / bpm
-  const barDuration = 4 * beatDuration
+  const meters = barMeters(chart.bars, chart.timeSignature)
+  const origin = meters[first]?.start ?? 0
+  const pattern: ClickPattern = []
   const slots: Slot[] = []
   const melody: Melody[] = []
   const bars = chart.bars
@@ -251,8 +255,13 @@ function snapshot(chart: Chart, key: number, startBarId: string | undefined): Sn
     for (const chord of bars[i].chords) if (!chord.hold) previousMidi = chord.unknown ? null : chordMidi(chord, keys[i])
   }
   bars.slice(first).forEach((bar, barIndex) => {
-    const start = barIndex * barDuration
-    const end = (barIndex + 1) * barDuration
+    const meter = meters[first + barIndex]
+    const start = (meter.start - origin) * beatDuration
+    const end = (meter.end - origin) * beatDuration
+    const barDuration = meter.length * beatDuration
+    for (let n = 0; n < meter.count; n++) {
+      pattern.push({ quarter: meter.start - origin + n * meter.unit, accent: n % meter.group === 0 })
+    }
     if (!bar.chords.length) {
       sound = null
       slots.push({ barId: bar.id, chordId: null, sound: null, end })
@@ -267,11 +276,11 @@ function snapshot(chart: Chart, key: number, startBarId: string | undefined): Sn
       slots.push({ barId: bar.id, chordId: chord.id, sound, end: slotEnd })
     })
   })
-  const sequenceEnd = (bars.length - first) * barDuration
+  const sequenceEnd = slots.at(-1)?.end ?? 0
   // Include notes held across a selected start, trimming only their elapsed head.
   chart.bars.forEach((bar, index) => {
     for (const note of bar.melody ?? []) {
-      const start = ((index - first) * 4 + note.offset) * beatDuration
+      const start = (meters[index].start - origin + note.offset) * beatDuration
       const end = Math.min(sequenceEnd, start + note.duration * beatDuration)
       if (end <= 0 || start >= sequenceEnd) continue
       const pitch = note.pitch + key - chart.sourceKey
@@ -280,5 +289,5 @@ function snapshot(chart: Chart, key: number, startBarId: string | undefined): Sn
     }
   })
   melody.sort((a, b) => a.start - b.start)
-  return { slots, melody, bpm, metronome: chart.metronome !== false }
+  return { pattern, slots, melody, bpm, metronome: chart.metronome !== false }
 }

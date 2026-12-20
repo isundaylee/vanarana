@@ -753,3 +753,22 @@ test('unknown chords silence plain playback and reset subsequent holds', async t
   clock.tick(2000)
   assert.deepEqual(played.map(p => p.at), [0, 3000, 5000])
 })
+
+test('starting in an inherited waltz keeps quarter-note BPM and changes accents at 6/8', async t => {
+  const { sequencer, clock, player, played } = setup(t)
+  let clicks
+  player.startMetronome = (_, seconds, start, pattern) => {
+    assert.equal(seconds, 4)
+    clicks = pattern
+  }
+  await sequencer.play(chart([
+    { id: 'a', timeSignature: '3/4', chords: [] },
+    { id: 'b', chords: [chord('b')] },
+    { id: 'c', timeSignature: '6/8', chords: [chord('c')] },
+    { id: 'd', timeSignature: '2/4', chords: [chord('d')] },
+  ], 120), 0, 'b')
+  assert.deepEqual(clicks.map(c => c.quarter), [0, 1, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7])
+  assert.deepEqual(clicks.filter(c => c.accent).map(c => c.quarter), [0, 3, 4.5, 6])
+  clock.tick(4000)
+  assert.deepEqual(played.map(p => p.at), [0, 1500, 3000])
+})

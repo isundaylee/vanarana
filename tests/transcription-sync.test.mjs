@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zipSync, unzipSync, strToU8 } from 'fflate'
 import { transcriptionApi } from '../library.mjs'
-import { createChart, parseBarText, parseCharts, serializeCharts, copyChart, validateTiming } from '../src/transcription/model.ts'
+import { barMeters, changeMeter, createChart, parseBarText, parseCharts, serializeCharts, copyChart, validateTiming } from '../src/transcription/model.ts'
 import { ChordPlayer } from '../src/transcription/player.ts'
 import { beatTime, timeline, SynchronizedPlayer } from '../src/transcription/synchronized.ts'
 import { pack, unpack } from '../src/transcription/package.ts'
@@ -351,5 +351,42 @@ test('repeat markers survive ZIPs and chart copies without copying answers or ch
   for (const invalid of [0, -1, 4, 5, 1.5, '1', null]) {
     chart.bars[3].repeatOf = invalid
     assert.throws(() => parseCharts(serializeCharts([chart])), /repeatOf/)
+  }
+})
+
+test('mixed meter follows changes through recording anchors, holds, melody and ZIPs', () => {
+  const song = study()
+  song.timeSignature = '3/4'
+  song.bars[2].timeSignature = '6/8'
+  song.bars[3].timeSignature = '4/4'
+  song.timing.bars[1].beats = [2.5, 3.5]
+  song.bars[1].melody = [{id:'cross', pitch:60, offset:2, duration:2.5, velocity:1}]
+  const saved = unpack(pack(song, audio)).chart
+  assert.deepEqual(barMeters(saved.bars, saved.timeSignature).map(m => m.signature), ['3/4', '3/4', '6/8', '4/4'])
+  const { events, slots } = timeline(saved, 0)
+  assert.deepEqual(slots.map(slot => slot.start), [0, 1, 2, 3, 4, 5.6])
+  const clicks = events.filter(e => e.kind === 'click')
+  assert.equal(clicks.length, 16)
+  assert.deepEqual(clicks.filter(e => e.accent).map(e => e.start), [0, 2, 4, 4.8, 5.6])
+  const note = events.find(e => e.kind === 'melody')
+  assert.deepEqual([note.start, note.end], [3.5, 4.8])
+  assert.equal(events.find(e => e.kind === 'chord').end, 2)
+  song.bars[1].melody[0].offset = 3
+  assert.throws(() => serializeCharts([song]), /offset/)
+})
+
+test('meter changes resample interior anchors without moving downbeats or later explicit changes', () => {
+  const song = study()
+  song.timing.bars[0].beats = [.5, 1, 1.5]
+  song.bars[1].timeSignature = '4/4'
+  song.timing.bars[1].beats = [2.4, 3.15, 3.5]
+  const changed = changeMeter(song, 0, '3/4')
+  assert.deepEqual(changed.timing.bars[0].beats, [2/3, 4/3])
+  assert.deepEqual(changed.timing.bars.slice(1), song.timing.bars.slice(1))
+  assert.deepEqual(changed.bars, song.bars)
+  assert.equal(song.timing.bars[0].beats.length, 3)
+  for (const invalid of ['0/4', '4/3', '3', 3, null]) {
+    assert.throws(() => serializeCharts([{...song, timeSignature: invalid}]), /time signature/)
+    assert.throws(() => serializeCharts([{...song, bars: [{...song.bars[0], timeSignature: invalid}]}]), /time signature/)
   }
 })

@@ -16,7 +16,7 @@ export function unpack(bytes: Uint8Array) {
   const charts = parseCharts(strFromU8(files['chart.json']))
   if (charts.length !== 1) throw Error('A package must contain one chart.')
   const chart = charts[0]
-  chart.timing = validateTiming(JSON.parse(strFromU8(files['timing.json'])), chart.bars)
+  chart.timing = validateTiming(JSON.parse(strFromU8(files['timing.json'])), chart.bars, chart.timeSignature)
   return { chart, audio: files['audio.mp3'] }
 }
 
@@ -24,7 +24,7 @@ export function pack(chart: Chart, audio: Uint8Array) {
   if (!chart.timing) throw Error('No recording timing.')
   return zipSync({
     'chart.json': strToU8(serializeCharts([{ ...chart, timing: undefined }])),
-    'timing.json': strToU8(JSON.stringify(validateTiming(chart.timing, chart.bars))),
+    'timing.json': strToU8(JSON.stringify(validateTiming(chart.timing, chart.bars, chart.timeSignature))),
     'audio.mp3': audio,
   }, { level: 0 })
 }

@@ -708,3 +708,18 @@ test('piano quiz schedules the whole phrase together and cancels upcoming chords
   assert.ok(sources.slice(4, 12).every(source => source.stopped))
   assert.equal(sources.at(-1).starts[0].when, 0)
 })
+
+test('metronome schedules mixed quarter and eighth clicks from the chart pattern', async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+  const { player, audio, sources } = setup(t)
+  await player.prepare()
+  player.startMetronome(120, 3, 0, [0, 1, 2, 3, 3.5, 4, 4.5, 5, 5.5].map(quarter => ({
+    quarter, accent: [0, 3, 4.5].includes(quarter),
+  })))
+  for (let step = 0; step < 60; step++) {
+    audio.advance(.05)
+    t.mock.timers.tick(50)
+  }
+  assert.deepEqual(sources.map(s => s.starts[0].when), [0, .5, 1, 1.5, 1.75, 2, 2.25, 2.5, 2.75])
+  assert.deepEqual(sources.map(s => s.frequency.events[0][1]), [1320, 880, 880, 1320, 880, 880, 1320, 880, 880])
+})

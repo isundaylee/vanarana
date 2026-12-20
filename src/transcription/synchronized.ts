@@ -1,4 +1,4 @@
-import { barKeys, chordMidi, validateTiming, type Chart, type Timing } from './model'
+import { barKeys, barMeters, barTime, chordMidi, validateTiming, type Chart, type Timing } from './model'
 import { ChordPlayer } from './player'
 import { decodeRecording } from './package'
 import { fetchRecording } from './library'
@@ -12,28 +12,34 @@ type Event = { start: number; end: number } & (
 )
 
 // Interpolate within a beat, including uneven beats and chords that divide a bar into thirds.
-export function beatTime(map: Timing, beat: number): number {
-  const index = Math.floor(beat / 4)
-  const bar = map.bars[index]
-  if (!bar) return map.end
-  const next = map.bars[index + 1]?.start ?? map.end
-  const offset = beat - 4 * index
-  if (!bar.beats) return bar.start + (next - bar.start) * offset / 4
-  const times = [bar.start, ...bar.beats, next]
-  const i = Math.floor(offset)
-  return times[i] + (times[i+1] - times[i]) * (offset - i)
+export function beatTime(map: Timing, beat: number, meters?: ReturnType<typeof barMeters>): number {
+  if (!meters) {
+    const index = Math.floor(beat / 4)
+    return index >= map.bars.length ? map.end : barTime(map, index, beat / 4 - index)
+  }
+  let lo = 0, hi = meters.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (meters[mid].end <= beat) lo = mid + 1
+    else hi = mid
+  }
+  return lo === meters.length ? map.end : barTime(map, lo, (beat - meters[lo].start) / meters[lo].length)
 }
 
 export function timeline(chart: Chart, key: number) {
-  const map = validateTiming(chart.timing, chart.bars)
+  const map = validateTiming(chart.timing, chart.bars, chart.timeSignature)
+  const meters = barMeters(chart.bars, chart.timeSignature)
   const keys = barKeys(chart.bars, key)
   const slots: Slot[] = []
   const events: Event[] = []
   let sound: Event | undefined
   chart.bars.forEach((bar, i) => {
-    const at = (offset: number) => beatTime(map, i * 4 + offset)
+    const meter = meters[i]
+    const at = (offset: number) => beatTime(map, meter.start + offset, meters)
     if (chart.metronome !== false) {
-      for (let n = 0; n < 4; n++) events.push({ kind: 'click', start: at(n), end: at(n + 1), accent: !n })
+      for (let n = 0; n < meter.count; n++) events.push({
+        kind: 'click', start: at(n * meter.unit), end: at((n + 1) * meter.unit), accent: n % meter.group === 0,
+      })
     }
     for (const note of bar.melody ?? []) {
       events.push({ kind: 'melody', start: at(note.offset), end: at(note.offset + note.duration),
@@ -42,8 +48,8 @@ export function timeline(chart: Chart, key: number) {
     const count = bar.chords.length || 1
     for (let j = 0; j < count; j++) {
       const chord = bar.chords[j]
-      const start = at(4 * j / count)
-      const end = at(4 * (j + 1) / count)
+      const start = at(meter.length * j / count)
+      const end = at(meter.length * (j + 1) / count)
       slots.push({ start, end, barIndex: i, barId: bar.id, chordId: chord?.id ?? null })
       if (!chord || chord.unknown) sound = undefined
       else if (chord.hold) {

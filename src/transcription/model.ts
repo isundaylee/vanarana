@@ -20,7 +20,7 @@ export interface MelodyNote {
   id: string
   /** Absolute MIDI pitch in sourceKey, before any playback transposition. */
   pitch: number
-  /** Quarter-note beats from the beginning of the owning bar, in [0, 4). */
+  /** Quarter-note beats from the beginning of the owning bar, strictly before its end. */
   offset: number
   /** Quarter-note beats; sustained notes may extend across subsequent bars. */
   duration: number
@@ -48,6 +48,8 @@ export interface Bar {
   melody?: MelodyNote[]
   /** From this bar onward, semitones above the chart tonic. Zero restores it. */
   keyOffset?: number
+  /** Applies from this bar until the next explicit change. */
+  timeSignature?: string
   newRow?: boolean
   /** Learner note and optional analysis revealed with corrections. */
   note?: string
@@ -61,6 +63,7 @@ export interface Chart {
   id: string
   name: string
   sourceKey: number
+  timeSignature?: string
   bpm?: number
   metronome?: boolean
   recordingRate?: 1 | 0.5
@@ -72,6 +75,35 @@ export function barKeys(bars: readonly Bar[], tonic: number): number[] {
   return bars.map(bar => {
     offset = bar.keyOffset ?? offset
     return (tonic + offset) % 12
+  })
+}
+
+export const DEFAULT_METER = '4/4'
+export const METERS = [4, 8, 2, 16].flatMap(unit =>
+  Array.from({ length: 16 }, (_, i) => `${i + 1}/${unit}`))
+
+function meter(value: unknown, label: string) {
+  if (typeof value !== 'string' || !METERS.includes(value)) throw Error(`${label} has an invalid time signature.`)
+  return value
+}
+
+// BPM and melody positions always use quarter notes. Anchors and clicks use
+// the written beat unit, so 6/8 spans three quarters with six eighth-note clicks.
+function measure(signature: string) {
+  const [count, denominator] = signature.split('/').map(Number)
+  const unit = 4 / denominator
+  const group = denominator >= 8 && count >= 6 && count % 3 === 0 ? 3 : count
+  return { signature, count, unit, group, length: count * unit }
+}
+
+export function barMeters(bars: readonly Bar[], opening = DEFAULT_METER) {
+  let current = measure(opening)
+  let end = 0
+  return bars.map(bar => {
+    if (bar.timeSignature) current = measure(bar.timeSignature)
+    const start = end
+    end += current.length
+    return { ...current, start, end }
   })
 }
 
@@ -403,6 +435,8 @@ function validateCharts(value: unknown): Chart[] {
       sourceKey: pitchClass(input.sourceKey, `${label} source key`),
       bars: [],
     }
+    if (input.timeSignature !== undefined) chart.timeSignature = meter(input.timeSignature, label)
+    let barLength = measure(chart.timeSignature ?? DEFAULT_METER).length
     if (input.bpm !== undefined) {
       if (typeof input.bpm !== 'number' || !Number.isInteger(input.bpm) || input.bpm < MIN_BPM || input.bpm > MAX_BPM) throw new Error(`Tempo must be a whole number from ${MIN_BPM} to ${MAX_BPM} BPM.`)
       chart.bpm = input.bpm
@@ -438,6 +472,10 @@ function validateCharts(value: unknown): Chart[] {
         bar.repeatOf = source
       }
       if (inputBar.gradeOverrides !== undefined) bar.gradeOverrides = gradeOverrides(inputBar.gradeOverrides, barLabel)
+      if (inputBar.timeSignature !== undefined) {
+        bar.timeSignature = meter(inputBar.timeSignature, barLabel)
+        barLength = measure(bar.timeSignature).length
+      }
       if (inputBar.keyOffset !== undefined) bar.keyOffset = pitchClass(inputBar.keyOffset, `${barLabel} key offset`)
       if (inputBar.newRow !== undefined) {
         if (typeof inputBar.newRow !== 'boolean') throw new Error(`${barLabel} newRow must be a boolean.`)
@@ -486,8 +524,8 @@ function validateCharts(value: unknown): Chart[] {
           if (typeof inputNote.pitch !== 'number' || !Number.isInteger(inputNote.pitch) || inputNote.pitch < 0 || inputNote.pitch > 127) {
             throw new Error(`${noteLabel} pitch must be a whole MIDI number from 0 to 127.`)
           }
-          if (typeof inputNote.offset !== 'number' || !Number.isFinite(inputNote.offset) || inputNote.offset < 0 || inputNote.offset >= 4) {
-            throw new Error(`${noteLabel} offset must be a finite number of beats from 0 up to, but not including, 4.`)
+          if (typeof inputNote.offset !== 'number' || !Number.isFinite(inputNote.offset) || inputNote.offset < 0 || inputNote.offset >= barLength) {
+            throw new Error(`${noteLabel} offset must be a finite number of beats from 0 up to, but not including, ${barLength}.`)
           }
           if (typeof inputNote.duration !== 'number' || !Number.isFinite(inputNote.duration) || inputNote.duration <= 0 || inputNote.duration > MAX_MELODY_DURATION_BEATS) {
             throw new Error(`${noteLabel} duration must be positive and at most ${MAX_MELODY_DURATION_BEATS} beats.`)
@@ -506,7 +544,7 @@ function validateCharts(value: unknown): Chart[] {
       }
       return bar
     })
-    if (input.timing !== undefined) chart.timing = validateTiming(input.timing, chart.bars)
+    if (input.timing !== undefined) chart.timing = validateTiming(input.timing, chart.bars, chart.timeSignature)
     return chart
   })
 }
@@ -535,7 +573,7 @@ export function serializeCharts(charts: Chart[]): string {
 export interface Anchor {
   id: string
   start: number
-  /** Absolute timestamps of beats 2–4. Beat 1 is start. */
+  /** Absolute timestamps of the interior beats in the active meter. Beat 1 is start. */
   beats?: number[]
 }
 
@@ -548,7 +586,7 @@ export interface Timing {
   bars: Anchor[]
 }
 
-export function validateTiming(value: unknown, bars: Bar[]): Timing {
+export function validateTiming(value: unknown, bars: Bar[], opening?: string): Timing {
   const data = record(value, 'Recording timing')
   if (data.version !== 1) throw Error('Unsupported timing version.')
   const title = boundedText(data.title, 'Recording title', 512, false)
@@ -565,19 +603,55 @@ export function validateTiming(value: unknown, bars: Bar[]): Timing {
     previous = t
     return t
   }
+  const meters = barMeters(bars, opening)
   const anchors = points.map((point, i) => {
     const entry = record(point, 'Bar timing')
     const id = bars[i].id
     if (entry.id !== id) throw Error('Timing must match chart bar IDs in order.')
     const anchor: Anchor = { id, start: time(entry.start) }
     if (entry.beats !== undefined) {
-      const beats = list(entry.beats, 'Interior beats', 3)
-      if (beats.length !== 3) throw Error('Provide exactly three interior beats per bar.')
+      const count = meters[i].count - 1
+      const beats = list(entry.beats, 'Interior beats', count)
+      if (beats.length !== count) throw Error(`Provide ${count} interior beats for bar ${i + 1}.`)
       anchor.beats = beats.map(time)
     }
     return anchor
   })
   return { version: 1, title, url, duration, end, bars: anchors }
+}
+
+/** Convert a fraction of a measure to seconds, following any uneven beat anchors. */
+export function barTime(map: Timing, index: number, fraction: number) {
+  const bar = map.bars[index]
+  const next = map.bars[index + 1]?.start ?? map.end
+  if (fraction >= 1) return next
+  if (!bar.beats?.length) return bar.start + fraction * (next - bar.start)
+  const offset = fraction * (bar.beats.length + 1)
+  const i = Math.floor(offset)
+  const a = bar.beats[i - 1] ?? bar.start
+  return a + ((bar.beats[i] ?? next) - a) * (offset - i)
+}
+
+/** Change meter without moving recorded downbeats or touching chord entries. */
+export function changeMeter(chart: Chart, index: number, signature?: string): Chart {
+  const bars = chart.bars.slice()
+  const bar = { ...bars[index] }
+  if (index && signature) bar.timeSignature = signature
+  else delete bar.timeSignature
+  bars[index] = bar
+  const next = { ...chart, bars }
+  if (!index) next.timeSignature = signature
+  const map = chart.timing
+  if (map) {
+    const meters = barMeters(bars, next.timeSignature)
+    next.timing = { ...map, bars: map.bars.map((point, i) => {
+      const count = meters[i].count
+      if (!point.beats || point.beats.length === count - 1) return point
+      const beats = Array.from({ length: count - 1 }, (_, j) => barTime(map, i, (j + 1) / count))
+      return { ...point, beats }
+    }) }
+  }
+  return next
 }
 
 export function copyChart(chart: Chart): Chart {

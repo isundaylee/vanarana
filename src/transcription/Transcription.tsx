@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
-import { chartVersions, playbackVersion, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BAR_NOTE, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
+import { chartVersions, playbackVersion, barKeys, barMeters, changeMeter, METERS, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BAR_NOTE, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
 import type { Conflict, Choice } from './merge'
@@ -56,14 +56,15 @@ function AuditionGrid({ mode, tonic, adding, disabled, last, onPlay }: {
 
 const DRAFT_WARNING = 'Finish the bar text or discard the unfinished edit first. Your last valid chart is unchanged.'
 /** Melody coverage includes bars crossed by one sustained note. */
-function melodyCoverage(bars: Bar[]): Set<string> {
-  const changes = Array(bars.length + 1).fill(0) as number[]
-  bars.forEach((bar, index) => bar.melody?.forEach(note => {
-    changes[index]++
-    changes[Math.min(bars.length, index + Math.ceil((note.offset + note.duration) / 4))]--
-  }))
-  let active = 0
-  return new Set(bars.filter((_, index) => { active += changes[index]; return active > 0 }).map(bar => bar.id))
+function melodyCoverage(bars: Bar[], opening?: string): Set<string> {
+  const meters = barMeters(bars, opening)
+  let until = 0
+  const covered = new Set<string>()
+  bars.forEach((bar, i) => {
+    for (const note of bar.melody ?? []) until = Math.max(until, meters[i].start + note.offset + note.duration)
+    if (until > meters[i].start) covered.add(bar.id)
+  })
+  return covered
 }
 function positionNote(event: { currentTarget: HTMLElement }) {
   const cell = event.currentTarget
@@ -78,12 +79,12 @@ function positionNote(event: { currentTarget: HTMLElement }) {
 /** Retain a working trailing block; never remove the cell currently being edited. */
 function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   if (chart.timing) return chart
-  const melodyBars = melodyCoverage(chart.bars)
+  const melodyBars = melodyCoverage(chart.bars, chart.timeSignature)
   let end = chart.bars.length
   let empty = 0
   for (let index = end - 1; index >= 0; index--) {
     const bar = chart.bars[index]
-    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.note || bar.referenceNote || bar.repeatOf || bar.gradeOverrides?.length || bar.section || bar.time) break
+    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.timeSignature || bar.newRow || bar.note || bar.referenceNote || bar.repeatOf || bar.gradeOverrides?.length || bar.section || bar.time) break
     empty++
   }
   const protectedIndex = chart.bars.findIndex(bar => bar.id === protectedId)
@@ -208,9 +209,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const forPlayback = (source: Chart) => reviewed ? playbackVersion(source, showCorrections) : source
   const visibleBars: Bar[] = chart?.bars.length ? chart.bars : [{ id: emptyBarId, chords: [] }]
   const bar = chart ? visibleBars.find(item => item.id === selectedBar) : undefined
-  const melodyBars = melodyCoverage(chart?.bars ?? [])
+  const melodyBars = melodyCoverage(chart?.bars ?? [], chart?.timeSignature)
   const key = mode === 'letters' ? targetKey ?? chart?.sourceKey ?? 0 : chart?.sourceKey ?? 0
 
+  const meters = barMeters(visibleBars, chart?.timeSignature)
   const keys = barKeys(visibleBars, key)
   const selectedIndex = bar ? visibleBars.indexOf(bar) : -1
   const startIndex = cue?.index ?? selectedIndex
@@ -450,6 +452,11 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       }
     }
     if (playback.playing && JSON.stringify(chart) !== JSON.stringify(revised)) {
+      if (!chart || chart.timeSignature !== revised.timeSignature ||
+          revised.bars.some((item, i) => item.timeSignature !== chart.bars[i]?.timeSignature)) {
+        stopPlayback()
+        return
+      }
       const tonic = mode === 'letters' ? targetKey ?? revised.sourceKey : revised.sourceKey
       const current = playbackVersion(revised, showCorrections)
       if (revised.timing) {
@@ -644,7 +651,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     const shown = showCorrections ? reference : answer
     const missing = !showCorrections && levels.length > answer.length
     return <span className="tx-bar-entries" aria-hidden={hidden || undefined}>
-      {(barIndex === 0 || item.keyOffset !== undefined) && <strong className="tx-key-change">1={KEYS[key]}</strong>}
+      {(barIndex === 0 || item.keyOffset !== undefined || item.timeSignature) && <strong className="tx-bar-markers">
+        {(barIndex === 0 || item.keyOffset !== undefined) && <span className="tx-key-change">1={KEYS[key]}</span>}
+        {(barIndex === 0 || item.timeSignature) && <span className="tx-meter-change">{meters[barIndex].signature}</span>}
+      </strong>}
       {hasExtra && showCorrections && <del>{answer.map(c => chordLabel(c, mode, key)).join(' ') || '—'} </del>}
       {shown.length ? shown.map((value, index) => {
         const prior = answer[index]
@@ -727,6 +737,16 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         <div className="tx-chart-info">
           <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}{bar?.repeatOf && ` · Repeat of bar ${bar.repeatOf}`}</span>
           {bar && <>
+            <select className="tx-meter" aria-label="Time signature" disabled={!!draftError}
+              title={selectedIndex === 0 ? 'Opening time signature' : `Time signature from bar ${selectedIndex + 1} until the next change`}
+              value={selectedIndex === 0 ? meters[0].signature : bar.timeSignature ?? ''}
+              onChange={event => {
+                const signature = event.currentTarget.value || undefined
+                update(current => changeMeter(current.bars.length ? current : { ...current, bars: visibleBars }, selectedIndex, signature))
+              }}>
+              {selectedIndex > 0 && <option value="">↳ {meters[selectedIndex - 1].signature} (inherit)</option>}
+              {METERS.map(signature => <option key={signature}>{signature}</option>)}
+            </select>
             <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : selectedReviews || (showCorrections && bar.referenceNote) ? 'Notes' : 'Add note'}</button>
             <div key={bar.id} id="tx-bar-note" popover="auto">
               {selectedReviews?.map(text => <p key={text} className="tx-reviewed-note">{text}</p>)}

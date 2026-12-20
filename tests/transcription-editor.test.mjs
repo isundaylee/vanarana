@@ -1422,3 +1422,31 @@ test('a dashed hold hint distinguishes repeatable omissions without revealing or
     assert.equal(editor.writes.length, 0)
   } finally { await editor.close() }
 })
+
+test('opening and inherited time signatures can be changed, reset and removed without editing answers', async () => {
+  const song = createChart('Waltz')
+  song.bars[0].chords = parseBarText('3/4')
+  const editor = await mountAutoGrowthEditor([song])
+  const { byLabel, click, saved, window } = editor
+  const setMeter = value => act(async () => {
+    const field = byLabel('Time signature')
+    field.value = value
+    field.dispatchEvent(new window.Event('change', { bubbles: true }))
+  })
+  try {
+    await click(byLabel('Select bar 1'))
+    await setMeter('3/4')
+    await click(byLabel('Select bar 2'))
+    assert.match(byLabel('Time signature').selectedOptions[0].textContent, /3\/4/)
+    await setMeter('6/8')
+    await click(byLabel('Select bar 4'))
+    await setMeter('3/4')
+    await editor.reload()
+    assert.deepEqual(Array.from(document.querySelectorAll('.tx-meter-change'), el => el.textContent), ['3/4', '6/8', '3/4'])
+    await click(byLabel('Select bar 2'))
+    await setMeter('')
+    assert.equal(saved()[0].bars[1].timeSignature, undefined)
+    assert.equal(saved()[0].timeSignature, '3/4')
+    assert.deepEqual(saved()[0].bars[0].chords, song.bars[0].chords)
+  } finally { await editor.close() }
+})
