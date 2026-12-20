@@ -3,7 +3,7 @@ import { barVersions, playbackVersion, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MI
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
 import type { Conflict, Choice } from './merge'
-import { Autosave, fetchRecording, loadLibrary, type SaveStatus } from './library'
+import { Autosave, fetchRecording, loadLibrary, watchLibrary, type SaveStatus } from './library'
 import { MAX_PACKAGE, pack, unpack } from './package'
 import { SynchronizedPlayer } from './synchronized'
 import RecordingControls from './RecordingControls'
@@ -451,21 +451,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
 
   useEffect(() => {
     if (!active || importing || draftError) return
-    const controller = new AbortController()
-    const refresh = () => {
-      if (!document.hidden) void autosave.refresh(controller.signal).catch(() => {
-        // The next poll retries. A failed read must not change save status.
-      })
-    }
-    const timer = window.setInterval(refresh, 3000)
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      controller.abort()
-      window.clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-      document.removeEventListener('visibilitychange', refresh)
-    }
+    return watchLibrary(autosave)
   }, [active, importing, draftError, autosave])
 
   const followChartLink = useEffectEvent(() => {

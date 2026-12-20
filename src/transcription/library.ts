@@ -16,6 +16,68 @@ export async function loadLibrary(signal?: AbortSignal) {
   return { revision, charts: parseCharts(await response.text()) }
 }
 
+// Notifications only invalidate the snapshot. Always read through the same
+// conditional HTTP endpoint, including on reconnect after a missed event.
+export function watchLibrary(save: Autosave) {
+  const controller = new AbortController()
+  let socket: WebSocket | undefined
+  let reconnect: number | undefined
+  let delay = 1000
+  let refreshing = false
+  let requested = false
+  const refresh = async () => {
+    if (document.hidden || controller.signal.aborted) return
+    requested = true
+    if (refreshing) return
+    refreshing = true
+    try {
+      while (requested && !controller.signal.aborted) {
+        requested = false
+        await save.refresh(controller.signal)
+      }
+    } catch {
+      // Retry on the next focus, change or fallback poll.
+    } finally {
+      refreshing = false
+    }
+  }
+  function connect() {
+    if (!window.WebSocket || controller.signal.aborted) return
+    const address = new URL(url + '/events', window.location.href)
+    address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:'
+    try {
+      socket = new window.WebSocket(address)
+    } catch {
+      return // Some environments block WebSockets but allow HTTP.
+    }
+    socket.onopen = () => { delay = 1000; void refresh() }
+    socket.onmessage = event => {
+      if (event.data !== save.revision) void refresh()
+    }
+    socket.onclose = () => {
+      if (controller.signal.aborted) return
+      reconnect = window.setTimeout(connect, delay)
+      delay = Math.min(30000, delay * 2)
+    }
+  }
+  connect()
+  const fallback = window.setInterval(() => {
+    if (socket?.readyState !== 1) void refresh()
+  }, 3000)
+  const catchUp = window.setInterval(refresh, 60000)
+  window.addEventListener('focus', refresh)
+  document.addEventListener('visibilitychange', refresh)
+  return () => {
+    controller.abort()
+    socket?.close()
+    window.clearTimeout(reconnect)
+    window.clearInterval(fallback)
+    window.clearInterval(catchUp)
+    window.removeEventListener('focus', refresh)
+    document.removeEventListener('visibilitychange', refresh)
+  }
+}
+
 type Snapshot = Awaited<ReturnType<typeof loadLibrary>>
 
 // Each PUT is based on the last acknowledged snapshot. While it is in flight,
@@ -24,7 +86,7 @@ export class Autosave {
   private pending?: string
   private timer?: ReturnType<typeof setTimeout>
   private writing = false
-  private polling = false
+  private deferred?: AbortSignal
   private importing = false
   private competing?: Snapshot
   private base: Snapshot
@@ -43,24 +105,30 @@ export class Autosave {
     return () => { this.onUpdate = undefined }
   }
 
+  get revision() { return this.base.revision }
+
   get dirty() { return this.writing || this.pending !== undefined }
 
   async refresh(signal: AbortSignal) {
-    if (this.dirty || this.polling || this.importing) return
-    const base = this.base
-    this.polling = true
-    try {
-      const response = await fetch(url, { signal, cache: 'no-store', headers: { 'If-None-Match': base.revision } })
-      if (response.status === 304) return
-      const revision = revisionOf(response)
-      if (revision === base.revision) return
-      const charts = parseCharts(await response.text())
-      if (signal.aborted || this.base !== base || this.dirty || this.importing) return
-      this.base = { revision, charts }
-      this.onUpdate?.(charts)
-    } finally {
-      this.polling = false
+    if (this.dirty || this.importing) {
+      this.deferred = signal
+      return
     }
+    const base = this.base
+    const response = await fetch(url, { signal, cache: 'no-store', headers: { 'If-None-Match': base.revision } })
+    if (response.status === 304) return
+    const revision = revisionOf(response)
+    if (revision === base.revision) return
+    const charts = parseCharts(await response.text())
+    if (signal.aborted || this.base !== base || this.dirty || this.importing) return
+    this.base = { revision, charts }
+    this.onUpdate?.(charts)
+  }
+
+  private catchUp() {
+    const signal = this.deferred
+    this.deferred = undefined
+    if (signal && !signal.aborted && !this.dirty) void this.refresh(signal).catch(() => {})
   }
 
   async importPackage(file: File) {
@@ -122,7 +190,8 @@ export class Autosave {
     this.reconcile(this.competing, choices)
     if (this.competing) return
     if (this.pending) return this.flush()
-    else this.report('saved')
+    this.report('saved')
+    this.catchUp()
   }
 
   flush = async () => {
@@ -153,6 +222,7 @@ export class Autosave {
       this.report('failed')
     } finally {
       this.writing = false
+      this.catchUp()
     }
   }
 }

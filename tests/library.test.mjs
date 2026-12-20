@@ -125,3 +125,30 @@ test('two sessions merge later typing, resolve overlap, and refresh without echo
   assert.equal(received[0].bpm, 95)
   assert.deepEqual((await loadLibrary()).charts, received)
 })
+
+test('WebSocket subscribers get the committed revision for changed writes only', { timeout: 5000 }, async t => {
+  const { WebSocket } = await import('ws')
+  const { once } = await import('node:events')
+  const directory = mkdtempSync(join(tmpdir(), 'vanarana-events-'))
+  const server = createServer()
+  server.on('request', transcriptionApi({ directory, server }))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const origin = 'http://127.0.0.1:' + server.address().port
+  const url = origin + '/api/transcriptions'
+  const events = url.replace('http:', 'ws:') + '/events'
+  const client = new WebSocket(events, { origin })
+  t.after(() => { client.terminate(); server.close(); rmSync(directory, { recursive: true, force: true }) })
+  await once(client, 'open')
+  const invalid = new WebSocket(events, { origin: 'https://elsewhere.example' })
+  await once(invalid, 'error')
+  const revision = (await fetch(url)).headers.get('etag')
+  const message = once(client, 'message')
+  const put = (tag, charts) => fetch(url, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': tag }, body: serializeCharts(charts),
+  })
+  const chart = createChart('Saved')
+  assert.equal((await put(revision, [])).status, 204)
+  assert.equal((await put('stale', [chart])).status, 412)
+  const saved = await put(revision, [chart])
+  assert.equal((await message)[0].toString(), saved.headers.get('etag'))
+})

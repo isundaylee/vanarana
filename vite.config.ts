@@ -4,7 +4,7 @@ import { transcriptionApi } from './library.mjs'
 
 function installApi(server: ViteDevServer | PreviewServer) {
   const env = loadEnv(server.config.mode, server.config.root, 'VANARANA_')
-  server.middlewares.use(transcriptionApi({ directory: env.VANARANA_DATA_DIR }))
+  server.middlewares.use(transcriptionApi({ server: server.httpServer, directory: env.VANARANA_DATA_DIR }))
 }
 
 export default defineConfig({
