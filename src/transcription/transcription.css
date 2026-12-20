@@ -149,8 +149,7 @@
 .tx-chart .tx-missing { display: inline-block; padding: 0 4px; border: 1px dashed #64839a; border-radius: 3px; color: #365d78; background: #edf4f9; font-weight: 700; }
 .tx-chart .tx-missing[data-hold-hint] { min-width: 1.2em; text-align: center; border-color: #488479; background: #e7f5ef; color: #165745; }
 .tx-chart .tx-ungraded { background: #e3e5e7; color: #555d65; }
-.tx-chart .tx-bar-entries .tx-correct { display: inline-flex; gap: 3px; align-items: baseline; background: #d8efdd; color: #165634; }
-.tx-chart .tx-correct::after { content: '✓'; font-size: .8em; }
+.tx-chart .tx-bar-entries .tx-correct { background: #d8efdd; color: #165634; }
 .tx-chart .tx-minor { color: #704509; background: #ffedbe; border-bottom: 2px dotted; }
 .tx-chart .tx-major { color: #872735; background: #ffdedf; border-bottom: 2px solid; }
 .tx-chart-info { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 32px; margin-bottom: 4px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
