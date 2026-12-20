@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'node:http'
 import { transcriptionApi } from '../library.mjs'
-import { createChart, serializeCharts } from '../src/transcription/model.ts'
-import { Autosave } from '../src/transcription/library.ts'
+import { createChart, parseBarText, serializeCharts } from '../src/transcription/model.ts'
+import { Autosave, loadLibrary } from '../src/transcription/library.ts'
 
 test('library without sign-in persists across restarts and rejects stale or invalid snapshots', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'vanarana-'))
@@ -49,7 +49,7 @@ test('autosave coalesces edits, orders writes, retries failures and stops on con
   const requests = []
   t.mock.method(globalThis, 'fetch', (_, options) => new Promise(resolve => requests.push({ options, resolve })))
   const statuses = []
-  const save = new Autosave('first', status => statuses.push(status), 300)
+  const save = new Autosave({revision: 'first', charts: []}, status => statuses.push(status), 300)
   save.queue([createChart('a')])
   const writing = save.flush()
   save.queue([createChart('b')])
@@ -57,19 +57,71 @@ test('autosave coalesces edits, orders writes, retries failures and stops on con
   save.queue(latest)
   assert.equal(requests.length, 1)
   requests[0].resolve(new Response(null, { headers: { ETag: 'second' } }))
-  await writing
+  await new Promise(resolve => setImmediate(resolve))
   assert.equal(requests[1].options.headers['If-Match'], 'second')
   assert.equal(requests[1].options.body, serializeCharts(latest))
   requests[1].resolve(new Response(null, { status: 500 }))
-  await new Promise(resolve => setImmediate(resolve))
+  await writing
   assert.equal(statuses.at(-1), 'failed')
   const retry = save.flush()
   assert.equal(requests[2].options.body, serializeCharts(latest))
   requests[2].resolve(new Response(null, { status: 412 }))
+  await new Promise(resolve => setImmediate(resolve))
+  requests[3].resolve(new Response(serializeCharts([{ ...JSON.parse(requests[0].options.body).charts[0], name: 'Other' }]), { headers: { ETag: 'third' } }))
   await retry
-  save.queue([])
   await save.flush()
   assert.equal(statuses.at(-1), 'conflict')
-  assert.equal(requests.length, 3)
+  assert.equal(requests.length, 4)
   assert.ok(save.dirty)
+})
+
+test('two sessions merge later typing, resolve overlap, and refresh without echoes', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'vanarana-sync-'))
+  const server = createServer(transcriptionApi({ directory }))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => { server.close(); rmSync(directory, { recursive: true, force: true }) })
+  const request = globalThis.fetch
+  const origin = 'http://127.0.0.1:' + server.address().port
+  t.mock.method(globalThis, 'fetch', (path, options) => request(origin + path, options))
+  const chart = createChart('Study')
+  const setup = new Autosave(await loadLibrary(), () => {}, 100)
+  setup.queue([chart])
+  await setup.flush()
+  let received, conflicts
+  const mine = new Autosave(await loadLibrary(), (status, items) => { conflicts = items }, 100)
+  mine.subscribe(next => { received = next })
+  const theirs = new Autosave(await loadLibrary(), () => {}, 100)
+  const remote = structuredClone(chart)
+  remote.bars[0].referenceText = '5'
+  theirs.queue([remote])
+  await theirs.flush()
+  const local = structuredClone(chart)
+  local.bars[0].chords = parseBarText('4')
+  mine.queue([local])
+  const writing = mine.flush()
+  local.bars[0].chords = parseBarText('4 5')
+  mine.queue([local])
+  await writing
+  assert.equal(mine.dirty, false)
+  assert.equal(received[0].bars[0].referenceText, '5')
+  assert.deepEqual(received[0].bars[0].chords, local.bars[0].chords)
+  assert.deepEqual((await loadLibrary()).charts, received)
+  let otherView
+  theirs.subscribe(next => { otherView = next })
+  await theirs.refresh(new AbortController().signal)
+  assert.deepEqual(otherView, received)
+  otherView = undefined
+  await theirs.refresh(new AbortController().signal)
+  assert.equal(otherView, undefined)
+  theirs.queue([{ ...received[0], name: 'Remote' }])
+  await theirs.flush()
+  mine.queue([{ ...received[0], name: 'Local', bpm: 95 }])
+  await mine.flush()
+  assert.equal(conflicts.length, 1)
+  assert.ok(mine.dirty)
+  await mine.resolve(['remote'])
+  assert.equal(mine.dirty, false)
+  assert.equal(received[0].name, 'Remote')
+  assert.equal(received[0].bpm, 95)
+  assert.deepEqual((await loadLibrary()).charts, received)
 })

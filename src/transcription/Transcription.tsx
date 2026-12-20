@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExtern
 import { barVersions, playbackVersion, barKeys, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
+import type { Conflict, Choice } from './merge'
 import { Autosave, fetchRecording, loadLibrary, type SaveStatus } from './library'
 import { MAX_PACKAGE, pack, unpack } from './package'
 import { SynchronizedPlayer } from './synchronized'
@@ -89,6 +90,34 @@ function updateChartLink(id: string) {
 
 type Props = { active: boolean; saveDelay?: number }
 
+function ConflictDialog({ conflicts, resolve }: { conflicts: Conflict[], resolve: (choices: Choice[]) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [choices, setChoices] = useState<Choice[]>([])
+  const conflict = conflicts[choices.length]
+  useEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    return () => element.close()
+  }, [])
+  const choose = (choice: Choice) => {
+    const next = [...choices, choice]
+    if (next.length === conflicts.length) resolve(next)
+    else setChoices(next)
+  }
+  return <dialog className="tx-conflict" ref={dialog} aria-labelledby="tx-conflict-title" onCancel={event => event.preventDefault()}>
+    <h2 id="tx-conflict-title">Choose which edit to keep</h2>
+    <p>Saving paused. Independent changes will be kept.</p>
+    <div aria-live="polite" aria-atomic="true">
+      <strong>{conflict.label}</strong>
+      <p>Conflict {choices.length + 1} of {conflicts.length}</p>
+      <div className="tx-choices">
+        <button onClick={() => choose('local')}>Keep mine<code>{conflict.local}</code></button>
+        <button onClick={() => choose('remote')}>Use server edit<code>{conflict.remote}</code></button>
+      </div>
+    </div>
+  </dialog>
+}
+
 export default function Transcription(props: Props) {
   const [initial, setInitial] = useState<Awaited<ReturnType<typeof loadLibrary>>>()
   const [failed, setFailed] = useState(false)
@@ -109,7 +138,11 @@ export default function Transcription(props: Props) {
 function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited<ReturnType<typeof loadLibrary>> }) {
   const [charts, updateCharts] = useState(initial.charts)
   const [status, setStatus] = useState<SaveStatus>('saved')
-  const [autosave] = useState(() => new Autosave(initial.revision, setStatus, saveDelay))
+  const [conflicts, setConflicts] = useState<Conflict[]>([])
+  const [autosave] = useState(() => new Autosave(initial, (status, items) => {
+    setStatus(status)
+    setConflicts(items ?? [])
+  }, saveDelay))
   const setCharts = useCallback((next: Chart[]) => {
     autosave.queue(next)
     updateCharts(next)
@@ -269,7 +302,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   }
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!active || importing || event.defaultPrevented || event.isComposing ||
+    if (!active || importing || conflicts.length || event.defaultPrevented || event.isComposing ||
         event.metaKey || event.altKey || (event.ctrlKey && event.shiftKey)) return
     const target = event.target instanceof HTMLElement ? event.target : null
     if (target?.isContentEditable || target?.closest('textarea, select, input:not([type=range]):not([type=checkbox])')) return
@@ -383,6 +416,58 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   useEffect(() => {
     if (active) updateChartLink(chartId)
   }, [active, chartId])
+  const receiveCharts = useEffectEvent((next: Chart[]) => {
+    updateCharts(next)
+    const revised = next.find(item => item.id === chartId)
+    if (!revised) {
+      chooseChart(next[0]?.id ?? '')
+      return
+    }
+    const selected = revised.bars.find(item => item.id === selectedBar)
+    if (bar && !draftError) {
+      if (!selected) {
+        setSelectedBar(null)
+        setEditing(false)
+        clearDraft()
+      } else if (barText(selected) !== barText(bar) || selected.newRow !== bar.newRow ||
+                 selected.keyOffset !== bar.keyOffset) {
+        priorChords.current = selected.chords
+        clearDraft()
+      }
+    }
+    if (playback.playing && JSON.stringify(chart) !== JSON.stringify(revised)) {
+      const tonic = mode === 'letters' ? targetKey ?? revised.sourceKey : revised.sourceKey
+      const current = playbackVersion(revised, showCorrections)
+      if (revised.timing) {
+        sync.current?.refresh(current, tonic)
+        sync.current?.setMetronome(revised.metronome !== false)
+      } else {
+        sequencer.current?.refresh(current, tonic)
+        sequencer.current?.setMetronome(revised.metronome !== false)
+      }
+    }
+  })
+  useEffect(() => autosave.subscribe(next => receiveCharts(next)), [autosave])
+
+  useEffect(() => {
+    if (!active || importing || draftError) return
+    const controller = new AbortController()
+    const refresh = () => {
+      if (!document.hidden) void autosave.refresh(controller.signal).catch(() => {
+        // The next poll retries. A failed read must not change save status.
+      })
+    }
+    const timer = window.setInterval(refresh, 3000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [active, importing, draftError, autosave])
+
   const followChartLink = useEffectEvent(() => {
     const hash = window.location.hash
     if (hash !== '#transcription' && !hash.startsWith('#transcription/')) return
@@ -507,7 +592,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       <span className="tx-sr-only">Stop playback</span>
     </button>
   </div>
-  const saveStatus = <span className="tx-save-status" role="status">{status === 'saved' ? 'Saved on server' : status === 'saving' ? 'Saving…' : 'Not saved'}</span>
+  const saveStatus = <span className="tx-save-status" role="status">{status === 'saved' ? 'Saved on server' : status === 'saving' ? 'Saving…' : status === 'conflict' ? 'Saving paused' : 'Not saved'}</span>
   const metronome = chart && <button className="tx-toggle tx-metronome" aria-label="Metronome"
     aria-keyshortcuts="C" title="Toggle metronome (C)" aria-pressed={chart.metronome !== false}
     onClick={() => toggleMetronome(chart.metronome === false)}>Metronome</button>
@@ -560,7 +645,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       </div>
     </fieldset>
     {status === 'failed' && <p className="tx-notice" role="alert">Server save failed. Export a backup before leaving. <button onClick={autosave.flush}>Retry save</button></p>}
-    {status === 'conflict' && <p className="tx-notice" role="alert">The library changed elsewhere. Saving paused. Export your edits, then reload to see the server copy.</p>}
+    {active && conflicts.length > 0 && <ConflictDialog conflicts={conflicts} resolve={choices => autosave.resolve(choices)} />}
     {!chart && status === 'saving' && <p role="status">Saving…</p>}
     {message && <p className="tx-notice" role="status">{message}<button aria-label="Dismiss notice" onClick={() => setMessage('')}>×</button></p>}
     {chart ? <>

@@ -1,3 +1,4 @@
+import { mergeLibrary, type Choice, type Conflict } from './merge.ts'
 import { parseCharts, serializeCharts, type Chart } from './model'
 
 const url = '/api/transcriptions'
@@ -9,75 +10,150 @@ function revisionOf(response: Response) {
   return tag
 }
 
-export async function loadLibrary(signal: AbortSignal) {
+export async function loadLibrary(signal?: AbortSignal) {
   const response = await fetch(url, { signal, cache: 'no-store' })
   const revision = revisionOf(response)
   return { revision, charts: parseCharts(await response.text()) }
 }
 
-// Only one write at a time. Edits during a request replace the queued snapshot.
+type Snapshot = Awaited<ReturnType<typeof loadLibrary>>
+
+// Each PUT is based on the last acknowledged snapshot. While it is in flight,
+// pending always contains the latest local edits, including later keystrokes.
 export class Autosave {
   private pending?: string
   private timer?: ReturnType<typeof setTimeout>
   private writing = false
-  private conflict = false
-  private revision: string
-  private report: (status: SaveStatus) => void
+  private polling = false
+  private importing = false
+  private competing?: Snapshot
+  private base: Snapshot
+  private report: (status: SaveStatus, conflicts?: Conflict[]) => void
   private delay: number
+  private onUpdate?: (charts: Chart[]) => void
 
-  constructor(revision: string, report: (status: SaveStatus) => void, delay: number) {
-    this.revision = revision
+  constructor(base: Snapshot, report: Autosave['report'], delay: number) {
+    this.base = base
     this.report = report
     this.delay = delay
   }
 
+  subscribe(listener: (charts: Chart[]) => void) {
+    this.onUpdate = listener
+    return () => { this.onUpdate = undefined }
+  }
+
   get dirty() { return this.writing || this.pending !== undefined }
 
+  async refresh(signal: AbortSignal) {
+    if (this.dirty || this.polling || this.importing) return
+    const base = this.base
+    this.polling = true
+    try {
+      const response = await fetch(url, { signal, cache: 'no-store', headers: { 'If-None-Match': base.revision } })
+      if (response.status === 304) return
+      const revision = revisionOf(response)
+      if (revision === base.revision) return
+      const charts = parseCharts(await response.text())
+      if (signal.aborted || this.base !== base || this.dirty || this.importing) return
+      this.base = { revision, charts }
+      this.onUpdate?.(charts)
+    } finally {
+      this.polling = false
+    }
+  }
+
   async importPackage(file: File) {
-    if (this.dirty) throw Error('Wait for your library to finish saving before importing.')
-    const response = await fetch(url, {
-      method: 'POST', body: file,
-      headers: { 'Content-Type': 'application/zip', 'If-Match': this.revision },
-    })
-    if (response.status === 412) throw Error('Library changed elsewhere. Reload before importing.')
-    if (!response.ok) throw Error('Package rejected. Check the MP3, timing map and library size.')
-    const charts = parseCharts(await response.text())
-    this.revision = revisionOf(response)
-    return charts
+    if (this.dirty || this.importing) throw Error('Wait for your library to finish saving before importing.')
+    this.importing = true
+    try {
+      let revision = this.base.revision
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const response = await fetch(url, {
+          method: 'POST', body: file,
+          headers: { 'Content-Type': 'application/zip', 'If-Match': revision },
+        })
+        // Only retry an explicit rejection. A lost acknowledgement may mean
+        // the server already added the recording.
+        if (response.status === 412) {
+          revision = (await loadLibrary()).revision
+          continue
+        }
+        if (!response.ok) throw Error('Package rejected. Check the MP3, timing map and library size.')
+        const charts = parseCharts(await response.text())
+        this.base = { revision: revisionOf(response), charts }
+        return charts
+      }
+      throw Error('Library still changing. Try importing again.')
+    } finally {
+      this.importing = false
+    }
   }
 
   queue(charts: Chart[]) {
     this.pending = serializeCharts(charts)
-    if (this.conflict) return
+    if (this.competing) {
+      this.reconcile(this.competing)
+      if (this.competing) return
+      if (!this.pending) return this.report('saved')
+    }
     this.report('saving')
     clearTimeout(this.timer)
     if (this.delay) this.timer = setTimeout(this.flush, this.delay)
     else void this.flush()
   }
 
+  private reconcile(remote: Snapshot, choices: Choice[] = []) {
+    const { charts, conflicts } = mergeLibrary(this.base.charts, parseCharts(this.pending!), remote.charts, choices)
+    if (conflicts.length > choices.length) {
+      this.competing = remote
+      this.report('conflict', conflicts)
+      return
+    }
+    const merged = serializeCharts(charts)
+    this.base = remote
+    this.competing = undefined
+    this.pending = merged === serializeCharts(remote.charts) ? undefined : merged
+    this.onUpdate?.(charts)
+  }
+
+  resolve(choices: Choice[]) {
+    if (!this.competing) return
+    this.reconcile(this.competing, choices)
+    if (this.competing) return
+    if (this.pending) return this.flush()
+    else this.report('saved')
+  }
+
   flush = async () => {
     clearTimeout(this.timer)
-    if (this.writing || !this.pending || this.conflict) return
+    if (this.writing || !this.pending || this.competing) return
     this.writing = true
     this.report('saving')
-    const body = this.pending
-    this.pending = undefined
     try {
-      const response = await fetch(url, {
-        method: 'PUT', body, keepalive: new Blob([body]).size < 64000,
-        headers: { 'Content-Type': 'application/json', 'If-Match': this.revision },
-      })
-      this.conflict = response.status === 412
-      this.revision = revisionOf(response)
+      let retries = 0
+      while (this.pending) {
+        const body: string = this.pending
+        const response = await fetch(url, {
+          method: 'PUT', body, keepalive: new Blob([body]).size < 64000,
+          headers: { 'Content-Type': 'application/json', 'If-Match': this.base.revision },
+        })
+        if (response.status === 412) {
+          if (++retries > 3) throw Error('Library still changing')
+          this.reconcile(await loadLibrary())
+          if (this.competing) return
+        } else {
+          this.base = { revision: revisionOf(response), charts: parseCharts(body) }
+          if (this.pending === body) this.pending = undefined
+          retries = 0
+        }
+      }
+      this.report('saved')
     } catch {
-      this.pending ??= body
-      this.report(this.conflict ? 'conflict' : 'failed')
-      return
+      this.report('failed')
     } finally {
       this.writing = false
     }
-    if (this.pending) void this.flush()
-    else this.report('saved')
   }
 }
 

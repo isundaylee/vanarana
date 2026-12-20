@@ -186,3 +186,11 @@
   #tx-chords.is-collapsed, .tx-grid-heading:has(.tx-grid-toggle[aria-expanded=false]) .tx-grid-instruction { display: none; }
   .transcription:has(.tx-grid-toggle[aria-expanded=true]) .tx-chart :is(input, select, button, textarea) { scroll-margin-bottom: 350px; }
 }
+
+.tx-conflict { width: min(460px, 90vw); margin: auto; padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); overflow-wrap: anywhere; }
+.tx-conflict::backdrop { background: #201c1766; }
+.tx-conflict h2 { font-size: 19px; margin: 0; }
+.tx-conflict p { font-size: 14px; color: var(--muted); }
+.tx-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tx-choices button { padding: 12px; text-align: left; }
+.tx-choices code { display: block; margin-top: 8px; max-height: 25vh; overflow: auto; white-space: pre-wrap; color: var(--green); }
