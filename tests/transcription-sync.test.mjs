@@ -277,3 +277,13 @@ test('short bar notes round-trip in ZIPs without affecting playback', () => {
   chart.bars[0].note = 'a'.repeat(241)
   assert.throws(() => pack(chart, audio), /note/)
 })
+
+test('reviewed grades survive recording packages without changing playback', () => {
+  const chart = study()
+  const before = timeline(chart, 0)
+  chart.bars[0].referenceText = '1 4'
+  chart.bars[0].gradeOverrides = [{slot: 2, answer: '1', reference: '4', level: 'minor'}]
+  const saved = unpack(pack(chart, audio)).chart
+  assert.deepEqual(saved.bars[0], chart.bars[0])
+  assert.deepEqual(timeline(saved, 0), before)
+})

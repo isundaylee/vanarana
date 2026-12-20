@@ -28,11 +28,20 @@ export interface MelodyNote {
   velocity: number
 }
 
+export interface GradeOverride {
+  slot: number
+  answer: string
+  reference: string
+  level: 'correct' | 'minor' | 'major'
+  reason?: string
+}
+
 export interface Bar {
   id: string
   originalText?: string
   /** In practice bars, chords are the learner's editable answer. Missing means ungraded. */
   referenceText?: string
+  gradeOverrides?: GradeOverride[]
   chords: Chord[]
   melody?: MelodyNote[]
   /** From this bar onward, semitones above the chart tonic. Zero restores it. */
@@ -215,6 +224,14 @@ export function correctionLevel(original: Chord | undefined, current: Chord | un
   if (a.identity !== b.identity || (original.bass ?? original.root) !== (current.bass ?? current.root)) return 'minor'
 }
 
+function offsetChord(chord: Chord, offset: number): Chord {
+  if (!offset) return chord
+  return {
+    ...chord, root: (chord.root + offset) % 12,
+    bass: chord.bass === undefined ? undefined : (chord.bass + offset) % 12,
+  }
+}
+
 // Track each side independently. Offsets from the opening key keep a sustained
 // pitch fixed even when the next bar uses different scale degrees.
 function holdResolver() {
@@ -224,10 +241,7 @@ function holdResolver() {
     return chords.map(chord => {
       if (chord.hold) return sounding
       if (chord.unknown) sounding = undefined
-      else sounding = offset === 0 ? chord : {
-        ...chord, root: (chord.root + offset) % 12,
-        bass: chord.bass === undefined ? undefined : (chord.bass + offset) % 12,
-      }
+      else sounding = offsetChord(chord, offset)
       return sounding
     })
   }
@@ -250,14 +264,27 @@ export function chartVersions(bars: Bar[]) {
     // An ungraded practice bar cannot supply a reference from the learner's answer.
     const ungraded = practiceChart && !practice && bar.originalText === undefined
     const expected = resolveReference(ungraded ? [] : reference, offset)
-    const levels = !graded
+    const automatic = !graded
       ? answer.some(c => c.unknown) ? answer.map(c => c.unknown ? 'major' as const : undefined) : []
       : hasExtra ? answer.map(() => 'major' as const)
       : reference.map((_, i) => {
         if (!answer[i]) return 'missing' as const
         return correctionLevel(actual[i], expected[i]) ?? (practice ? 'correct' : undefined)
       })
-    return { answer, reference, hasExtra, levels }
+    // Match the reviewed pair by sounding harmony. Edits regenerate chord IDs,
+    // and a dot can sustain a different chord after an earlier bar changes.
+    const overrides = new Map<number, GradeOverride>()
+    if (graded && !hasExtra) {
+      for (const review of bar.gradeOverrides ?? []) {
+        const i = review.slot - 1
+        if (!actual[i] || !expected[i]) continue
+        if (correctionLevel(actual[i], offsetChord(originalChords(review.answer)[0], offset))) continue
+        if (correctionLevel(expected[i], offsetChord(originalChords(review.reference)[0], offset))) continue
+        overrides.set(i, review)
+      }
+    }
+    const levels = overrides.size ? automatic.map((level, i) => overrides.get(i)?.level ?? level) : automatic
+    return { answer, reference, hasExtra, levels, automatic, overrides }
   })
 }
 
@@ -312,6 +339,33 @@ function list(value: unknown, label: string, limit: number): unknown[] {
   return value
 }
 
+function gradeOverrides(value: unknown, barLabel: string): GradeOverride[] {
+  const label = barLabel + ' grade override'
+  const slots = new Set<number>()
+  const chordText = (value: unknown) => {
+    const text = boundedText(value, label, 4096, false)
+    const chords = originalChords(text)
+    if (chords.length !== 1 || chords[0].hold || chords[0].unknown) {
+      throw new Error(label + ' must identify one sounding chord per side.')
+    }
+    return text
+  }
+  return list(value, label + 's', MAX_CHORDS_PER_BAR).map(entry => {
+    const input = record(entry, label)
+    const { slot, level } = input
+    if (typeof slot !== 'number' || !Number.isInteger(slot) || slot < 1 || slot > MAX_CHORDS_PER_BAR || slots.has(slot)) {
+      throw new Error(label + ' needs a unique one-based slot.')
+    }
+    slots.add(slot)
+    if (level !== 'minor' && level !== 'correct' && level !== 'major') {
+      throw new Error(label + ' must be minor, correct or major.')
+    }
+    const review: GradeOverride = { slot, level, answer: chordText(input.answer), reference: chordText(input.reference) }
+    if (input.reason !== undefined) review.reason = boundedText(input.reason, label + ' reason', MAX_BAR_NOTE)
+    return review
+  })
+}
+
 /** Validate and rebuild known fields so imported objects cannot carry extra properties. */
 function validateCharts(value: unknown): Chart[] {
   const seenIds = new Set<string>()
@@ -360,6 +414,7 @@ function validateCharts(value: unknown): Chart[] {
           throw new Error(`${barLabel} reference cannot contain an unknown chord.`)
         }
       }
+      if (inputBar.gradeOverrides !== undefined) bar.gradeOverrides = gradeOverrides(inputBar.gradeOverrides, barLabel)
       if (inputBar.keyOffset !== undefined) bar.keyOffset = pitchClass(inputBar.keyOffset, `${barLabel} key offset`)
       if (inputBar.newRow !== undefined) {
         if (typeof inputBar.newRow !== 'boolean') throw new Error(`${barLabel} newRow must be a boolean.`)

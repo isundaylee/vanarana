@@ -35,6 +35,26 @@ A stale write returns 412. The editor compares the last acknowledged snapshot wi
 
 The existing chart count and JSON size limits apply across the library. Browsers can interrupt pending saves during unload, especially over 64 KB. Wait for the server acknowledgement before closing.
 
+### Reviewed transcription grades
+
+When a review in chat settles a grade, add `gradeOverrides` to the relevant bar through the revision-checked library API. Keep the learner’s chords and reference intact. For example, this grants partial credit to one answer in the second slot of a bar.
+
+```json
+{
+  "gradeOverrides": [
+    {
+      "slot": 2,
+      "answer": "b2aug",
+      "reference": "2mM7/#1",
+      "level": "minor",
+      "reason": "The bass and two upper notes match. The voicing omits the root."
+    }
+  ]
+}
+```
+
+Slots start at 1. Use one entry per reviewed slot. Levels are `minor` for partial credit, `correct` for full credit and `major` for a major difference. The optional reason can contain up to 240 characters. Specify the sounding degree chords in the active key, including any slash bass. For a dot, write the chord it sustains. A review applies only while both harmonies match, including after a reload or ZIP import. Blank, unknown, missing and extra answers retain their usual grading. Remove the entry to restore automatic grading.
+
 ## Editing built-in content
 
 Vite bundles the JSON in [content/](content/) at build time. Run the checks above and rebuild for deployment after editing. Chord catalog edits remain local.

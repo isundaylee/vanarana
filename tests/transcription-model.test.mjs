@@ -501,3 +501,38 @@ test('unknown attempts are silent, red and distinct from blank bars and holds', 
   bar.referenceText = '1 ? .'
   assert.throws(() => serializeCharts([saved]), /reference cannot contain/)
 })
+
+test('a review applies only to its slot and matching pair, including held chords', () => {
+  const chart = createChart('Review')
+  const bar = chart.bars[0]
+  const review = {slot: 2, answer: 'b2aug', reference: '2mM7/#1', level: 'minor', reason: 'Shared bass.'}
+  bar.chords = parseBarText('2m b2aug', true)
+  bar.referenceText = '2m7 2mM7/#1'
+  bar.gradeOverrides = [review]
+  const [saved] = parseCharts(serializeCharts([chart]))
+  assert.deepEqual(saved.bars[0], bar)
+  assert.deepEqual(barVersions(bar).automatic, ['minor', 'major'])
+  assert.deepEqual(barVersions(bar).levels, ['minor', 'minor'])
+  assert.deepEqual(barVersions({...bar, referenceText: '2m7 4'}).levels, ['minor', 'major'])
+  assert.deepEqual(barVersions({...bar, chords: parseBarText('2m 4')}).levels, ['minor', 'major'])
+  assert.deepEqual(barVersions({...bar, chords: parseBarText('2m ?')}).levels, ['minor', 'major'])
+  assert.deepEqual(barVersions({...bar, chords: parseBarText('2m')}).levels, ['minor', 'missing'])
+  assert.deepEqual(barVersions({...bar, chords: []}).levels, [])
+  assert.deepEqual(barVersions({...bar, chords: parseBarText('2m b2aug 4')}).levels, ['major', 'major', 'major'])
+  const held = { ...bar, chords: parseBarText('. .') }
+  assert.deepEqual(chartVersions([bar, held])[1].levels, ['major','minor'])
+  assert.deepEqual(chartVersions([{...bar, chords: parseBarText('4')}, held])[1].levels, ['major','major'])
+  assert.deepEqual(barVersions({...bar, gradeOverrides: [{...review, level: 'correct'}]}).levels, ['minor', 'correct'])
+})
+
+test('reject malformed grade overrides and duplicate slot decisions', () => {
+  const chart = createChart('Review')
+  const review = {slot: 1, answer: '1', reference: '4', level: 'minor'}
+  for (const invalid of [{slot: 0}, {slot: 1.5}, {level: 'missing'}, {answer: '?'}, {reference: '.'},
+    {answer: '1 2'}, {reason: 'x'.repeat(241)}]) {
+    chart.bars[0].gradeOverrides = [{...review, ...invalid}]
+    assert.throws(() => serializeCharts([chart]), /grade override/)
+  }
+  chart.bars[0].gradeOverrides = [review, review]
+  assert.throws(() => serializeCharts([chart]), /unique/)
+})
