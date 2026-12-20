@@ -257,8 +257,13 @@ export function chartVersions(bars: Bar[]) {
     offset = bar.keyOffset ?? offset
     const practice = bar.referenceText !== undefined
     const answer = bar.originalText === undefined ? bar.chords : originalChords(bar.originalText)
-    const reference = bar.referenceText === undefined ? bar.chords : originalChords(bar.referenceText)
     const graded = practice ? answer.length > 0 : bar.originalText !== undefined
+    const written = bar.referenceText === undefined ? bar.chords : originalChords(bar.referenceText)
+    // A lone chord lasts the full bar. Subdivide only the comparison and reveal,
+    // leaving the written chart and playback timing intact.
+    const reference = graded && written.length === 1 && answer.length > 1
+      ? written.concat(answer.slice(1).map((): Chord => ({ id: '', root: 0, quality: 'major', hold: true })))
+      : written
     const hasExtra = graded && answer.length > reference.length
     const actual = resolveAnswer(answer, offset)
     // An ungraded practice bar cannot supply a reference from the learner's answer.

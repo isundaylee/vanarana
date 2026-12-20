@@ -536,3 +536,16 @@ test('reject malformed grade overrides and duplicate slot decisions', () => {
   chart.bars[0].gradeOverrides = [review, review]
   assert.throws(() => serializeCharts([chart]), /unique/)
 })
+
+test('a single reference spans every answer slot without changing playback or the next hold', () => {
+  const bar = { id: 'a', chords: parseBarText('513sus4 5'), referenceText: '59sus4' }
+  const next = { id: 'b', chords: parseBarText('. 4 . 59sus4'), referenceText: '.' }
+  const bars = [bar, next]
+  const [first, second] = chartVersions(bars)
+  assert.deepEqual(first.levels, ['minor', 'minor'])
+  assert.deepEqual(second.levels, ['minor', 'major', 'major', 'correct'])
+  assert.equal(barText({ chords: first.reference }), '59sus4 .')
+  assert.equal(barText(playbackVersion(chart({ bars }), true).bars[0]), '59sus4')
+  assert.equal(barText(bar), '513sus4 5')
+  assert.equal(bar.referenceText, '59sus4')
+})

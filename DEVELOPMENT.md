@@ -53,7 +53,7 @@ When a review in chat settles a grade, add `gradeOverrides` to the relevant bar 
 }
 ```
 
-Slots start at 1. Use one entry per reviewed slot. Levels are `minor` for partial credit, `correct` for full credit and `major` for a major difference. The optional reason can contain up to 240 characters. Specify the sounding degree chords in the active key, including any slash bass. For a dot, write the chord it sustains. A review applies only while both harmonies match, including after a reload or ZIP import. Blank, unknown, missing and extra answers retain their usual grading. Remove the entry to restore automatic grading.
+Slots start at 1. Use one entry per reviewed slot. Levels are `minor` for partial credit, `correct` for full credit and `major` for a major difference. The optional reason can contain up to 240 characters. Specify the sounding degree chords in the active key, including any slash bass. For a dot, write the chord it sustains. A review applies only while both harmonies match, including after a reload or ZIP import. A single reference chord sustains across all answer slots for grading and correction display. For example, the grader compares `513sus4 5` against `59sus4` as if the reference read `59sus4 .`. Extra slots against a multi-slot reference still count as major differences. Remove the entry to restore automatic grading.
 
 ## Editing built-in content
 

@@ -1352,3 +1352,18 @@ test('reviewed grades mark only matching slots and hide the reason until correct
     assert.equal(editor.writes.length, 0)
   } finally { await editor.close() }
 })
+
+test('corrections show a sustained reference with separate grades for each answer slot', async () => {
+  const chart = createChart('Sustained reference')
+  chart.bars[0].chords = parseBarText('513sus4 5')
+  chart.bars[0].referenceText = '59sus4'
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    const labels = selector => Array.from(editor.byLabel('Select bar 1').querySelectorAll(selector), el => el.textContent.trim())
+    assert.deepEqual(labels('.tx-minor'), ['513sus4', '5'])
+    await editor.click(document.querySelector('.tx-review'))
+    assert.deepEqual(labels('.tx-minor'), ['59sus4', '.'])
+    assert.deepEqual(labels('del'), ['513sus4', '5'])
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})
