@@ -10,7 +10,7 @@ function tonic(name) {
   if (!match) throw Error('Unsupported tonic ' + name)
   return ('C D EF G A B'.indexOf(match[1]) + (match[2] ? '#♯'.includes(match[2]) ? 1 : -1 : 0) + 12) % 12
 }
-function convert({name, rows, barCount, keys, times = {}, sections = {}}) {
+function convert({name, rows, barCount, keys, times = {}, sections = {}, meters = {}}) {
   if (barCount !== undefined) {
     if (rows !== undefined || !Number.isInteger(barCount) || barCount < 1 || barCount > MAX_BARS_PER_CHART) {
       throw Error('Use either rows or an integer barCount from 1 to ' + MAX_BARS_PER_CHART)
@@ -26,19 +26,20 @@ function convert({name, rows, barCount, keys, times = {}, sections = {}}) {
       const canonical = barText({chords})
       if (canonical !== cell.trim()) console.error('Bar', n, 'check spelling:', cell, '→', canonical)
       return { id: makeId(), chords, time: times[n], section: sections[n],
+        timeSignature: n > 1 ? meters[n] : undefined,
         newRow: n > 1 && sections[n] ? true : undefined,
         keyOffset: n > 1 && keys[n] ? (tonic(keys[n]) - sourceKey + 12) % 12 : undefined }
     } catch (error) { throw Error('Bar ' + n + ': ' + error.message) }
   })
-  for (const obj of [keys, times, sections]) for (const n of Object.keys(obj)) {
+  for (const obj of [keys, times, sections, meters]) for (const n of Object.keys(obj)) {
     if (!bars[Number(n)-1]) throw Error('Invalid bar reference: ' + n)
   }
-  return [{id:makeId(), name, sourceKey, bars}]
+  return [{id:makeId(), name, sourceKey, timeSignature: meters[1], bars}]
 }
 const charts = data.charts ? parseCharts(input) : convert(data)
 if (charts.length !== 1 || !charts[0].bars.length) throw Error('Expected one nonempty chart')
-console.error(charts[0].name, charts[0].bars.length, 'bars')
-charts[0].bars.forEach((b,i) => { if (b.time || b.section || b.keyOffset !== undefined) console.error(i+1, b.time ?? '', b.section ?? '', 'key offset', b.keyOffset ?? '') })
+console.error(charts[0].name, charts[0].bars.length, 'bars, opening meter', charts[0].timeSignature ?? '4/4')
+charts[0].bars.forEach((b,i) => { if (b.time || b.section || b.timeSignature || b.keyOffset !== undefined) console.error(i+1, b.time ?? '', b.section ?? '', b.timeSignature ?? '', 'key offset', b.keyOffset ?? '') })
 if (process.argv[3]) {
   const changes = JSON.parse(readFileSync(process.argv[3], 'utf8'))
   for (const [number, text] of Object.entries(changes)) {

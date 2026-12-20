@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = process.env.VANARANA_ROOT || fileURLToPath(new URL('../../../../', import.meta.url))
 const moduleUrl = file => pathToFileURL(resolve(root, 'src/transcription', file))
 const { unpack, pack } = await import(moduleUrl('package.ts'))
-const { KEYS, parseBarText, barText, chartVersions, barKeys, qualityDefinition } = await import(moduleUrl('model.ts'))
+const { KEYS, parseBarText, barText, chartVersions, barKeys, barMeters, qualityDefinition } = await import(moduleUrl('model.ts'))
 const challenge = process.argv[2] === '--challenge'
 const args = process.argv.slice(challenge ? 3 : 2)
 const [input, review, output] = args
@@ -23,6 +23,7 @@ if (!references || Array.isArray(references) || typeof references !== 'object' |
 const counts = { references: 0, unanswered: 0, missing: 0, correct: 0, minor: 0, major: 0 }
 const unresolved = []
 const keys = barKeys(chart.bars, chart.sourceKey)
+const meters = barMeters(chart.bars, chart.timeSignature)
 const checks = []
 const triads = chart.bars.map(() => [])
 let sounding = []
@@ -43,7 +44,7 @@ chart.bars.forEach((bar, i) => {
     sounding = []
     bass = undefined
     dominant = undefined
-    if (challenge) checks.push({ number, slot: 0, slots: 1, label: '?', notes: sounding })
+    if (challenge) checks.push({ number, beats: meters[i].count, slot: 0, slots: 1, label: '?', notes: sounding })
     unresolved.push(number)
     return
   }
@@ -65,7 +66,7 @@ chart.bars.forEach((bar, i) => {
       }
       if (!challenge && !dominant && ![3, 4].includes(third - root)) return
       checks.push({
-        number, slot, slots: chords.length, root, third,
+        number, beats: meters[i].count, slot, slots: chords.length, root, third,
         notes: sounding, dominant, bass, label: barText({ chords: [chord] }),
       })
     })

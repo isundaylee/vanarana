@@ -78,7 +78,7 @@ Vite bundles the JSON in [content/](content/) at build time. Run the checks abov
 
 ## Synchronized packages
 
-Use the [import-transcription skill](.agents/skills/import-transcription/SKILL.md) with Node 24 and uv. Its chart script uses the app parser. The alignment script analyzes the exact MP3 in the output, proposes four beats per bar and writes a CSV for reviewing attacks, harmony and tempo. Treat the output as estimates until checked against the recording. Explicit anchors can correct pickups, transitions and final decay.
+Use the [import-transcription skill](.agents/skills/import-transcription/SKILL.md) with Node 24 and uv. Its chart script uses the app parser. The alignment script analyzes the exact MP3 in the output, proposes beat times using the active time signature and writes a CSV for reviewing attacks, harmony and tempo. Treat the output as estimates until checked against the recording. Explicit anchors can correct pickups, transitions and final decay.
 
 A package is a ZIP containing exactly three files at its root.
 

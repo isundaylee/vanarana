@@ -6,6 +6,7 @@
 import json
 import subprocess
 import sys
+from align import bar_meters
 import imageio_ffmpeg
 import numpy as np
 
@@ -47,8 +48,8 @@ def peaks(start, end):
 
 
 bars = timing["bars"]
-for i, bar in enumerate(bars):
+for i, (bar, (count, _)) in enumerate(zip(bars, bar_meters(chart))):
     end = bars[i + 1]["start"] if i + 1 < len(bars) else timing["end"]
-    points = [bar["start"], *bar.get("beats", np.linspace(bar["start"], end, 5)[1:-1]), end]
+    points = [bar["start"], *bar.get("beats", np.linspace(bar["start"], end, count + 1)[1:-1]), end]
     for beat, (a, b) in enumerate(zip(points, points[1:])):
         print(f"{i+1}.{beat+1} {a:.2f} {peaks(a, b)}")

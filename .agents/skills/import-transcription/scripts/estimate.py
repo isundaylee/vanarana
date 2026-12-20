@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "imageio-ffmpeg"]
 # ///
-"""Suggest four-beat bar counts before a chart exists. Check meter and cues by ear."""
+"""Suggest bar counts for different pulse groupings before a chart exists. Check meter and cues by ear."""
 import argparse
 import math
 
@@ -52,9 +52,11 @@ def main():
     score = flux + .55 * bass
     left, right = round(start * 100), round(end * 100)
     span = score[left:right]
-    print(f"Duration {duration:.3f}s. Candidate counts for {start:.3f}–{end:.3f}s (four beats per bar):")
+    print(f"Duration {duration:.3f}s. Candidate counts for {start:.3f}–{end:.3f}s (compare pulses per bar):")
     for bpm in ([args.bpm] if args.bpm else tempo_candidates(span)):
-        print(f"{bpm:6.2f} BPM  {(end-start)*bpm/240:7.2f} bars")
+        pulses = (end - start) * bpm / 60
+        counts = "  ".join(f"{n} pulses: {pulses/n:.2f} bars" for n in (2, 3, 4, 6))
+        print(f"{bpm:6.2f} BPM  {counts}")
     # Local estimates expose tempo shifts and half/double-time ambiguities.
     for block in np.array_split(span, math.ceil(len(span) / 1600)):
         at = left / 100

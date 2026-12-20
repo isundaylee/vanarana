@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "imageio-ffmpeg"]
 # ///
-"""Fit a four-beat grid to spectral attacks, constrained by chart cues."""
+"""Fit a metered grid to spectral attacks, constrained by chart cues."""
 import argparse
 import csv
 import json
@@ -57,15 +57,29 @@ def pitches(audio, start):
     return " ".join(notes)
 
 
-def fit(bars, flux, bass, start, end, anchors):
-    count = 4 * len(bars)
+def bar_meters(song):
+    signature = song.get("timeSignature", "4/4")
+    for bar in song["bars"]:
+        signature = bar.get("timeSignature", signature)
+        count, denominator = map(int, signature.split("/"))
+        if not (1 <= count <= 16 and denominator in (2, 4, 8, 16)):
+            raise ValueError(f"Invalid time signature {signature}")
+        yield count, denominator
+
+
+def fit(bars, meters, flux, bass, start, end, anchors):
+    boundaries = np.cumsum([0] + [n for n, _ in meters]).tolist()
+    downbeats = set(boundaries)
+    count = boundaries[-1]
+    # Interpolate cues in quarter notes so a change of beat unit preserves tempo.
+    quarters = np.cumsum([0] + [4 / d for n, d in meters for _ in range(n)])
     cues = {}
     for i, bar in enumerate(bars):
         if bar.get("time"):
             t = 0
             for part in bar["time"].split(":"):
                 t = t * 60 + float(part)
-            cues[i * 4] = t
+            cues[boundaries[i]] = t
     fixed = {count: end}
     if start is not None:
         fixed[0] = start
@@ -73,9 +87,9 @@ def fit(bars, flux, bass, start, end, anchors):
         n, sec = anchor.split("=")
         if not 1 <= int(n) <= len(bars):
             raise ValueError("Anchor outside the chart")
-        fixed[4 * (int(n) - 1)] = float(sec)
+        fixed[boundaries[int(n) - 1]] = float(sec)
     cues = dict(sorted(({0: 0} | cues | fixed).items()))
-    prior = np.interp(np.arange(count + 1), list(cues), list(cues.values()))
+    prior = np.interp(quarters, quarters[list(cues)], list(cues.values()))
     if np.min(np.diff(prior)) <= 0 or prior[0] < 0:
         raise ValueError("Check cue order and recording duration")
 
@@ -87,7 +101,7 @@ def fit(bars, flux, bass, start, end, anchors):
         if i in fixed:
             frames = np.array([min(len(flux)-1, round(center*100))])
         times = frames / 100 if i not in fixed else np.array([center])
-        score = flux[frames] + (0.55*bass[frames] if i % 4 == 0 else 0)
+        score = flux[frames] + (0.55*bass[frames] if i in downbeats else 0)
         score -= ((times-center) / (0.65 if i in cues else 1.5))**2
         if i:
             period = center - prior[i-1]
@@ -105,7 +119,9 @@ def fit(bars, flux, bass, start, end, anchors):
     for i in reversed(range(count)):
         idx = links[i][idx]
         grid.append(round(float(choices[i][idx]), 6))
-    return grid[::-1]
+    grid.reverse()
+    return [{"id": bar["id"], "start": grid[left], "beats": grid[left + 1:right]}
+            for bar, left, right in zip(bars, boundaries, boundaries[1:])]
 
 
 def main():
@@ -150,25 +166,29 @@ def main():
             for i in range(round(lo*100), round(hi*100), 25):
                 j = i + np.argmax((flux + bass)[i:i+25])
                 print(f"{j/100:7.2f} s   attack {flux[j]+bass[j]:.1f}   {pitches(audio, j/100)}")
+        meters = list(bar_meters(song))
+        columns = max(n for n, _ in meters)
         if args.timing:
             timing = json.loads(args.timing.read_text())
             mapped, end = timing["bars"], timing["end"]
         else:
-            grid = fit(bars, flux, bass, args.start, end, args.anchor)
-            mapped = [{"id": b["id"], "start": grid[i*4], "beats": grid[i*4+1:i*4+4]} for i,b in enumerate(bars)]
+            mapped = fit(bars, meters, flux, bass, args.start, end, args.anchor)
         if [b["id"] for b in mapped] != [b["id"] for b in bars] or not 0 < end <= duration:
             raise ValueError("Invalid bar coverage or end")
         report = []
         for i, b in enumerate(mapped):
+            count, denominator = meters[i]
             stop = mapped[i+1]["start"] if i+1 < len(mapped) else end
-            beats = [b["start"], *b.get("beats", np.linspace(b["start"], stop, 5)[1:-1]), stop]
+            beats = [b["start"], *b.get("beats", np.linspace(b["start"], stop, count + 1)[1:-1]), stop]
             steps = np.diff(beats)
-            if len(steps) != 4 or not all(map(math.isfinite, beats)) or beats[0] < 0 or min(steps) <= 0:
+            if len(steps) != count or not all(map(math.isfinite, beats)) or beats[0] < 0 or min(steps) <= 0:
                 raise ValueError(f"Invalid beats at bar {i+1}")
             strength = flux[np.rint(np.array(beats[:-1])*100).astype(int)]
             weak = strength.mean() < .45 or strength[0] < .35 or max(steps)/min(steps) > 1.25
-            report.append([i+1, *beats, round(240/sum(steps),2), "review" if weak else "", bars[i].get("time",""),
-                           pitches(audio, beats[0]), pitches(audio, beats[2])])
+            bpm = 240 * count / denominator / sum(steps)
+            report.append([i+1, *beats[:-1], *([""] * (columns - count)), stop, round(bpm, 2),
+                           "review" if weak else "", bars[i].get("time", ""), pitches(audio, beats[0]),
+                           pitches(audio, beats[count // 2]), f"{count}/{denominator}"])
         timing = dict(version=1, title=args.title, url=args.url, duration=duration, end=end, bars=mapped)
         with ZipFile(args.output, "w") as z:
             z.writestr("chart.json", json.dumps(chart))
@@ -176,9 +196,9 @@ def main():
             z.write(mp3, "audio.mp3")
         with args.output.with_suffix(".csv").open("w", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow(["bar", "start", "beat2", "beat3", "beat4", "end", "bpm", "flag", "hint", "downbeat peaks", "beat 3 peaks"])
+            writer.writerow(["bar", "start", *[f"beat{i}" for i in range(2, columns + 1)], "end", "bpm", "flag", "hint", "downbeat peaks", "middle beat peaks", "meter"])
             writer.writerows(report)
-        print("Duration", duration, "Review bars", [r[0] for r in report if r[7]])
+        print("Duration", duration, "Review bars", [r[0] for r in report if r[columns + 3]])
 
 
 if __name__ == "__main__":
