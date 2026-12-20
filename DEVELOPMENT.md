@@ -35,6 +35,10 @@ A stale write returns 412. The editor compares the last acknowledged snapshot wi
 
 The existing chart count and JSON size limits apply across the library. Browsers can interrupt pending saves during unload, especially over 64 KB. Wait for the server acknowledgement before closing.
 
+### Repeated passages
+
+An optional `repeatOf` on a bar points to an earlier one-based bar number. For example, use `"50": {"referenceText":"2m7 2mM7/#1","repeatOf":21}` in the import skill’s references.json to mark bar 50 as a reprise of bar 21. Use the repeated bar’s own reference. The marker shades the bar gray and shows ↺ 21 on an empty answer. It never copies answers, changes grades or skips playback. If you reorder bars outside the app, update the numbers as well.
+
 ### Reviewed transcription grades
 
 When a review in chat settles a grade, add `gradeOverrides` to the relevant bar through the revision-checked library API. Keep the learner’s chords and reference intact. For example, this grants partial credit to one answer in the second slot of a bar.

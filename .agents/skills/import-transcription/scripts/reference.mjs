@@ -31,7 +31,13 @@ let bass
 chart.bars.forEach((bar, i) => {
   const number = i + 1
   if (!Object.hasOwn(references, number)) throw Error('Missing review for bar ' + number)
-  const text = references[number]
+  const entry = references[number]
+  const marked = entry !== null && typeof entry === 'object'
+  if (marked && (typeof entry.referenceText !== 'string' || !Number.isInteger(entry.repeatOf) ||
+      entry.repeatOf < 1 || entry.repeatOf >= number)) {
+    throw Error('Bar ' + number + ' needs referenceText and a one-based repeatOf pointing to an earlier bar')
+  }
+  const text = marked ? entry.referenceText : entry
   if (text === null) {
     triads[i] = null
     sounding = []
@@ -71,6 +77,7 @@ chart.bars.forEach((bar, i) => {
       }))
       delete bar.originalText
     }
+    if (marked) bar.repeatOf = entry.repeatOf
     bar.referenceText = barText({ chords })
     counts.references++
     if (!bar.chords.length) counts.unanswered++

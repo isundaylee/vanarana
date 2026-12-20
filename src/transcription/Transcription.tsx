@@ -82,7 +82,7 @@ function trimTrailingBars(chart: Chart, protectedId: string | null): Chart {
   let empty = 0
   for (let index = end - 1; index >= 0; index--) {
     const bar = chart.bars[index]
-    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.note || bar.referenceNote || bar.gradeOverrides?.length || bar.section || bar.time) break
+    if (bar.originalText !== undefined || bar.referenceText !== undefined || bar.chords.length || melodyBars.has(bar.id) || bar.keyOffset !== undefined || bar.newRow || bar.note || bar.referenceNote || bar.repeatOf || bar.gradeOverrides?.length || bar.section || bar.time) break
     empty++
   }
   const protectedIndex = chart.bars.findIndex(bar => bar.id === protectedId)
@@ -619,14 +619,15 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   ].filter(Boolean).join('\n\n')
   const noteProps = (item: Bar) => {
     const note = visibleNote(item)
+    const repeat = item.repeatOf ? `Repeat of bar ${item.repeatOf}` : ''
     if (!note && item.referenceNote) {
-      const hint = 'Turn on Show corrections to read the analysis.'
+      const hint = [repeat, 'Turn on Show corrections to read the analysis.'].filter(Boolean).join(' · ')
       return { 'data-has-note': 'hidden', 'aria-description': hint, title: hint }
     }
-    if (!note) return {}
+    if (!note) return repeat ? { 'aria-description': repeat } : {}
     return {
       'data-has-note': true,
-      'aria-description': note,
+      'aria-description': [repeat, note].filter(Boolean).join(' · '),
       onMouseEnter: positionNote,
       onFocus: positionNote,
     }
@@ -654,7 +655,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
         </span>
       }) : !missing && <span className={hasExtra ? 'tx-major' : ungraded(item) ? 'tx-blank tx-ungraded' : 'tx-blank'}
-        title={ungraded(item) ? gradeLabel('ungraded') : undefined}>—</span>}
+        title={ungraded(item) ? gradeLabel('ungraded') : undefined}>{item.repeatOf ? <span className="tx-repeat">↺ {item.repeatOf}</span> : '—'}</span>}
       {missing && levels.slice(answer.length).map((_, i) =>
         <span key={i} className="tx-missing" title="Missing chord" aria-label="Missing chord">?</span>)}
     </span>
@@ -717,7 +718,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
         <div className="tx-chart-info">
-          <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
+          <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}{bar?.repeatOf && ` · Repeat of bar ${bar.repeatOf}`}</span>
           {bar && <>
             <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : selectedReviews || (showCorrections && bar.referenceNote) ? 'Notes' : 'Add note'}</button>
             <div key={bar.id} id="tx-bar-note" popover="auto">
@@ -748,7 +749,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           </button>}
         </div>
         <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
-          ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} {...noteProps(item)} aria-label={`Bar ${index + 1} editor`}>
+          ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} data-repeat-of={item.repeatOf} {...noteProps(item)} aria-label={`Bar ${index + 1} editor`}>
               {previewNote(item)}
               {renderEntries(item, index, true)}
               {grade && <span role="status" className="tx-sr-only">{gradeLabel(grade)}</span>}
@@ -767,9 +768,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
                   if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Escape') { event.preventDefault(); chooseBar(null) }
                 }} />
             </div>
-          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow}
+          : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow} data-repeat-of={item.repeatOf}
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
-              title={visibleNote(item) ? undefined : `Bar ${index + 1} · Double-click to edit`}
+              title={visibleNote(item) ? undefined : `Bar ${index + 1}${item.repeatOf ? ` · Repeat of bar ${item.repeatOf}` : ''} · Double-click to edit`}
               {...noteProps(item)}
               onDoubleClick={() => chooseBar(item.id, true)}
               onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); chooseBar(item.id, true) } }}

@@ -41,6 +41,8 @@ export interface Bar {
   originalText?: string
   /** In practice bars, chords are the learner's editable answer. Missing means ungraded. */
   referenceText?: string
+  /** One-based earlier bar with substantially the same harmony. Display only. */
+  repeatOf?: number
   gradeOverrides?: GradeOverride[]
   chords: Chord[]
   melody?: MelodyNote[]
@@ -418,6 +420,13 @@ function validateCharts(value: unknown): Chart[] {
         if (originalChords(bar.referenceText).some(c => c.unknown)) {
           throw new Error(`${barLabel} reference cannot contain an unknown chord.`)
         }
+      }
+      if (inputBar.repeatOf !== undefined) {
+        const source = inputBar.repeatOf
+        if (typeof source !== 'number' || !Number.isInteger(source) || source < 1 || source > barIndex) {
+          throw new Error(`${barLabel} repeatOf must name an earlier bar starting at 1.`)
+        }
+        bar.repeatOf = source
       }
       if (inputBar.gradeOverrides !== undefined) bar.gradeOverrides = gradeOverrides(inputBar.gradeOverrides, barLabel)
       if (inputBar.keyOffset !== undefined) bar.keyOffset = pitchClass(inputBar.keyOffset, `${barLabel} key offset`)

@@ -1367,3 +1367,25 @@ test('corrections show a sustained reference with separate grades for each answe
     assert.equal(editor.writes.length, 0)
   } finally { await editor.close() }
 })
+
+test('skippable bars show their origin and keep their own hidden reference and blank answer', async () => {
+  const chart = createChart('Reprise')
+  chart.bars[0].referenceText = '1'
+  chart.bars[0].chords = parseBarText('5')
+  chart.bars[2].referenceText = '1add9'
+  chart.bars[2].repeatOf = 1
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    const repeat = () => editor.byLabel('Select bar 3')
+    assert.equal(repeat().dataset.repeatOf, '1')
+    assert.equal(repeat().getAttribute('aria-description'), 'Repeat of bar 1')
+    assert.equal(repeat().textContent, '↺ 1')
+    assert.equal(editor.byLabel('Select bar 1').dataset.repeatOf, undefined)
+    await editor.click(document.querySelector('.tx-review'))
+    assert.equal(repeat().textContent, '1add9')
+    await editor.click(document.querySelector('.tx-review'))
+    await editor.click(repeat())
+    assert.match(document.querySelector('.tx-chart-info').textContent, /Repeat of bar 1/)
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})

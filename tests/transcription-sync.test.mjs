@@ -287,3 +287,19 @@ test('reviewed grades survive recording packages without changing playback', () 
   assert.deepEqual(saved.bars[0], chart.bars[0])
   assert.deepEqual(timeline(saved, 0), before)
 })
+
+test('repeat markers survive ZIPs and chart copies without copying answers or changing playback', () => {
+  const chart = study()
+  chart.bars[3].chords = []
+  chart.bars[3].referenceText = '1add9'
+  const before = timeline(chart, 0)
+  chart.bars[3].repeatOf = 1
+  const saved = unpack(pack(chart, audio)).chart
+  assert.deepEqual(saved.bars[3], chart.bars[3])
+  assert.equal(copyChart(saved).bars[3].repeatOf, 1)
+  assert.deepEqual(timeline(saved, 0), before)
+  for (const invalid of [0, -1, 4, 5, 1.5, '1', null]) {
+    chart.bars[3].repeatOf = invalid
+    assert.throws(() => parseCharts(serializeCharts([chart])), /repeatOf/)
+  }
+})
