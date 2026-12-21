@@ -1,3 +1,4 @@
+import { octavePlayback } from '../src/transcription/octave.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -118,6 +119,7 @@ test('ZIP import validates audio before publishing, preserves existing charts, r
 test('play from a bar, pause, seek, resume and stop share the same sample clock', async t => {
   const context = {
     currentTime: 10, state: 'running', destination: {},
+    createBiquadFilter: () => ({ frequency: {}, gain: {}, connect() {}, disconnect() {} }),
     createGain() { return {gain:{}, connect(){}, disconnect(){}} },
     createBuffer(channels, samples) {
       return {duration:7.2, length:samples, getChannelData: () => new Float32Array(samples)}
@@ -234,6 +236,7 @@ test('slow playback follows the pitch-preserved recording across rate changes an
   t.after(() => { if (original) globalThis.Audio = original; else delete globalThis.Audio })
   const context = {
     currentTime: 10,
+    createBiquadFilter: () => ({ frequency: {}, gain: {}, connect() {}, disconnect() {} }),
     createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
     createMediaElementSource: () => ({ connect() {}, disconnect() {} }),
   }
@@ -388,5 +391,48 @@ test('meter changes resample interior anchors without moving downbeats or later 
   for (const invalid of ['0/4', '4/3', '3', 3, null]) {
     assert.throws(() => serializeCharts([{...song, timeSignature: invalid}]), /time signature/)
     assert.throws(() => serializeCharts([{...song, bars: [{...song.bars[0], timeSignature: invalid}]}]), /time signature/)
+  }
+})
+
+test('octave shifts 55 Hz to 110 Hz on demand at each speed and stops queued chunks', () => {
+  const rate = 44100
+  const tone = Float32Array.from({ length: rate * 3 }, (_, i) => Math.sin(2 * Math.PI * 55 * i / rate))
+  const input = { sampleRate: rate, length: tone.length, numberOfChannels: 1, getChannelData: () => tone }
+  for (const speed of [1, .75, .5]) {
+    const controller = new AbortController()
+    const nodes = []
+    const context = {
+      createBuffer(numberOfChannels, length) {
+        const data = new Float32Array(length)
+        return { numberOfChannels, length, getChannelData: () => data }
+      },
+      createBufferSource() {
+        return {
+          playbackRate: {}, connect() {}, disconnect() {},
+          start(at) { this.at = at; nodes.push(this) },
+          stop() { this.stopped = true },
+        }
+      },
+    }
+    const queue = octavePlayback(context, input, {}, 10, 1, speed, controller.signal)
+    queue(10)
+    assert.ok(nodes.length > 0 && nodes.length < 6)
+    for (let t = 10.1; t < 10 + 2/speed; t += .1) queue(t)
+    let frames = 0, cycles = 0, previous = 0
+    for (const node of nodes) {
+      assert.equal(node.playbackRate.value, 2)
+      assert.equal(node.at, 10 + frames / (2 * rate))
+      for (const sample of node.buffer.getChannelData(0)) {
+        assert.ok(Number.isFinite(sample))
+        if (frames < 2 * rate && previous <= 0 && sample > 0) cycles++
+        previous = sample
+        frames++
+      }
+    }
+    const seconds = frames / (2 * rate)
+    assert.equal(seconds, 2/speed)
+    assert.ok(Math.abs(cycles - 110) < 2, String(cycles))
+    controller.abort()
+    assert.ok(nodes.every(n => n.stopped))
   }
 })

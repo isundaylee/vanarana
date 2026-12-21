@@ -10,6 +10,8 @@ interface Props {
   playback: SequenceState
   transport: ReactNode
   seek: (position: number, paused: boolean) => void
+  setBass: (enabled: boolean) => void
+  setOctave: (enabled: boolean) => void
   setSpeed: (speed: number) => void
   mix: (recording: number, piano: number) => void
 }
@@ -19,10 +21,12 @@ function clock(seconds: number) {
   return Math.floor(tenths / 600) + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4, '0')
 }
 
-export default function RecordingControls({ ref, metronome, chart, startPosition, playback, transport, seek, setSpeed, mix }: Props) {
+export default function RecordingControls({ ref, metronome, chart, startPosition, playback, transport, seek, setSpeed, setBass, setOctave, mix }: Props) {
   const map = chart.timing!
   const position = playback.position ?? startPosition
   const [levels, setLevels] = useState([{ volume: 75, muted: false }, { volume: 100, muted: false }])
+  const [boosted, boost] = useState(false)
+  const [raised, raise] = useState(false)
   const [scrub, setScrub] = useState<number | null>(null)
   function change(index: number, volume: number, muted: boolean) {
     applyMix(levels.map((value, i) => i === index ? { volume, muted } : value))
@@ -44,6 +48,10 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
   return <section className="tx-sync" aria-label="Synchronized recording">
     <div className="tx-sync-heading">
       <strong>{map.url ? <a href={map.url} target="_blank" rel="noreferrer">{map.title}</a> : map.title}</strong>
+      <button className="tx-toggle" aria-pressed={boosted} title="Boost bass in the recording"
+        onClick={() => { boost(!boosted); setBass(!boosted) }}>Bass boost</button>
+      <button className="tx-toggle" aria-pressed={raised} title="Raise the recording one octave at the selected speed"
+        onClick={() => { raise(!raised); setOctave(!raised) }}>+1 octave</button>
       <select aria-label="Playback speed" title="Playback speed" defaultValue="1"
         onChange={event => setSpeed(Number(event.target.value))}>
         {[0.5, 0.75, 1].map(speed => <option key={speed} value={speed}>{speed}×</option>)}

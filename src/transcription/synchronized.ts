@@ -1,4 +1,5 @@
 import { barKeys, barMeters, barTime, chordMidi, validateTiming, type Chart, type Timing } from './model'
+import { octavePlayback } from './octave'
 import { ChordPlayer } from './player'
 import { decodeRecording } from './package'
 import { fetchRecording } from './library'
@@ -86,6 +87,11 @@ export class SynchronizedPlayer {
   private controller?: AbortController
   private cache?: { id: string; bytes: ArrayBuffer; buffer?: AudioBuffer }
   private media?: HTMLAudioElement
+  private bass = false
+  private octave = false
+  private shelf?: BiquadFilterNode
+  private headroom?: GainNode
+  private clockSpeed = 0
   private speed = 1
   private timer?: ReturnType<typeof setInterval>
   private origin = 0
@@ -107,6 +113,22 @@ export class SynchronizedPlayer {
     if (this.piano) this.piano.gain.value = piano
   }
 
+  setBass(enabled: boolean) {
+    this.bass = enabled
+    if (this.shelf && this.headroom) {
+      const now = this.shelf.context.currentTime
+      this.shelf.gain.setTargetAtTime(enabled ? 10 : 0, now, 0.01)
+      this.headroom.gain.setTargetAtTime(enabled ? 0.4 : 1, now, 0.01)
+    }
+  }
+
+  setOctave(enabled: boolean, chart: Chart, key: number) {
+    if (enabled === this.octave) return
+    const position = this.currentPosition()
+    this.octave = enabled
+    if (this.controller) return this.play(chart, key, position)
+  }
+
   setMetronome(enabled: boolean) {
     if (this.clicks) this.clicks.gain.value = enabled ? 1 : 0
   }
@@ -121,6 +143,11 @@ export class SynchronizedPlayer {
     this.source?.disconnect()
     this.source = undefined
     this.clicks?.disconnect()
+    this.clockSpeed = 0
+    this.shelf?.disconnect()
+    this.shelf = undefined
+    this.headroom?.disconnect()
+    this.headroom = undefined
     this.track?.disconnect()
     this.piano?.disconnect()
     this.player.stop(true)
@@ -133,7 +160,7 @@ export class SynchronizedPlayer {
 
   private currentPosition() {
     if (this.media) return Math.max(this.position, this.media.currentTime)
-    if (this.source) return Math.max(this.position, this.player.getContext().currentTime - this.origin)
+    if (this.clockSpeed) return Math.max(this.position, (this.player.getContext().currentTime - this.origin) * this.clockSpeed)
     return this.position
   }
 
@@ -153,7 +180,7 @@ export class SynchronizedPlayer {
   private async load(chart: Chart, context: AudioContext, signal: AbortSignal) {
     const cached = this.cache?.id === chart.id ? this.cache : undefined
     const bytes = cached?.bytes ?? await fetchRecording(chart.id, signal)
-    if (this.speed !== 1 || cached?.buffer) return { id: chart.id, bytes, buffer: cached?.buffer }
+    if ((!this.octave && this.speed !== 1) || cached?.buffer) return { id: chart.id, bytes, buffer: cached?.buffer }
     const duration = chart.timing!.duration
     let buffer: AudioBuffer | undefined
     await decodeRecording(new Uint8Array(bytes), duration, (channels, rate, offset) => {
@@ -195,11 +222,27 @@ export class SynchronizedPlayer {
       this.cache = recording
       this.track = context.createGain()
       this.piano = context.createGain()
-      this.track.connect(context.destination)
+      const shelf = this.shelf = context.createBiquadFilter()
+      shelf.type = 'lowshelf'
+      shelf.frequency.value = this.octave ? 320 : 160
+      shelf.gain.value = this.bass ? 10 : 0
+      this.track.connect(shelf)
+      // Leave ~8 dB of headroom for the 10 dB low shelf.
+      this.headroom = context.createGain()
+      this.headroom.gain.value = this.bass ? 0.4 : 1
+      shelf.connect(this.headroom)
+      this.headroom.connect(context.destination)
       this.piano.connect(context.destination)
       this.mix(this.levels[0], this.levels[1])
       const speed = this.speed
-      if (speed === 1) {
+      let queueOctave: ((now: number) => void) | undefined
+      if (this.octave) {
+        const when = this.player.audioTime() + 0.05
+        this.clockSpeed = speed
+        this.origin = when - offset / speed
+        queueOctave = octavePlayback(context, recording.buffer!, this.track, when, offset, speed, signal)
+      } else if (speed === 1) {
+        this.clockSpeed = 1
         const source = context.createBufferSource()
         this.source = source
         source.buffer = recording.buffer!
@@ -236,8 +279,9 @@ export class SynchronizedPlayer {
         if (signal.aborted) return
         try {
           const now = this.player.audioTime()
-          const position = this.media ? this.currentPosition() : Math.max(offset, now - this.origin)
-          const audioAt = (time: number) => this.media ? now + (time - position) / speed : this.origin + time
+          queueOctave?.(now)
+          const position = this.media ? this.currentPosition() : Math.max(offset, (now - this.origin) * speed)
+          const audioAt = (time: number) => this.media ? now + (time - position) / speed : this.origin + time / speed
           if (this.media?.ended || position >= chart.timing!.duration) { this.stop(); return }
           this.position = position
           if (this.pendingTimeline) {

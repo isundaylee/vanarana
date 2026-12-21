@@ -17,6 +17,7 @@
     "react": "latest",
     "react-dom": "latest",
     "sirv": "^3.0.2",
+    "soundtouchjs": "^0.3.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {

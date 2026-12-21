@@ -810,6 +810,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             cancelJump()
             playChart(-1, paused, position)
           }}
+          setBass={enabled => synchronizedPlayer().setBass(enabled)}
+          setOctave={enabled => void synchronizedPlayer().setOctave(enabled, forPlayback(chart), key)}
           setSpeed={speed => void synchronizedPlayer().setSpeed(speed, forPlayback(chart), key)}
           mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
