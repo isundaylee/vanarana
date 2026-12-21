@@ -96,3 +96,6 @@
 .dc-actions { grid-template-columns: 1fr 1fr 1.3fr; }
 .dc-actions button:hover { border-color: var(--green); }
 .dominant .ear-text-button + .ear-text-button { margin-left: 14px; }
+.dc-restart { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; width: 100%; margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--green-soft); color: var(--green); font-size: 13px; text-align: left; }
+.dc-restart:hover { border-color: var(--green); }
+.dc-restart span { font-size: 12px; }

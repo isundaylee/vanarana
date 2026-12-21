@@ -8,6 +8,26 @@ const defaults: Settings = { pool: ['9'], plain: true, combine: false, root: 0, 
 const modes = ['Explore', 'Practice'] as const
 type Mode = typeof modes[number]
 
+const practiceKey = 'vanarana.dominantColors.practice.v1'
+type PracticeSetup = { lesson: number; settings: Settings }
+
+function loadPractice(): PracticeSetup | null {
+  try {
+    const saved: PracticeSetup | null = JSON.parse(window.localStorage.getItem(practiceKey) ?? 'null')
+    if (!saved) return null
+    const { lesson, settings } = saved
+    const { pool, root, plain, combine, randomRoot, vary, context } = settings
+    if (!Number.isInteger(lesson) || lesson < -1 || lesson >= lessons.length ||
+        !Number.isInteger(root) || !KEYS[root] ||
+        !Array.isArray(pool) || !pool.length || new Set(pool).size !== pool.length ||
+        !pool.every(c => colors.includes(c)) || (pool.length === 1 && !plain) ||
+        ![plain, combine, randomRoot, vary, context].every(flag => typeof flag === 'boolean')) return null
+    return saved
+  } catch {
+    return null
+  }
+}
+
 function label(selection: Color[]) {
   return selection.length ? selection.join(' + ') : 'Plain 7'
 }
@@ -17,6 +37,24 @@ export default function DominantColors() {
   const [selection, setSelection] = useState<Color[]>(['9'])
   const [lesson, setLesson] = useState(0)
   const [settings, setSettings] = useState(defaults)
+  const [lastPractice, setLastPractice] = useState(loadPractice)
+  const [restart, setRestart] = useState(0)
+
+  function remember(setup: PracticeSetup) {
+    setLastPractice(setup)
+    try {
+      window.localStorage.setItem(practiceKey, JSON.stringify(setup))
+    } catch {
+      // The shortcut still works for this visit when browser storage is unavailable.
+    }
+  }
+
+  function configure(next: Settings, index: number) {
+    setSettings(next)
+    setLesson(index)
+    if (mode === 'Practice') remember({ settings: next, lesson: index })
+  }
+
   const randomPractice = settings.randomRoot && mode === 'Practice'
   function update(change: Partial<Settings>) {
     const next = { ...settings, ...change }
@@ -24,8 +62,7 @@ export default function DominantColors() {
     const kept = selection.filter(c => next.pool.includes(c))
     if (!kept.length && selection.length) kept.push(next.pool[0])
     setSelection(next.combine ? kept : kept.slice(0, 1))
-    setSettings(next)
-    if (change.pool || change.plain !== undefined) setLesson(-1)
+    configure(next, change.pool || change.plain !== undefined ? -1 : lesson)
   }
 
   return <>
@@ -35,15 +72,26 @@ export default function DominantColors() {
     <main className="ear-training piano-quiz dominant">
       <h1>Dominant Colors</h1>
       <div className="mistake-modes">
-        {modes.map(m => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m}</button>)}
+        {modes.map(m => <button key={m} aria-pressed={mode === m} onClick={() => {
+          if (m === 'Practice') remember({ settings, lesson })
+          setMode(m)
+        }}>{m}</button>)}
       </div>
+      {mode === 'Explore' && lastPractice && <button className="dc-restart" onClick={() => {
+        configure(lastPractice.settings, lastPractice.lesson)
+        setSelection([lastPractice.settings.pool[0]])
+        setRestart(n => n + 1)
+        setMode('Practice')
+      }}>
+        <strong>Restart last practice</strong>
+        <span>{lessons[lastPractice.lesson]?.name ?? label(lastPractice.settings.pool)} · {lastPractice.settings.randomRoot ? 'Random roots' : KEYS[lastPractice.settings.root]}</span>
+      </button>}
       <div className="dc-fields">
         <label>Lesson<select value={lesson} onChange={e => {
           const index = Number(e.target.value)
           const { pool, plain, combine, context } = lessons[index]
-          setSettings({ ...settings, pool, plain, combine: !!combine, context: !!context })
+          configure({ ...settings, pool, plain, combine: !!combine, context: !!context }, index)
           setSelection([pool[0]])
-          setLesson(index)
         }}>
           {lesson === -1 && <option value={-1} disabled>Custom colors</option>}
           {lessons.map((l, i) => <option key={l.name} value={i}>{i + 1}. {l.name}</option>)}
@@ -69,7 +117,7 @@ export default function DominantColors() {
         </div>
         <p>Choose colors from different families to combine them. Changing settings starts a fresh round.</p>
       </details>
-      <Session key={JSON.stringify(settings)} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
+      <Session key={JSON.stringify([restart, settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
     </main>
   </>
 }

@@ -53,7 +53,7 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 ## Quizzes
 
 - **[My Mistakes](https://vanarana.ljh.me/#quizzes/ear-training/my-mistakes)** builds two-choice questions from major mistakes in saved transcriptions. Practice with original recordings when available or use Piano to hear new keys. Choose a root pair, shared bass, different bass, chord quality or shared notes. For chords over degree 7, select **Same bass → Bass 7**.
-- **[Dominant Colors](https://vanarana.ljh.me/#quizzes/ear-training/dominant-colors)** teaches ♭9, 9, ♯9, ♯11, ♭13 and 13 over a dominant seventh. In Explore, hear each color alone or over a held chord. Switch to Practice for eight questions with replay, partial credit and missed-question review. Customize the color pool, combinations, roots, voicings and ii–V–I context in Settings. Switching modes keeps the round. Changing settings starts a new one.
+- **[Dominant Colors](https://vanarana.ljh.me/#quizzes/ear-training/dominant-colors)** teaches ♭9, 9, ♯9, ♯11, ♭13 and 13 over a dominant seventh. In Explore, hear each color alone or over a held chord. Switch to Practice for eight questions with replay, partial credit and missed-question review. Customize the color pool, combinations, roots, voicings and ii–V–I context in Settings. Switching modes keeps the round. Changing settings starts a new one. From Explore, **Restart last practice** starts a fresh round with the last Practice settings saved in this browser.
 
 ## Your data and audio
 

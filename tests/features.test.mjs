@@ -132,6 +132,50 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
   }
 })
 
+test('Restart last practice restores saved settings and clears answers even on the same setup', async () => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/dominant-colors' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const audio = installAudioMock(window)
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  const click = selector => act(async () => find(selector).click())
+  const select = (selector, value) => act(async () => {
+    find(selector).value = value
+    find(selector).dispatchEvent(new window.Event('change', { bubbles: true }))
+  })
+  const render = key => act(async () => root.render(React.createElement(FeatureApp, { key })))
+  try {
+    await render(1)
+    assert.equal(find('.dc-restart'), null)
+    await select('.dc-fields select', '8')
+    await select('.dc-fields label:last-child select', '7')
+    await click('.mistake-modes button:last-child')
+    await click('.dc-checks label:nth-child(2) input')
+    await click('.dc-checks label:last-child input')
+    await click('.ear-play')
+    await click('.ear-answer')
+    await click('.ear-primary')
+    await click('.mistake-modes button:first-child')
+    await click('.dc-restart')
+    assert.equal(find('.ear-feedback'), null)
+    assert.equal(find('.ear-answer').disabled, true)
+    await render(2)
+    await select('.dc-fields select', '3')
+    assert.match(find('.dc-restart').textContent, /Combinations · G/)
+    await click('.dc-restart')
+    assert.equal(find('.dc-fields select').value, '8')
+    assert.equal(find('.dc-fields label:last-child select').value, '7')
+    assert.deepEqual([...document.querySelectorAll('.dc-checks input')].map(i => i.checked), [false, true, true, true])
+    assert.match(find('.ear-meta').textContent, /Question 1 \/ 8/)
+    assert.equal(find('.ear-feedback'), null)
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})
+
 test('My Mistakes reads the library and scores piano comparisons only once in browser storage', async t => {
   t.mock.method(Math, 'random', () => 0.75) // Reference is the second option and target.
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/my-mistakes' })
