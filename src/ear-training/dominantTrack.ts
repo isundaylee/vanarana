@@ -1,6 +1,6 @@
 import { samples } from '../data/samples'
 import { phraseTiming } from '../transcription/player'
-import { phrase, questions, targetIndex, type Cadence, type Color, type Settings } from './dominantVoicings'
+import { isSecondary, phrase, questions, targetIndex, type Cadence, type Color, type Settings } from './dominantVoicings'
 
 const rate = 22050
 const piano = Object.keys(samples).filter(key => key.startsWith('0:')).map(key => Number(key.slice(2)))
@@ -75,7 +75,7 @@ export async function buildTrack(settings: Settings, signal: AbortSignal) {
   for (const item of items) {
     const start = frames / rate
     const arpeggiate = settings.arpeggio ? [targetIndex(item.cadence)] : []
-    for (const { notes, duration, spacing } of phraseTiming(item.chords, arpeggiate)) {
+    for (const { notes, duration, spacing } of phraseTiming(item.chords, arpeggiate, isSecondary(item.cadence))) {
       append(renderChord(notes, duration, spacing, bank))
     }
     append(silence)

@@ -139,7 +139,7 @@ export default function DominantColors() {
           </select></label>}
         </div>
         {byKey && <>
-          <p>Secondary destinations in the home major key</p>
+          <p>Secondary destinations in the home major key. The home ii–V–I starts on beat 1. Listen for the second ii–V–I on beats 5–7.</p>
           <div className="mistake-groups">
             {available.map(d => {
               const active = settings.destinations.includes(d)
@@ -228,17 +228,17 @@ function Session({ settings, mode, selection, setSelection }: {
   }, [mode])
 
   function playTarget(choice: Color[], q: Question, action: 'listen' | 'question' = 'listen') {
-    return play(phrase(choice, q), action, [targetIndex(q.cadence)])
+    return play(phrase(choice, q), action, [targetIndex(q.cadence)], isSecondary(q.cadence))
   }
 
-  async function play(chords: number[][], action: 'listen' | 'question' | 'layer' = 'listen', targets = chords.map((_, i) => i)) {
+  async function play(chords: number[][], action: 'listen' | 'question' | 'layer' = 'listen', targets = chords.map((_, i) => i), fixedPulse = false) {
     const piano = player.current
     if (!piano) return
     setError('')
     setLoading(true)
     try {
       if (action === 'layer') await piano.playOverChord(base, extra)
-      else await piano.playPhrase(chords, settings.arpeggio ? targets : [])
+      else await piano.playPhrase(chords, settings.arpeggio ? targets : [], fixedPulse)
       if (action === 'question' && piano === player.current) setHeard(true)
     } catch (e) {
       if (piano === player.current) setError(e instanceof Error ? e.message : 'Could not play the piano.')
@@ -330,7 +330,7 @@ function Session({ settings, mode, selection, setSelection }: {
         <button className="ear-play" disabled={loading || correct} onClick={() => playTarget(target.answer, target, 'question')}>
           {loading ? 'Loading…' : heard ? 'Replay' : 'Play'}
         </button>
-        <span>{target.cadence === 'isolated' ? 'Root' : isSecondary(target.cadence) ? 'Third chord' : 'Middle chord'} {KEYS[target.root]}</span>
+        <span>{target.cadence === 'isolated' ? 'Root' : isSecondary(target.cadence) ? 'Beat 6 ·' : 'Middle chord'} {KEYS[target.root]}</span>
       </div>
       {target.cadence !== 'isolated' && <Progression example={target} />}
       {multi && <p>Choose one or more colors, up to one per family.</p>}

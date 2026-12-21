@@ -60,7 +60,7 @@ export function isSecondary(c: Cadence): c is Destination {
 }
 
 export function targetIndex(cadence: Cadence) {
-  return cadence === 'isolated' ? 0 : isSecondary(cadence) ? 2 : 1
+  return cadence === 'isolated' ? 0 : isSecondary(cadence) ? 5 : 1
 }
 
 export const lessons: { name: string; pool: Color[]; plain: boolean; combine?: boolean; context?: boolean }[] = [
@@ -129,8 +129,20 @@ export function resolution(color: Color, pitch: number) {
 }
 
 // Keep the accompanying chords out of the low register, even when the bass wraps.
-function backing(root: number, third: number, seventh: number) {
-  return [36 + root, ...[third, 7, seventh].map(step => atOrAbove(root + step, Math.max(52, 46 + root))).sort((a, b) => a - b)]
+const qualities = { m7: [3, 7, 10], '7': [4, 7, 10], maj7: [4, 7, 11], '6': [4, 7, 9] }
+
+// Beat four connects the home cadence to the local ii–V–I.
+const connectors: Record<Destination, [number, keyof typeof qualities]> = {
+  ii: [9, 'm7'],   // vi shares three notes with the home tonic.
+  iii: [5, 'maj7'], // IVmaj7 raises its root a semitone to become the local iiø7.
+  IV: [0, '6'],    // Hold the tonic and move its seventh down to the sixth.
+  V: [4, 'm7'],    // iii–vi–II7–V7 moves in descending fifths.
+  vi: [5, 'maj7'], // IV continues the circle of fifths into the relative minor.
+}
+
+function backing(root: number, suffix: keyof typeof qualities) {
+  const upper = qualities[suffix].map(step => atOrAbove(root + step, Math.max(52, 46 + root))).sort((a, b) => a - b)
+  return { pitches: [36 + root, ...upper], suffix, target: false }
 }
 
 export function progression(selection: Color[], question: Question) {
@@ -155,12 +167,14 @@ export function progression(selection: Color[], question: Question) {
   if (!isSecondary(cadence)) return local
 
   const home = homeKey(question)
-  const tonic = { pitches: backing(home, 4, 11), suffix: 'maj7', target: false }
-  const chords = [tonic, ...local]
-  // Complete the home cadence without duplicating a ii or V we just landed on.
-  if (cadence !== 'ii' && cadence !== 'V') chords.push({ pitches: backing((home + 2) % 12, 3, 10), suffix: 'm7', target: false })
-  if (cadence !== 'V') chords.push({ pitches: backing((home + 7) % 12, 4, 10), suffix: '7', target: false })
-  return [...chords, tonic]
+  const [step, quality] = connectors[cadence]
+  return [
+    backing((home + 2) % 12, 'm7'),
+    backing((home + 7) % 12, '7'),
+    backing(home, 'maj7'),
+    backing((home + step) % 12, quality),
+    ...local,
+  ]
 }
 
 export function phrase(selection: Color[], question: Question) {

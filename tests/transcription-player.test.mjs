@@ -739,3 +739,10 @@ test('arpeggios stagger just the target, hold it and delay the resolving chord',
   const ends = sources.slice(3, 7).map(s => Math.round(1000 * s.stops[0]))
   assert.equal(new Set(ends).size, 1)
 })
+
+test('a six-note arpeggio on beat six keeps the secondary resolution on beat seven', async t => {
+  const { player, sources } = setup(t)
+  await player.playPhrase([[50], [55], [48], [53], [47], [40, 56, 62, 65, 70, 73], [45]], [5], true)
+  assert.deepEqual(sources.map(s => Math.round(s.starts[0].when * 1000)),
+    [0, 900, 1800, 2700, 3600, 4500, 4620, 4740, 4860, 4980, 5100, 5400])
+})

@@ -1,4 +1,4 @@
-import { cadences, destinations, homeKey, targetRoot, colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones } from '../src/ear-training/dominantVoicings.ts'
+import { cadences, destinations, homeKey, targetIndex, targetRoot, colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones } from '../src/ear-training/dominantVoicings.ts'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import test from 'node:test'
@@ -108,19 +108,23 @@ test('secondary cadences establish home and resolve through the selected destina
         const q = { cadence, root, voicing }
         assert.equal(homeKey(q), home)
         const chords = phrase(['♭9'], q)
-        const [first, ii, dominant, arrival] = chords
+        const [homeII, homeV, tonic, connector, ii, dominant, arrival] = chords
         const minor = ['ii', 'iii', 'vi'].includes(cadence)
-        assert.equal(first[0], 36 + home)
-        assert.deepEqual(intervals(first), [0, 4, 7, 11])
-        assert.deepEqual(first, chords.at(-1))
-        assert.equal(chords.at(-2)[0] % 12, (home + 7) % 12)
+        assert.equal(chords.length, 7)
+        assert.equal(targetIndex(cadence), 5)
+        assert.deepEqual(chords.slice(0, 3).map(c => c[0] % 12), [(home + 2) % 12, (home + 7) % 12, home])
+        assert.deepEqual(intervals(homeII), [0, 3, 7, 10])
+        assert.deepEqual(intervals(homeV), [0, 4, 7, 10])
+        assert.deepEqual(intervals(tonic), [0, 4, 7, 11])
+        const [step, third, last] = { ii: [9,3,10], iii: [5,4,11], IV: [0,4,9], V: [4,3,10], vi: [5,4,11] }[cadence]
+        assert.equal(connector[0] % 12, (home + step) % 12)
+        assert.deepEqual(intervals(connector), [0, third, 7, last])
         assert.equal(ii[0] % 12, (home + steps[cadence] + 2) % 12)
         assert.deepEqual(intervals(ii), [0, 3, minor ? 6 : 7, 10])
         assert.deepEqual(dominant, notes(['♭9'], q).full)
         assert.equal(root, (home + steps[cadence] + 7) % 12)
         assert.equal(arrival[0] % 12, (home + steps[cadence]) % 12)
         assert.deepEqual(intervals(arrival), [0, minor ? 3 : 4, 7, cadence === 'IV' ? 11 : 10])
-        assert.equal(chords.length, cadence === 'V' ? 5 : cadence === 'ii' ? 6 : 7)
         assert.ok(chords.every(c => c[1] - c[0] >= 10))
       }
     }

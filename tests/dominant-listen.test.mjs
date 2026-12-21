@@ -25,7 +25,7 @@ test('hands-free WAV leaves three seconds after each question and speaks the sel
     for (const cue of cues.slice(0, 8)) {
       const reveal = offset(cue.reveal)
       const duration = { isolated: 4.4, tonic: 6.2, secondary: 9.8 }[context]
-      assert.equal(reveal - offset(cue.start), 2 * Math.round(rate * (duration + (settings.arpeggio ? 0.22 * (2 + cue.answer.length) : 0))))
+      assert.equal(reveal - offset(cue.start), 2 * Math.round(rate * duration))
       if (context === 'secondary') assert.equal(cue.cadence, 'vi')
       const gap = reveal - 3 * rate * 2
       const chord = Buffer.from(await audio.slice(offset(cue.start), gap).arrayBuffer())

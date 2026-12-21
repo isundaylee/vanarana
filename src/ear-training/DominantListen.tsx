@@ -14,7 +14,7 @@ export default function DominantListen({ settings }: { settings: Settings }) {
 
   return <div className="dc-listen">
     <h2>Hands-free practice</h2>
-    <p>{settings.context === 'isolated' ? 'Listen to each dominant chord.' : settings.context === 'secondary' ? 'Listen to the third chord after the home chord and local ii.' : settings.context === 'tonic' ? 'Listen to the middle chord.' : 'Name the solo chord, the middle of three, or the third chord in longer phrases.'} You have three seconds to name the colors before the spoken answer.</p>
+    <p>{settings.context === 'isolated' ? 'Listen to each dominant chord.' : settings.context === 'secondary' ? 'The home ii–V–I starts on beat 1. Listen for the dominant on beat 6 of 7.' : settings.context === 'tonic' ? 'Listen to the middle chord.' : 'Name the solo chord, the middle of three, or beat 6 of seven.'} You have three seconds to name the colors before the spoken answer.</p>
     {settings === settled
       ? <Track key={mix} settings={settings} shuffle={() => setMix(mix + 1)} />
       : <div className="ear-player" role="status">Waiting for settings…</div>}
@@ -58,7 +58,7 @@ function Track({ settings, shuffle }: { settings: Settings; shuffle: () => void 
   return <>
     <div className="ear-player">
       {failed ? <p role="alert">Couldn’t prepare the audio. Check your connection and try again.</p>
-        : cue ? <div className="dc-cue"><span>{cue.cadence === 'isolated' ? 'Root' : isSecondary(cue.cadence) ? 'Third chord' : 'Middle chord'} {KEYS[cue.root]}</span>
+        : cue ? <div className="dc-cue"><span>{cue.cadence === 'isolated' ? 'Root' : isSecondary(cue.cadence) ? 'Beat 6 ·' : 'Middle chord'} {KEYS[cue.root]}</span>
           <strong>{time < cue.reveal ? 'Listen…' : cue.answer.join(' + ') || 'Plain 7'}</strong></div>
           : <p role="status">Preparing audio…</p>}
       <audio ref={player} controls loop preload="metadata" src={track?.url} aria-label="Dominant Colors listening practice"

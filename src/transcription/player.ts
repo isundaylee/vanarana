@@ -36,11 +36,13 @@ const MELODY_ATTACK_SECONDS = 0.018
 const MELODY_RELEASE_SECONDS = 0.06
 
 /** Keep live and rendered piano phrases on the same timeline. */
-export function phraseTiming(chords: number[][], arpeggiate: number[] = []) {
+export function phraseTiming(chords: number[][], arpeggiate: number[] = [], fixedPulse = false) {
   return chords.map((notes, index) => {
-    const spacing = arpeggiate.includes(index) ? 0.22 : 0
     const hold = index === chords.length - 1 ? DURATION_SECONDS : 0.9
-    return { notes, spacing, duration: hold + spacing * (notes.length - 1) }
+    // Leave the final note at least 300 ms to ring before the next beat.
+    const step = fixedPulse ? Math.min(0.22, (hold - 0.3) / Math.max(1, notes.length - 1)) : 0.22
+    const spacing = arpeggiate.includes(index) ? step : 0
+    return { notes, spacing, duration: fixedPulse ? hold : hold + spacing * (notes.length - 1) }
   })
 }
 
@@ -131,13 +133,13 @@ export class ChordPlayer {
   }
 
   /** Load all pitches together so the gaps between chords stay exact. */
-  async playPhrase(chords: number[][], arpeggiate: number[] = []): Promise<void> {
+  async playPhrase(chords: number[][], arpeggiate: number[] = [], fixedPulse = false): Promise<void> {
     if (this.disposed) return
     this.stop()
     const needed = new Set(chords.flat().map(note => this.nearestSample(note)))
     await this.activate(this.request, [...needed], context => {
       let start = context.currentTime
-      for (const { notes, duration, spacing } of phraseTiming(chords, arpeggiate)) {
+      for (const { notes, duration, spacing } of phraseTiming(chords, arpeggiate, fixedPulse)) {
         if (!spacing) this.scheduleChord(notes, start, duration, context.destination, 0)
         else notes.forEach((note, i) => {
           const sample = this.nearestSample(note)
