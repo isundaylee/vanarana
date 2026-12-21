@@ -1,4 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { samples, type Instrument } from '../data/samples'
+import { useInstrument } from './useInstrument'
 import DominantListen from './DominantListen'
 import { ChordPlayer } from '../transcription/player'
 import { KEYS, noteName } from '../transcription/model'
@@ -43,6 +45,7 @@ function label(selection: Color[]) {
 }
 
 export default function DominantColors() {
+  const { instrument, instrumentSelect } = useInstrument()
   const [mode, setMode] = useState<Mode>('Explore')
   const [lastPractice, setLastPractice] = useState(loadPractice)
   const [settings, setSettings] = useState(lastPractice?.settings ?? defaults)
@@ -112,9 +115,10 @@ export default function DominantColors() {
           {lesson === -1 && <option value={-1} disabled>Custom colors</option>}
           {lessons.map((l, i) => <option key={l.name} value={i}>{i + 1}. {l.name}</option>)}
         </select></label>
-          <label>Context<select value={settings.context} onChange={e => update({ context: e.target.value as Settings['context'] })}>
-            {Object.entries(contexts).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-          </select></label>
+        <label>Context<select value={settings.context} onChange={e => update({ context: e.target.value as Settings['context'] })}>
+          {Object.entries(contexts).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+        </select></label>
+        {instrumentSelect}
       </div>
       <details className="dc-options">
         <summary>Settings · {settings.plain && '7 · '}{settings.pool.join(' · ')}{settings.combine && ' · Mix'}{settings.arpeggio && ' · Arpeggio'}{settings.randomRoot ? byKey ? ' · Random keys' : ' · Random roots' : byKey ? ' · Home C' : ' · Root C'}</summary>
@@ -150,8 +154,8 @@ export default function DominantColors() {
         </>}
         <p>Choose colors from different families to combine them. Changing settings starts a fresh {mode === 'Listen' ? 'mix' : 'round'}.</p>
       </details>
-      {mode === 'Listen' && <DominantListen settings={settings} />}
-      <Session key={JSON.stringify([restart, settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
+      {mode === 'Listen' && <DominantListen instrument={instrument} settings={settings} />}
+      <Session instrument={instrument} key={JSON.stringify([restart, settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
     </main>
   </>
 }
@@ -165,8 +169,8 @@ function Progression({ example }: { example: Question }) {
   })}</p>
 }
 
-function Session({ settings, mode, selection, setSelection }: {
-  settings: Settings; mode: Mode; selection: Color[]; setSelection: (value: Color[]) => void
+function Session({ instrument, settings, mode, selection, setSelection }: {
+  instrument: Instrument; settings: Settings; mode: Mode; selection: Color[]; setSelection: (value: Color[]) => void
 }) {
   const { pool, context, plain, combine, vary } = settings
   const options = cadences(settings)
@@ -222,26 +226,26 @@ function Session({ settings, mode, selection, setSelection }: {
 
   useEffect(() => {
     if (mode === 'Listen') return
-    const piano = new ChordPlayer()
-    player.current = piano
-    return () => { piano.dispose(); player.current = null }
-  }, [mode])
+    const chordPlayer = new ChordPlayer(samples, instrument)
+    player.current = chordPlayer
+    return () => { chordPlayer.dispose(); player.current = null }
+  }, [mode, instrument])
 
   function playTarget(choice: Color[], q: Question, action: 'listen' | 'question' = 'listen') {
     return play(phrase(choice, q), action, [targetIndex(q.cadence)], isSecondary(q.cadence))
   }
 
   async function play(chords: number[][], action: 'listen' | 'question' | 'layer' = 'listen', targets = chords.map((_, i) => i), fixedPulse = false) {
-    const piano = player.current
-    if (!piano) return
+    const chordPlayer = player.current
+    if (!chordPlayer) return
     setError('')
     setLoading(true)
     try {
-      if (action === 'layer') await piano.playOverChord(base, extra)
-      else await piano.playPhrase(chords, settings.arpeggio ? targets : [], fixedPulse)
-      if (action === 'question' && piano === player.current) setHeard(true)
+      if (action === 'layer') await chordPlayer.playOverChord(base, extra)
+      else await chordPlayer.playPhrase(chords, settings.arpeggio ? targets : [], fixedPulse)
+      if (action === 'question' && chordPlayer === player.current) setHeard(true)
     } catch (e) {
-      if (piano === player.current) setError(e instanceof Error ? e.message : 'Could not play the piano.')
+      if (chordPlayer === player.current) setError(e instanceof Error ? e.message : 'Could not play the chord.')
     } finally {
       setLoading(false)
     }

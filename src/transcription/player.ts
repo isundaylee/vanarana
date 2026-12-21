@@ -1,7 +1,6 @@
-import { samples, type SampleManifest } from '../data/samples'
+import { sampleBank, samples, type Instrument, type Sample, type SampleManifest } from '../data/samples'
 import { MAX_BPM, MIN_BPM } from './model'
 
-type PianoSample = { midi: number; path: string }
 type Voice = {
   source: AudioBufferSourceNode | OscillatorNode
   gain: GainNode
@@ -35,7 +34,7 @@ const CLICK_SECONDS = 0.035
 const MELODY_ATTACK_SECONDS = 0.018
 const MELODY_RELEASE_SECONDS = 0.06
 
-/** Keep live and rendered piano phrases on the same timeline. */
+/** Keep live and rendered phrases on the same timeline. */
 export function phraseTiming(chords: number[][], arpeggiate: number[] = [], fixedPulse = false) {
   return chords.map((notes, index) => {
     const hold = index === chords.length - 1 ? DURATION_SECONDS : 0.9
@@ -47,13 +46,13 @@ export function phraseTiming(chords: number[][], arpeggiate: number[] = [], fixe
 }
 
 export interface ChordPlaybackOptions {
-  /** Let the piano decay naturally, with a hard cutoff at this interval's end. */
+  /** Let the sample decay naturally, with a hard cutoff at this interval's end. */
   durationSeconds?: number
 }
 
 function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
-    const abort = () => reject(new DOMException('Piano loading cancelled', 'AbortError'))
+    const abort = () => reject(new DOMException('Audio loading cancelled', 'AbortError'))
     if (signal.aborted) { abort(); return }
     signal.addEventListener('abort', abort, { once: true })
     void promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
@@ -68,10 +67,10 @@ function decode(context: AudioContext, bytes: ArrayBuffer): Promise<AudioBuffer>
   })
 }
 
-/** Isolated transcription playback using the app's bundled CC0 piano samples. */
+/** Chord and phrase playback using the bundled instrument samples. */
 export class ChordPlayer {
   private context: AudioContext | null = null
-  private readonly piano: PianoSample[]
+  private readonly samples: ReturnType<typeof sampleBank>
   private readonly buffers = new Map<number, AudioBuffer>()
   private readonly voices = new Set<Voice>()
   private readonly clicks = new Set<Voice>()
@@ -82,11 +81,8 @@ export class ChordPlayer {
   private controller: AbortController | null = null
   private disposed = false
 
-  constructor(manifest: SampleManifest = samples) {
-    this.piano = Object.entries(manifest)
-      .filter(([key]) => /^0:(?:0|[1-9]\d*)$/.test(key) && Number(key.slice(2)) <= 127)
-      .map(([key, path]) => ({ midi: Number(key.slice(2)), path }))
-      .sort((a, b) => a.midi - b.midi)
+  constructor(manifest: SampleManifest = samples, private readonly instrument: Instrument = 'Piano') {
+    this.samples = sampleBank(instrument, manifest)
   }
 
   /** Invoke directly from a click/key handler to preserve browser audio activation. */
@@ -103,15 +99,10 @@ export class ChordPlayer {
     const timed = options.durationSeconds !== undefined
     if (!Number.isFinite(duration) || duration <= 0) throw new Error('Chord duration must be a positive number.')
     if (!notes.length) return
-    const pitches = notes.map(note => ({ note, sample: this.nearestSample(note) }))
-    await this.activate(request, [...new Set(pitches.map(pitch => pitch.sample))], context => {
+    const needed = new Set(notes.map(this.samples.nearest))
+    await this.activate(request, [...needed], context => {
       const startedAt = context.currentTime
-      // Keep the sum of voice peaks bounded, including unusually large voicings.
-      const peak = 0.65 / notes.length
-      for (const { note, sample } of pitches) {
-        this.schedulePiano(context, this.buffers.get(sample.midi)!, 2 ** ((note - sample.midi) / 12),
-          startedAt, peak, duration, timed)
-      }
+      for (const note of notes) this.scheduleSample(context, note, startedAt, notes.length, duration, timed)
     })
   }
 
@@ -120,14 +111,12 @@ export class ChordPlayer {
     if (this.disposed) return
     this.stop()
     const notes = [...base, ...colors]
-    const samples = notes.map(note => this.nearestSample(note))
+    const samples = notes.map(this.samples.nearest)
     await this.activate(this.request, [...new Set(samples)], context => {
       const start = context.currentTime
       notes.forEach((note, i) => {
-        const sample = samples[i]
         const held = i < base.length
-        this.schedulePiano(context, this.buffers.get(sample.midi)!, 2 ** ((note - sample.midi) / 12),
-          start + (held ? 0 : 0.9), 0.65 / notes.length, held ? 2.9 : 1.1, true)
+        this.scheduleSample(context, note, start + (held ? 0 : 0.9), notes.length, held ? 2.9 : 1.1, true)
       })
     })
   }
@@ -136,31 +125,28 @@ export class ChordPlayer {
   async playPhrase(chords: number[][], arpeggiate: number[] = [], fixedPulse = false): Promise<void> {
     if (this.disposed) return
     this.stop()
-    const needed = new Set(chords.flat().map(note => this.nearestSample(note)))
+    const needed = new Set(chords.flat().map(this.samples.nearest))
     await this.activate(this.request, [...needed], context => {
       let start = context.currentTime
       for (const { notes, duration, spacing } of phraseTiming(chords, arpeggiate, fixedPulse)) {
-        if (!spacing) this.scheduleChord(notes, start, duration, context.destination, 0)
-        else notes.forEach((note, i) => {
-          const sample = this.nearestSample(note)
+        notes.forEach((note, i) => {
           const offset = spacing * i
-          this.schedulePiano(context, this.buffers.get(sample.midi)!, 2 ** ((note - sample.midi) / 12),
-            start + offset, 0.65 / notes.length, duration - offset, true)
+          this.scheduleSample(context, note, start + offset, notes.length, duration - offset, true)
         })
         start += duration
       }
     })
   }
 
-  /** Activate synchronously, then preload the small piano bank before the chart clock starts. */
+  /** Activate synchronously, then preload the sample bank before the chart clock starts. */
   async prepare(): Promise<void> {
     if (this.disposed) return
     this.stop()
-    if (!this.piano.length) throw new Error('A piano sample is missing. Please reload this page.')
-    await this.activate(this.request, this.piano)
+    if (!this.samples.bank.length) throw new Error(`A ${this.instrument.toLowerCase()} sample is missing. Please reload this page.`)
+    await this.activate(this.request, this.samples.bank)
   }
 
-  /** Cancel pending piano loading and release chords; chart metronome is independent. */
+  /** Cancel pending sample loading and release chords; chart metronome is independent. */
   stop(immediate = false): void {
     this.request++
     this.controller?.abort()
@@ -283,13 +269,7 @@ export class ChordPlayer {
     }
   }
 
-  private nearestSample(note: number): PianoSample {
-    if (!this.piano.length) throw new Error('A piano sample is missing. Please reload this page.')
-    // Sorted order breaks equal-distance ties toward the lower sample deterministically.
-    return this.piano.reduce((nearest, sample) => Math.abs(note - sample.midi) < Math.abs(note - nearest.midi) ? sample : nearest)
-  }
-
-  private async activate(request: number, needed: readonly PianoSample[], ready?: (context: AudioContext) => void): Promise<void> {
+  private async activate(request: number, needed: readonly Sample[], ready?: (context: AudioContext) => void): Promise<void> {
     let controller: AbortController | null = null
     let timeout: ReturnType<typeof setTimeout> | null = null
     try {
@@ -313,23 +293,23 @@ export class ChordPlayer {
       controller?.abort()
       this.stopVoices(true)
       if (error instanceof Error && error.name !== 'AbortError') throw error
-      throw new Error('Piano audio could not load. Check your connection, then try playing again.', { cause: error })
+      throw new Error(`${this.instrument} audio could not load. Check your connection, then try playing again.`, { cause: error })
     } finally {
       if (timeout !== null) clearTimeout(timeout)
       if (this.controller === controller) this.controller = null
     }
   }
 
-  private async loadSamples(context: AudioContext, needed: readonly PianoSample[], signal: AbortSignal): Promise<void> {
+  private async loadSamples(context: AudioContext, needed: readonly Sample[], signal: AbortSignal): Promise<void> {
     let next = 0
     const load = async () => {
       while (next < needed.length && !signal.aborted) {
         const sample = needed[next++]
         if (this.buffers.has(sample.midi)) continue
-        if (!sample.path) throw new Error('A piano sample is missing. Please reload this page.')
+        if (!sample.path) throw new Error(`A ${this.instrument.toLowerCase()} sample is missing. Please reload this page.`)
         const url = new URL(sample.path, window.location.href)
         if (url.origin !== window.location.origin || !['http:', 'https:'].includes(url.protocol)) {
-          throw new Error('Piano samples must be hosted with this app.')
+          throw new Error(`${this.instrument} samples must be hosted with this app.`)
         }
         try {
           const response = await fetch(url.href, { signal, credentials: 'same-origin', redirect: 'error' })
@@ -339,11 +319,11 @@ export class ChordPlayer {
           if (signal.aborted) return
           const buffer = await decode(context, bytes)
           if (signal.aborted) return
-          if (!Number.isFinite(buffer.duration) || buffer.duration <= 0) throw new Error('Empty piano sample')
+          if (!Number.isFinite(buffer.duration) || buffer.duration <= 0) throw new Error('Empty audio sample')
           this.buffers.set(sample.midi, buffer)
         } catch (error) {
           if (signal.aborted) return
-          throw new Error('A piano sample could not load. Check your connection, then try playing again.', { cause: error })
+          throw new Error(`A ${this.instrument.toLowerCase()} sample could not load. Check your connection, then try playing again.`, { cause: error })
         }
       }
     }
@@ -388,20 +368,23 @@ export class ChordPlayer {
   scheduleChord(notes: number[], when: number, duration: number, output: AudioNode, elapsed: number): void {
     const context = this.getContext()
     for (const note of notes) {
-      const sample = this.nearestSample(note)
-      const rate = 2 ** ((note - sample.midi) / 12)
-      const buffer = this.buffers.get(sample.midi)!
-      if (elapsed * rate < buffer.duration) {
-        this.schedulePiano(context, buffer, rate, when, 0.65 / notes.length, duration, true, output, elapsed * rate)
-      }
+      this.scheduleSample(context, note, when, notes.length, duration, true, output, elapsed)
     }
   }
 
-  private schedulePiano(context: AudioContext, buffer: AudioBuffer, rate: number, startedAt: number, peak: number, requestedDuration: number, timed: boolean, output: AudioNode = context.destination, offset = 0): void {
+  private scheduleSample(context: AudioContext, note: number, startedAt: number, voiceCount: number,
+    requestedDuration: number, timed: boolean, output: AudioNode = context.destination, elapsed = 0): void {
+    const sample = this.samples.nearest(note)
+    const rate = 2 ** ((note - sample.midi) / 12)
+    const buffer = this.buffers.get(sample.midi)!
+    const offset = elapsed * rate
+    if (offset >= buffer.duration) return
+    // Keep the sum of voice peaks bounded, including unusually large voicings.
+    const peak = 0.65 * sample.gain / voiceCount
     const source = context.createBufferSource()
     let gain: GainNode
     try { gain = context.createGain() } catch (error) { source.disconnect(); throw error }
-    // Never loop or retrigger a held piano chord. Its recorded decay may finish earlier.
+    // Never loop or retrigger a held chord. Its recorded decay may finish earlier.
     const duration = Math.min(requestedDuration, (buffer.duration - offset) / rate)
     const attack = Math.min(ATTACK_SECONDS, duration * 0.1)
     const releaseStart = duration - Math.min(timed ? STOP_RELEASE_SECONDS : RELEASE_SECONDS, duration * 0.2)

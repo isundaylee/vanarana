@@ -66,6 +66,7 @@ Vite bundles the JSON in [content/](content/) at build time. Run the checks abov
 - `chords/voicings.json` holds the catalog. Keep IDs stable so local edits still match. **Export edits** copies a JSON object. Merge its `shapes` into the array by ID and remove rows in `deletedIds`. The last degree in the final stack determines the top note.
 - `chords/families.json` supplies labels and descriptions. Family inference and supported IDs live in `src/data/chords.ts`.
 - `quizzes/categories.json` lists quizzes. Keep links aligned with `src/FeatureApp.tsx`.
+- For synthetic quizzes and lessons, render `instrumentSelect` from `useInstrument()` and pass its `instrument` to `new ChordPlayer(samples, instrument)`. Use `sampleBank(instrument)` for offline audio so pitch selection and gain match live playback. Keep the instrument outside the quiz reset key so learners can compare the same question across sounds.
 - `instruments/manifest.json` maps each zero-based MIDI program to available pitches. Each pair needs a file at `public/audio/instruments/<program>-<pitch>.wav`. Quizzes and transcription share this bank.
 
 ## Compatibility and content constraints

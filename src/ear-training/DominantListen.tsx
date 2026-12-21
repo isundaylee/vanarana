@@ -1,9 +1,12 @@
+import type { Instrument } from '../data/samples'
 import { useEffect, useRef, useState } from 'react'
 import { KEYS } from '../transcription/model'
 import { buildTrack, type Cue } from './dominantTrack'
 import { isSecondary, type Settings } from './dominantVoicings'
 
-export default function DominantListen({ settings }: { settings: Settings }) {
+type Playback = { settings: Settings; instrument: Instrument }
+
+export default function DominantListen({ settings, instrument }: Playback) {
   const [mix, setMix] = useState(0)
   const [settled, setSettled] = useState(settings)
   useEffect(() => {
@@ -16,13 +19,13 @@ export default function DominantListen({ settings }: { settings: Settings }) {
     <h2>Hands-free practice</h2>
     <p>{settings.context === 'isolated' ? 'Listen to each dominant chord.' : settings.context === 'secondary' ? 'The home ii–V–I starts on beat 1. Listen for the dominant on beat 6 of 7.' : settings.context === 'tonic' ? 'Listen to the middle chord.' : 'Name the solo chord, the middle of three, or beat 6 of seven.'} You have three seconds to name the colors before the spoken answer.</p>
     {settings === settled
-      ? <Track key={mix} settings={settings} shuffle={() => setMix(mix + 1)} />
+      ? <Track key={instrument + mix} instrument={instrument} settings={settings} shuffle={() => setMix(mix + 1)} />
       : <div className="ear-player" role="status">Waiting for settings…</div>}
     <p>Start playback before locking your screen. The mix loops until you pause it. If your browser stops in the background, download the mix and use repeat in your music player.</p>
   </div>
 }
 
-function Track({ settings, shuffle }: { settings: Settings; shuffle: () => void }) {
+function Track({ settings, instrument, shuffle }: Playback & { shuffle: () => void }) {
   const [track, setTrack] = useState<{ url: string; cues: Cue[] }>()
   const [time, setTime] = useState(0)
   const [failed, setFailed] = useState(false)
@@ -36,7 +39,7 @@ function Track({ settings, shuffle }: { settings: Settings; shuffle: () => void 
     async function prepare() {
       await Promise.resolve()
       if (controller.signal.aborted) return
-      const { audio: data, cues } = await buildTrack(settings, controller.signal)
+      const { audio: data, cues } = await buildTrack(settings, controller.signal, instrument)
       if (controller.signal.aborted) return
       url = URL.createObjectURL(data)
       setTrack({ url, cues })
@@ -52,7 +55,7 @@ function Track({ settings, shuffle }: { settings: Settings; shuffle: () => void 
       if (url) URL.revokeObjectURL(url)
       if (navigator.mediaSession?.metadata?.title === 'Dominant Colors') navigator.mediaSession.metadata = null
     }
-  }, [settings])
+  }, [settings, instrument])
 
   const cue = track?.cues.find((_, i, cues) => !cues[i + 1] || time < cues[i + 1].start)
   return <>
@@ -72,7 +75,7 @@ function Track({ settings, shuffle }: { settings: Settings; shuffle: () => void 
     </div>
     <div className="dc-tools">
       <button className="ear-text-button" onClick={shuffle} disabled={!track && !failed}>{failed ? 'Try again' : 'Shuffle new mix'}</button>
-      {track && <a download="Dominant Colors.wav" href={track.url}>Download audio</a>}
+      {track && <a download={`Dominant Colors - ${instrument}.wav`} href={track.url}>Download audio</a>}
     </div>
   </>
 }

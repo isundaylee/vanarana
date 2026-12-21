@@ -85,7 +85,8 @@
 .dominant .ear-player { margin: 16px 0; flex-wrap: wrap; }
 .dominant .ear-answer[aria-pressed=true] { border-color: var(--green); background: var(--green-soft); }
 .dominant button:disabled { opacity: .6; }
-.dc-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dc-fields { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 8px; }
+.dc-fields label:first-child { grid-column: 1 / -1; }
 .dc-fields label, .dc-options { font-size: 13px; color: var(--muted); }
 .dc-fields select, .dc-actions button { width: 100%; margin-top: 5px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 6px; color: var(--green); font-size: 14px; }
 .dc-options { margin: 6px 0; border-bottom: 1px solid var(--line); }
@@ -126,6 +127,6 @@
 .dc-progression strong { color: var(--green); background: var(--green-soft); padding: 2px 4px; border-radius: 4px; }
 @media (max-width: 420px) {
   .dc-fields { grid-template-columns: 1fr; gap: 4px; }
-  .dc-fields label { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; }
+  .dc-fields label { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; }
   .dc-fields select { margin: 0; }
 }

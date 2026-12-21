@@ -9,11 +9,19 @@ const files = { '♭9': 'flat9', '9': '9', '♯9': 'sharp9', '♯11': 'sharp11',
 const rate = 22050
 
 test('hands-free WAV leaves three seconds after each question and speaks the selected colors in order', async t => {
-  t.mock.method(globalThis, 'fetch', async path => new Response(read(path)))
+  const programs = new Set()
+  t.mock.method(globalThis, 'fetch', async path => {
+    const match = path.match(/instruments\/(\d+)-/)
+    if (match) programs.add(Number(match[1]))
+    return new Response(read(path))
+  })
   const options = { context: 'isolated', quality: 'major', pool: colors, plain: true, combine: false, randomRoot: true, vary: true }
   for (const context of ['isolated', 'tonic', 'secondary']) {
     const settings = context !== 'isolated' ? { ...options, context, arpeggio: context === 'secondary', destinations: ['vi'], quality: 'minor', combine: true, pool: ['♭9', '13'], plain: false } : options
-    const { audio, cues } = await buildTrack(settings, new AbortController().signal)
+    programs.clear()
+    const instrument = context === 'secondary' ? 'Strings' : 'Piano'
+    const { audio, cues } = await buildTrack(settings, new AbortController().signal, instrument)
+    assert.deepEqual(programs, new Set(instrument === 'Strings' ? [42, 48] : [0]))
     assert.equal(audio.type, 'audio/wav')
     assert.equal(cues.length, 120)
     if (context !== 'isolated') assert.ok(cues.some(c => c.answer.length === 2))

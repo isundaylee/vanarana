@@ -142,6 +142,42 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
   }
 })
 
+test('Dominant Colors remembers the instrument and lets learners replay the same question with strings', async () => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/dominant-colors' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const audio = installAudioMock(window)
+  const root = createRoot(document.getElementById('root'))
+  const render = key => act(async () => root.render(React.createElement(FeatureApp, { key })))
+  const click = selector => act(async () => document.querySelector(selector).click())
+  const instrument = () => document.querySelector('.dc-fields label:last-child select')
+  try {
+    await render(1)
+    assert.equal(instrument().value, 'Piano')
+    await click('.mistake-modes button:nth-child(2)')
+    await click('.ear-play')
+    assert.ok(audio.fetches.length && audio.fetches.every(f => f.url.includes('/0-')))
+    const count = audio.fetches.length
+    await act(async () => {
+      instrument().value = 'Strings'
+      instrument().dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    assert.equal(document.querySelector('.ear-play').textContent, 'Replay')
+    assert.equal(document.querySelector('.ear-answer').disabled, false)
+    await click('.ear-play')
+    const strings = audio.fetches.slice(count)
+    assert.ok(strings.some(f => f.url.endsWith('/42-38.wav')))
+    assert.ok(strings.some(f => f.url.endsWith('/48-58.wav')))
+    assert.ok(strings.every(f => /\/(42|48)-/.test(f.url)))
+    await render(2)
+    assert.equal(instrument().value, 'Strings')
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})
+
 test('Restart last practice restores saved settings and clears answers even on the same setup', async () => {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/dominant-colors' })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
@@ -162,7 +198,7 @@ test('Restart last practice restores saved settings and clears answers even on t
     await click('.dc-checks input')
     await click('.mistake-modes button:nth-child(2)')
     await click('.dc-checks label:nth-child(2) input')
-    await select('.dc-fields label:last-child select', 'secondary')
+    await select('.dc-fields label:nth-child(2) select', 'secondary')
     await select('.dc-context select', 'arpeggio')
     await select('.dc-context label:last-child select', 'minor')
     await click('.ear-play')
@@ -177,7 +213,7 @@ test('Restart last practice restores saved settings and clears answers even on t
     assert.match(find('.dc-restart').textContent, /Combinations · Secondary dominants/)
     await click('.dc-restart')
     assert.equal(find('.dc-fields select').value, '8')
-    assert.equal(find('.dc-fields label:last-child select').value, 'secondary')
+    assert.equal(find('.dc-fields label:nth-child(2) select').value, 'secondary')
     assert.deepEqual([...document.querySelectorAll('.dc-checks input')].map(i => i.checked), [true, true, true])
     assert.equal(find('.dc-context select').value, 'arpeggio')
     assert.equal(find('.dc-context label:last-child select').value, 'minor')
@@ -193,7 +229,7 @@ test('Restart last practice restores saved settings and clears answers even on t
     await click('.mistake-modes button:nth-child(2)')
     assert.deepEqual(choices(), expected)
     assert.equal(find('.dc-fields select').value, '-1')
-    assert.equal(find('.dc-fields label:last-child select').value, 'secondary')
+    assert.equal(find('.dc-fields label:nth-child(2) select').value, 'secondary')
     await render(4)
     await click('.dc-restart')
     assert.deepEqual(choices(), expected)
