@@ -84,3 +84,9 @@
 .clip-right { --side: left; right: calc(-1 * var(--grip)); }
 .clip-track input::-webkit-slider-thumb { appearance: none; width: var(--grip); height: 38px; background: var(--handle); border-radius: 6px; pointer-events: auto; cursor: ew-resize; touch-action: none; }
 .clip-track input::-moz-range-thumb { width: var(--grip); height: 38px; background: var(--handle); border: 0; border-radius: 6px; pointer-events: auto; cursor: ew-resize; }
+
+.mistake-groups { display: flex; flex-wrap: wrap; gap: 6px; }
+.mistake-groups button { flex: 1 0 auto; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.mistake-groups button[aria-pressed=true] { color: var(--green); background: var(--green-soft); border-color: var(--green); }
+.mistake-groups span { margin-left: 4px; font-variant-numeric: tabular-nums; font-size: 11px; }
+.mistake-quiz .mistake-list { margin-top: 16px; }

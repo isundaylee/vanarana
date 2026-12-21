@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadLibrary } from '../transcription/library'
-import { chordLabel, KEYS, noteName, type Chord } from '../transcription/model'
+import { chordLabel, degreeName, KEYS, noteName, type Chord } from '../transcription/model'
 import { ChordPlayer } from '../transcription/player'
-import { cadence, clipWindow, defaultContext, makeRound, mistakes, rankedPairs, voicing, type History, type Mistake, type Mode, type Question } from './mistakes'
+import { cadence, clipWindow, defaultContext, bass, groups, makeRound, mistakes, practicePool, rankedTags, scoreKey, voicing, type Group, type History, type Mistake, type Mode, type Question } from './mistakes'
 import ClipTimeline from './ClipTimeline'
 import { shuffledStudies } from './round'
 
@@ -26,12 +26,23 @@ function cue({ options, key, floor }: Question) {
   return 'Hold ' + note(a[0]) + ' in the bass. Listen for ' + changes.map(note).join(', ') + ' above it.'
 }
 
-function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: {
+const descriptions: Record<Group, string> = {
+  'Root pairs': 'Compare chord roots across qualities and inversions. Choose All for mixed review.',
+  'Same bass': 'Both chords share the lowest note. Hold it in mind and listen to the notes above it.',
+  'Different bass': 'Listen to the full chord and identify only its lowest note. After answering, compare the bass notes alone.',
+  'Chord quality': 'Compare chords on the same root. A passage can involve several interval changes.',
+  'Shared notes': 'Look for a missing, extra or replaced note. The labels describe your earlier entry relative to the reference.',
+}
+
+function Prompt({ question, mode, group, padding, setPadding, onGrade, onNext, last }: {
+  group: Group
   padding: typeof defaultContext
   setPadding: (value: typeof defaultContext) => void
   question: Question; mode: Mode; onGrade: (correct: boolean) => void; onNext: () => void; last: boolean
 }) {
   const { item, key, floor, target, options } = question
+  const bassOnly = group === 'Different bass'
+  const label = (chord: Chord) => bassOnly ? degreeName(bass(chord)) : degrees(chord)
   const clip = mode === 'Recordings' && item.clip ? clipWindow(item.clip, padding) : undefined
   const [answer, setAnswer] = useState<Chord>()
   const [heard, setHeard] = useState(false)
@@ -153,7 +164,7 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
         playRecording(ctx, recording.current, bounds, offset, loop)
       } else {
         const notes = voicing(compare ?? target, key, floor)
-        if (compare) await piano.current!.play(notes)
+        if (compare) await piano.current!.play(bassOnly ? [notes[0]] : notes)
         else await piano.current!.playPhrase([...cadence(key), notes])
       }
       if (!signal.aborted) setHeard(true)
@@ -165,8 +176,10 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
   }
 
   return <>
-    <h2>{clip ? 'Which chord fits the target?' : 'Which chord did you hear last?'}</h2>
-    {!clip && <p>IV → V7 → I sets the key. Identify the fourth chord.</p>}
+    <h2>{bassOnly
+      ? (clip ? 'Which bass note fits the target?' : 'What’s the bass of the last chord?')
+      : (clip ? 'Which chord fits the target?' : 'Which chord did you hear last?')}</h2>
+    {!clip && <p>IV → V7 → I sets the key. Identify {bassOnly ? 'the bass of the fourth chord' : 'the fourth chord'}.</p>}
     {clip && <p>{item.name} · Bar {item.bar}, slot {item.slot} · {clip.target.toFixed(2)}s</p>}
     <div className="ear-player">
       {clip && item.clip ? <>
@@ -198,17 +211,17 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
           setAnswer(choice)
           onGrade(choice === target)
         }}>
-        <strong>{degrees(choice)}</strong>
+        <strong>{label(choice)}</strong>
         <span>
-          {selected && 'Your answer · '}{chordLabel(choice, 'letters', key)}
+          {selected && 'Your answer · '}{bassOnly ? noteName(bass(choice), key) : chordLabel(choice, 'letters', key)}
           {answer && (result === 'correct' ? ' ✓ ▶' : result === 'wrong' ? ' ✗ ▶' : ' ▶')}
         </span>
       </button>
     })}</div>
     {answer ? <>
       <div role="status" className={'ear-feedback' + (answer === target ? '' : ' missed')}>
-        <h3>{answer === target ? 'Correct' : 'Answer · ' + degrees(target)}</h3>
-        <p>{cue(question)} Tap either chord to compare on piano, then replay.</p>
+        <h3>{answer === target ? 'Correct' : 'Answer · ' + label(target)}</h3>
+        <p>{cue(question)} Tap either {bassOnly ? 'note' : 'chord'} to compare on piano, then replay.</p>
         <p>{!clip && item.name + ' · Bar ' + item.bar + ' · '}Earlier transcription {degrees(item.entry)} · Reference {degrees(item.reference)}</p>
       </div>
       <button className="ear-primary" onClick={onNext}>{last ? 'See results' : 'Next question'}</button>
@@ -222,6 +235,7 @@ export default function MistakeQuiz() {
   const [attempt, setAttempt] = useState(0)
   const [mode, setMode] = useState<Mode>('Piano')
   const [padding, setPadding] = useState(defaultContext)
+  const [group, setGroup] = useState<Group>('Root pairs')
   const [focus, setFocus] = useState('')
   const [round, setRound] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
@@ -236,8 +250,10 @@ export default function MistakeQuiz() {
     return () => controller.abort()
   }, [attempt])
 
-  const available = (items ?? []).filter(item => mode === 'Piano' || item.clip)
-  const pool = available.filter(item => !focus || item.pair === focus)
+  const available = practicePool(items ?? [], mode, group)
+  const pool = focus ? practicePool(available, mode, group, focus) : available
+  const count = mode === 'Piano' ? 12 : Math.min(12, pool.length)
+  const newRound = () => start(makeRound(items ?? [], mode, history, group, focus))
   const question = round[index]
   const missed = round.filter((_, i) => results[i] === false)
   const score = results.filter(Boolean).length
@@ -250,9 +266,12 @@ export default function MistakeQuiz() {
   }
 
   function grade(correct: boolean) {
-    const id = mode + question.item.pair
-    const prev = history[id] ?? { attempts: 0, correct: 0 }
-    const updated = { ...history, [id]: { attempts: prev.attempts + 1, correct: prev.correct + Number(correct) } }
+    const updated = { ...history }
+    for (const tag of focus ? [focus] : question.item.tags[group]) {
+      const id = scoreKey(mode, group, tag)
+      const prev = history[id] ?? { attempts: 0, correct: 0 }
+      updated[id] = { attempts: prev.attempts + 1, correct: prev.correct + Number(correct) }
+    }
     setHistory(updated)
     try { window.localStorage.setItem(storageKey, JSON.stringify(updated)) } catch { setTemporary(true) }
     const next = results.slice()
@@ -277,36 +296,38 @@ export default function MistakeQuiz() {
           <div className="mistake-modes">{(['Piano', 'Recordings'] as const).map(m =>
             <button key={m} aria-pressed={m === mode} onClick={() => { setMode(m); setFocus('') }}>{m}</button>
           )}</div>
-          <p>{mode === 'Piano' ? 'Hear IV → V7 → I in a new key, then identify the last chord from two choices.' :
-            'Listen to the original passage and identify the reference chord. Watch for the target after the lead-in.'}</p>
+          <div className="mistake-groups" role="group" aria-label="Listening skill">
+            {groups.map(g => <button key={g} aria-pressed={group === g} onClick={() => { setGroup(g); setFocus('') }}>
+              {g} <span>{practicePool(items, mode, g).length}</span>
+            </button>)}
+          </div>
+          <p>{descriptions[group]}</p>
           {pool.length ? <>
-            <button className="ear-primary" onClick={() => start(makeRound(pool, mode, history))}>
-              Start {focus || 'mixed practice'} · {mode === 'Piano' ? 12 : Math.min(12, pool.length)} {mode === 'Recordings' && pool.length === 1 ? 'question' : 'questions'}
+            <button className="ear-primary" onClick={newRound}>
+              Start {focus || 'mixed practice'} · {count} {count === 1 ? 'question' : 'questions'}
             </button>
-            <h2>Focus by root</h2>
-            <p>Mixed practice favors recurring pairs across songs. Stronger quiz scores reduce their frequency.</p>
-            <div className="mistake-list">
-              <div><span>Root pair</span><span>Misses</span><span>Songs</span><span>Quiz score</span></div>
-              <button aria-pressed={!focus} onClick={() => setFocus('')}>All pairs</button>
-              {rankedPairs(available).map(({ pair, count, songs }) => {
-                const stat = history[mode + pair]
-                return <button key={pair} aria-pressed={focus === pair} onClick={() => setFocus(pair)}>
-                  <strong>{pair}</strong><span>{count}</span><span>{songs}</span><span>{stat ? stat.correct + ' / ' + stat.attempts : '—'}</span>
+            <div className="mistake-list" key={group + mode}>
+              <div><span>Focus</span><span>Misses</span><span>Songs</span><span>Quiz score</span></div>
+              <button aria-pressed={!focus} onClick={() => setFocus('')}>All</button>
+              {rankedTags(available, group).map(({ tag, count, songs }) => {
+                const stat = history[scoreKey(mode, group, tag)]
+                return <button key={tag} aria-pressed={focus === tag} onClick={() => setFocus(tag)}>
+                  <strong>{tag}</strong><span>{count}</span><span>{songs}</span><span>{stat ? stat.correct + ' / ' + stat.attempts : '—'}</span>
                 </button>
               })}
             </div>
-            <p>Scores are saved in this browser separately for each mode. Your charts stay unchanged.</p>
-          </> : <p>No timed passages available. Try piano practice.</p>}
+            <p>Groups overlap. Mixed rounds favor patterns across songs and give you less practice on stronger scores. Scores stay in this browser by skill and mode.</p>
+          </> : <p>No matching {mode === 'Recordings' ? 'recordings' : 'mistakes'} for this skill yet.</p>}
         </> : question ? <>
-          <div className="ear-meta"><span>{mode} · Question {index + 1} / {round.length}</span><span>{score} correct</span></div>
+          <div className="ear-meta"><span>{mode} · {group} · Question {index + 1} / {round.length}</span><span>{score} correct</span></div>
           <div className="ear-progress"><div style={{width: (index + Number(results[index] !== undefined)) / round.length * 100 + '%'}} /></div>
-          <Prompt key={index} padding={padding} setPadding={setPadding} question={question} mode={mode} onGrade={grade} onNext={() => setIndex(index + 1)} last={index === round.length - 1} />
+          <Prompt key={index} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode} onGrade={grade} onNext={() => setIndex(index + 1)} last={index === round.length - 1} />
         </> : <>
           <h2>Round complete</h2>
           <div className="ear-score">{score} / {answered}</div>
           {answered < round.length && <p>{round.length - answered} skipped</p>}
           {!!missed.length && <button className="ear-primary" onClick={() => start(shuffledStudies(missed).map(q => ({ ...q, options: shuffledStudies(q.options) })))}>Retry missed questions ({missed.length})</button>}
-          <button className="ear-primary ear-secondary" onClick={() => start(makeRound(pool, mode, history))}>New round</button>
+          <button className="ear-primary ear-secondary" onClick={newRound}>New round</button>
         </>}
     </main>
   </>

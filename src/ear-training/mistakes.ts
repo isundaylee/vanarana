@@ -16,10 +16,60 @@ export type Mistake = {
   bar: number
   slot: number
   key: number
-  pair: string
+  tags: Record<Group, string[]>
   entry: Chord
   reference: Chord
   clip?: Passage
+}
+
+export const groups = ['Root pairs', 'Same bass', 'Different bass', 'Chord quality', 'Shared notes'] as const
+export type Group = typeof groups[number]
+
+export function bass(chord: Chord) { return chord.bass ?? chord.root }
+function pair(a: number, b: number) {
+  return [a, b].sort((x, y) => x - y).map(degreeName).join(' ↔ ')
+}
+
+function qualityChanges(a: Chord, b: Chord) {
+  if (a.root !== b.root) return []
+  const x = qualityDefinition(a.quality), y = qualityDefinition(b.quality)
+  const tags = []
+  if (x.third !== y.third) {
+    const suspended = [x.third, y.third].some(n => n === 2 || n === 5)
+    tags.push(suspended ? 'Suspension' : 'Third')
+  }
+  if (x.fifth !== y.fifth) tags.push('Fifth')
+  if (x.seventh !== y.seventh) tags.push('Seventh')
+  const colors = (q: typeof x) => q.intervals.filter(n => n >= 12 || (n === 9 && q.seventh !== 9)).join(',')
+  if (colors(x) !== colors(y)) tags.push('Extensions')
+  return tags
+}
+
+function pitches(c: Chord) {
+  return new Set([bass(c), ...qualityDefinition(c.quality).intervals.map(n => (c.root + n) % 12)])
+}
+
+export function classify(entry: Chord, ref: Chord): Mistake['tags'] {
+  const a = bass(entry), b = bass(ref)
+  const x = pitches(entry), y = pitches(ref)
+  const shared = [...x].filter(n => y.has(n)).length
+  const changes = []
+  if (shared === x.size && shared === y.size) changes.push('Same notes')
+  else if (shared === x.size) changes.push('Missing tones')
+  else if (shared === y.size) changes.push('Extra tones')
+  else if (shared === x.size - 1 && x.size === y.size) changes.push('One swap')
+  return {
+    'Root pairs': [entry.root === ref.root ? 'Same root' : pair(entry.root, ref.root)],
+    'Same bass': a === b ? ['Bass ' + degreeName(a)] : [],
+    'Different bass': a !== b ? [pair(a, b)] : [],
+    'Chord quality': qualityChanges(entry, ref),
+    'Shared notes': changes,
+  }
+}
+
+// Preserve existing root-pair history. Bass pairs can have the same labels.
+export function scoreKey(mode: Mode, group: Group, tag: string) {
+  return group === 'Root pairs' ? mode + tag : [mode, group, tag].join(':')
 }
 
 // Grading resolves holds in the opening key. Restore the current bar's degrees.
@@ -43,10 +93,8 @@ export function mistakes(charts: Chart[]) {
         const offset = keys[i] - chart.sourceKey
         const entry = localChord(answer[j], a, offset)
         const ref = localChord(reference[j], b, offset)
-        const pair = entry.root === ref.root ? 'Same root' :
-          [entry.root, ref.root].sort((x, y) => x - y).map(degreeName).join(' ↔ ')
         const item: Mistake = { chart: chart.id, name: chart.name, bar: i + 1, slot: j + 1,
-          key: keys[i], pair, entry, reference: ref }
+          key: keys[i], tags: classify(entry, ref), entry, reference: ref }
         if (timing) {
           const target = barTime(timing, i, j / reference.length)
           const end = barTime(timing, i, (j + 1) / reference.length)
@@ -85,21 +133,33 @@ export type Question = {
   options: Chord[]
 }
 
-export function rankedPairs(items: Mistake[]) {
-  const pairs = new Map<string, Set<string>>()
+export function rankedTags(items: Mistake[], group: Group) {
+  const counts = new Map<string, { count: number; charts: Set<string> }>()
   for (const item of items) {
-    if (!pairs.has(item.pair)) pairs.set(item.pair, new Set())
-    pairs.get(item.pair)!.add(item.chart)
+    for (const tag of item.tags[group]) {
+      const row = counts.get(tag) ?? { count: 0, charts: new Set<string>() }
+      row.count++
+      row.charts.add(item.chart)
+      counts.set(tag, row)
+    }
   }
-  return [...pairs].map(([pair, charts]) => ({
-    pair, songs: charts.size, count: items.filter(item => item.pair === pair).length,
-  })).sort((a, b) => b.count - a.count)
+  return [...counts].map(([tag, row]) => ({ tag, songs: row.charts.size, count: row.count }))
+    .sort((a, b) => b.count - a.count)
 }
 
-export function makeRound(items: Mistake[], mode: Mode, history: History): Question[] {
-  const pool = items.filter(item => mode === 'Piano' || item.clip)
+export function practicePool(items: Mistake[], mode: Mode, group: Group, focus = '') {
+  return items.filter(item => (mode === 'Piano' || item.clip) &&
+    (focus ? item.tags[group].includes(focus) : item.tags[group].length > 0))
+}
+
+export function makeRound(items: Mistake[], mode: Mode, history: History, group: Group = 'Root pairs', focus = ''): Question[] {
+  const pool = practicePool(items, mode, group, focus)
   if (!pool.length) return []
-  const pairs = rankedPairs(pool)
+  const weightsByTag = new Map(rankedTags(pool, group).map(({tag, songs}) => {
+    const score = history[scoreKey(mode, group, tag)]
+    const mastery = score ? score.correct / (score.attempts + 3) : 0
+    return [tag, Math.sqrt(songs) * (1 - .85 * mastery)]
+  }))
   const keys = shuffledStudies(Array.from({ length: 12 }, (_, i) => i))
   const round: Question[] = []
   let remaining = pool.slice()
@@ -108,12 +168,10 @@ export function makeRound(items: Mistake[], mode: Mode, history: History): Quest
       if (mode === 'Recordings') break
       remaining = pool.slice()
     }
-    // Each slot gets a chance. Favor multi-song patterns and reduce the
-    // weight of pairs with a high success rate in this mode.
-    const weights = remaining.map(({ pair }) => {
-      const score = history[mode + pair]
-      const mastery = score ? score.correct / (score.attempts + 3) : 0
-      return Math.sqrt(pairs.find(p => p.pair === pair)!.songs) * (1 - .85 * mastery)
+    // Multiple changed intervals still represent a single passage.
+    const weights = remaining.map(item => {
+      const tags = focus ? [focus] : item.tags[group]
+      return tags.reduce((sum, tag) => sum + weightsByTag.get(tag)!, 0) / tags.length
     })
     let draw = Math.random() * weights.reduce((a, b) => a + b)
     const [item] = remaining.splice(weights.findIndex(w => (draw -= w) <= 0), 1)
