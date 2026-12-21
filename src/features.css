@@ -22,3 +22,19 @@
 .quiz-card:focus-visible, .quiz-breadcrumb a:focus-visible { outline: 3px solid var(--ochre); outline-offset: 3px; }
 @media (max-width: 1050px) { .quiz-hub { padding-inline: 30px; } }
 @media (max-width: 760px) { .quiz-hub { padding: 16px 18px 50px; }.quiz-breadcrumb { padding: 4px 18px 0; }.quiz-card { padding: 20px; } }
+
+.quiz-card p, .quiz-history { font-size: 13px; line-height: 1.55; }
+.quiz-card p { margin-top: 14px; }
+.quiz-history header, .history-row, .history-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.quiz-history small { display: block; color: var(--muted); font-size: 12px; }
+.quiz-history button, .quiz-history select { color: var(--green); background: var(--paper); border: 1px solid var(--line); padding: 9px 13px; border-radius: 7px; cursor: pointer; }
+.quiz-history button:hover { background: var(--green-soft); }
+.history-actions { justify-content: flex-start; margin-top: 16px; }
+.history-actions button:first-child { background: var(--green); color: white; }
+.history-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 375px), 1fr)); gap: 32px; margin-block: 28px; }
+.history-columns h3 { font-size: 15px; margin-bottom: 6px; }
+.history-columns summary { padding-block: 14px; cursor: pointer; color: var(--green); }
+.history-columns details, .history-row { border-bottom: 1px solid var(--line); }
+.history-row { padding-block: 9px; overflow-wrap: anywhere; }
+.history-row:last-child { border-bottom: 0; }
+.ear-answer[aria-pressed=true] { border-color: var(--green); background: var(--green-soft); }

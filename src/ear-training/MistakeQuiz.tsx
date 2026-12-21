@@ -26,7 +26,8 @@ const descriptions: Record<Group, string> = {
   'Shared notes': 'Look for a missing, extra or replaced note. The labels describe your earlier entry relative to the reference.',
 }
 
-function Prompt({ question, mode, group, padding, setPadding, onPlay, onGrade, onNext, last }: {
+export function Prompt({ savedPhrase, question, mode, group, padding, setPadding, onPlay, onGrade, onNext, last }: {
+  savedPhrase?: number[][]
   group: Group
   padding: typeof defaultContext
   setPadding: (value: typeof defaultContext) => void
@@ -157,7 +158,7 @@ function Prompt({ question, mode, group, padding, setPadding, onPlay, onGrade, o
       } else {
         const notes = voicing(compare ?? target, key, floor)
         if (compare) await piano.current!.play(bassOnly ? [notes[0]] : notes)
-        else await piano.current!.playPhrase([...cadence(key), notes])
+        else await piano.current!.playPhrase(savedPhrase ?? [...cadence(key), notes])
       }
       if (!signal.aborted) {
         if (!compare && !answer) onPlay()
