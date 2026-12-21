@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from 'react'
+import { samples, type Instrument } from '../data/samples'
+import { ChordPlayer } from '../transcription/player'
+
+export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer: A) => number) {
+  const [round, setRound] = useState(generate)
+  const [index, setIndex] = useState(0)
+  const [answers, setAnswers] = useState<A[]>([])
+  const [heard, setHeard] = useState(false)
+  const scores = answers.map((answer, i) => grade(round[i], answer))
+  const score = Number(scores.reduce((sum, n) => sum + n, 0).toFixed(2))
+  const missed = round.filter((_, i) => scores[i] < 1)
+
+  function start(order = generate()) {
+    setRound(order)
+    setIndex(0)
+    setAnswers([])
+    setHeard(false)
+  }
+
+  function advance() {
+    setIndex(index + 1)
+    setHeard(false)
+    return round[index + 1]
+  }
+
+  return {
+    round, index, answers, heard, setHeard, score, missed, start, advance,
+    target: round[index], guess: answers[index], submit: (answer: A) => setAnswers([...answers, answer]),
+  }
+}
+
+export function usePlayback(instrument: Instrument, mode: string) {
+  const player = useRef<ChordPlayer | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (mode === 'Listen') return
+    const chordPlayer = new ChordPlayer(samples, instrument)
+    player.current = chordPlayer
+    return () => { chordPlayer.dispose(); player.current = null }
+  }, [mode, instrument])
+
+  async function play(action: (player: ChordPlayer) => Promise<void>) {
+    const current = player.current
+    if (!current) return false
+    setError('')
+    setLoading(true)
+    try {
+      await action(current)
+      return current === player.current
+    } catch (e) {
+      if (current === player.current) setError(e instanceof Error ? e.message : 'Could not play the chord.')
+      return false
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function stop() {
+    player.current?.stop()
+    setError('')
+  }
+
+  return { play, stop, loading, error }
+}

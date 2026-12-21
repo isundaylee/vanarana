@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { samples, type Instrument } from '../data/samples'
+import type { Instrument } from '../data/samples'
 import { useInstrument } from './useInstrument'
 import DominantListen from './DominantListen'
-import { ChordPlayer } from '../transcription/player'
+import { usePlayback, useRound } from './usePractice'
 import { KEYS, noteName } from '../transcription/model'
 import { shuffled } from './shuffle'
 import { cadences, contexts, destinations, homeKey, progression, isMinor, isSecondary, resolutions, targetIndex, targetRoot, usesHome, colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
@@ -180,16 +180,10 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
   const root = targetRoot(settings, cadence, key)
   const multi = combine && new Set(pool.map(c => tones[c].family)).size > 1
   const [voicing, setVoicing] = useState(0)
-  const [round, setRound] = useState(() => questions(settings))
-  const [index, setIndex] = useState(0)
-  const [answers, setAnswers] = useState<Color[][]>([])
+  const session = useRound<Question, Color[]>(() => questions(settings), (q, a) => grade(q.answer, a).score)
+  const { round, index, answers, heard, setHeard, target, guess, score, missed } = session
   const [draft, setDraft] = useState<Color[] | null>(null)
-  const [heard, setHeard] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const player = useRef<ChordPlayer | null>(null)
-  const target = round[index]
-  const guess = answers[index]
+  const { play: perform, stop, loading, error } = usePlayback(instrument, mode)
   const result = guess && grade(target.answer, guess)
   const correct = result?.score === 1
   const practice = useRef<HTMLDivElement>(null)
@@ -209,9 +203,6 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
     }
   }, [mode, heard, index, guess, correct])
 
-  const scores = answers.map((a, i) => grade(round[i].answer, a).score)
-  const score = Number(scores.reduce((sum, n) => sum + n, 0).toFixed(2))
-  const missed = round.filter((_, i) => scores[i] < 1)
   const example = { root, voicing, answer: selection, cadence }
   const { base, extra, full } = notes(selection, example)
   const single = selection.length === 1 ? selection[0] : null
@@ -224,56 +215,33 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
     return noteName(interval, root, interval === 10 ? 6 : interval === 4 ? 2 : 0)
   }
 
-  useEffect(() => {
-    if (mode === 'Listen') return
-    const chordPlayer = new ChordPlayer(samples, instrument)
-    player.current = chordPlayer
-    return () => { chordPlayer.dispose(); player.current = null }
-  }, [mode, instrument])
-
   function playTarget(choice: Color[], q: Question, action: 'listen' | 'question' = 'listen') {
     return play(phrase(choice, q), action, [targetIndex(q.cadence)], isSecondary(q.cadence))
   }
 
   async function play(chords: number[][], action: 'listen' | 'question' | 'layer' = 'listen', targets = chords.map((_, i) => i), fixedPulse = false) {
-    const chordPlayer = player.current
-    if (!chordPlayer) return
-    setError('')
-    setLoading(true)
-    try {
-      if (action === 'layer') await chordPlayer.playOverChord(base, extra)
-      else await chordPlayer.playPhrase(chords, settings.arpeggio ? targets : [], fixedPulse)
-      if (action === 'question' && chordPlayer === player.current) setHeard(true)
-    } catch (e) {
-      if (chordPlayer === player.current) setError(e instanceof Error ? e.message : 'Could not play the chord.')
-    } finally {
-      setLoading(false)
-    }
+    const played = await perform(player => action === 'layer'
+      ? player.playOverChord(base, extra)
+      : player.playPhrase(chords, settings.arpeggio ? targets : [], fixedPulse))
+    if (action === 'question' && played) setHeard(true)
   }
 
   function start(order: Question[]) {
-    player.current?.stop()
-    setRound(order)
-    setIndex(0)
-    setAnswers([])
+    stop()
+    session.start(order)
     setDraft(null)
-    setHeard(false)
-    setError('')
   }
 
   function advance() {
-    const next = round[index + 1]
-    setIndex(index + 1)
+    const next = session.advance()
     setDraft(null)
-    setHeard(false)
-    setError('')
     if (next) void playTarget(next.answer, next, 'question')
-    else player.current?.stop()
+    else stop()
   }
 
   function submit(choice: Color[]) {
     const { score: credit } = grade(target.answer, choice)
-    setAnswers([...answers, choice])
+    session.submit(choice)
     if (credit < 1) void play([notes(choice, target).full, notes(target.answer, target).full])
   }
 
@@ -284,7 +252,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
       <h2>{KEYS[root]}7{selection.length > 0 && ' · ' + label(selection)}</h2>
       {options.length > 1 && <div className="mistake-groups">
         {options.map((c, i) => <button key={c} aria-pressed={i === position} disabled={loading} onClick={() => {
-          player.current?.stop()
+          stop()
           setPosition(i)
         }}>{c === 'isolated' ? 'Isolated' : 'V/' + c}</button>)}
       </div>}
