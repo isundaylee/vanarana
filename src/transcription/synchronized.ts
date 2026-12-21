@@ -237,10 +237,11 @@ export class SynchronizedPlayer {
       const speed = this.speed
       let queueOctave: ((now: number) => void) | undefined
       if (this.octave) {
-        const when = this.player.audioTime() + 0.05
+        const octave = await octavePlayback(context, recording.buffer!, this.track, offset, speed, signal)
+        if (signal.aborted) return
         this.clockSpeed = speed
-        this.origin = when - offset / speed
-        queueOctave = octavePlayback(context, recording.buffer!, this.track, when, offset, speed, signal)
+        this.origin = octave.when - offset / speed
+        queueOctave = octave.queue
       } else if (speed === 1) {
         this.clockSpeed = 1
         const source = context.createBufferSource()
