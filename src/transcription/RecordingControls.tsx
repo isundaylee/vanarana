@@ -63,9 +63,15 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
       <strong>{map.url ? <a href={map.url} target="_blank" rel="noreferrer">{map.title} ↗</a> : map.title}</strong>
       <div className="tx-sync-heading">
         <button className="tx-toggle" aria-pressed={boosted} title="Boost bass in the recording"
-          onClick={() => { boost(!boosted); setBass(!boosted) }}>Bass boost</button>
+          onClick={() => { boost(!boosted); setBass(!boosted) }}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V5m5 15V9m5 11v-5m5 5v-3M14 7l3.5-3.5L21 7m-3.5-3.5V12" /></svg>
+          <span className="tx-sr-only">Bass boost</span>
+        </button>
         <button className="tx-toggle" aria-pressed={raised} title="Raise the recording one octave at the selected speed"
-          onClick={() => { raise(!raised); setOctave(!raised) }}>+1 octave</button>
+          onClick={() => { raise(!raised); setOctave(!raised) }}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="7" cy="8" r="3.5" /><circle cx="7" cy="15.5" r="4" /><path d="M14 9l4-4 4 4m-4-4v14" /></svg>
+          <span className="tx-sr-only">+1 octave</span>
+        </button>
         {metronome}
         <select aria-label="Playback speed" title="Playback speed" defaultValue="1"
           onChange={event => setSpeed(Number(event.target.value))}>

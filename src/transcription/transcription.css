@@ -110,7 +110,8 @@
 .tx-sync { background: var(--green-soft); border-radius: 9px; padding: 12px 16px; margin-bottom: 8px; font-size: 13px; }
 .tx-sync-heading, .tx-recording-info, .tx-seek { display: flex; align-items: center; gap: 7px; }
 .tx-sync-heading { flex-wrap: wrap; gap: 5px; }
-.tx-sync-heading button { white-space: nowrap; padding-inline: 10px; }
+.transcription .tx-sync-heading button { width: 44px; padding: 0; }
+.tx-settings .tx-metronome svg { display: none; }
 .tx-recording-info { flex-wrap: wrap; justify-content: space-between; margin-top: 8px; }
 .tx-recording-info strong { overflow-wrap: anywhere; color: var(--green); }
 .tx-recording-info a { color: inherit; text-decoration: none; }
@@ -129,7 +130,7 @@
 .transcription .tx-primary:hover:enabled { background: var(--green); color: white; filter: brightness(1.13); }
 @media (min-width: 761px) {
   .transcription .tx-sync :is(button, select, input[type=range]) { min-height: 38px; height: 38px; }
-  .transcription .tx-sync .tx-playback button { width: 38px; }
+  .transcription .tx-sync :is(.tx-playback, .tx-sync-heading) button { width: 38px; }
   .tx-settings.has-recording { grid-template-columns: 2fr 1fr auto; }
   .tx-settings.has-recording.with-target { grid-template-columns: 1.45fr repeat(2, minmax(0, 1fr)) auto; }
   .tx-settings.has-recording .tx-title { grid-column: auto; }
@@ -140,7 +141,7 @@
 
 @media (max-width: 450px), (min-width: 761px) and (max-width: 860px) {
   .tx-sync-heading { gap: 4px; }
-  .transcription .tx-sync-heading :is(button, select) { font-size: 12px; padding-inline: 4px; }
+  .transcription .tx-sync-heading select { font-size: 12px; padding-inline: 4px; }
 }
 
 @media (max-width: 480px) {
@@ -161,25 +162,18 @@
 .tx-chart .tx-major { color: #872735; background: #ffdedf; }
 .has-recording .tx-chart-actions { grid-column: auto; }
 .tx-chart-info { display: flex; align-items: center; }
-.tx-action-label { display: flex; gap: 6px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tx-action-label { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .tx-settings:not(.has-recording) .tx-action-label { margin-right: 8px; }
-.has-recording .tx-chart-info { flex-wrap: wrap; width: 224px; row-gap: 7px; }
+.has-recording .tx-chart-info { flex-wrap: wrap; width: 88px; row-gap: 7px; }
 .has-recording .tx-action-label { flex-basis: 100%; }
-.transcription .tx-chart-info > button { flex: 1 0 auto; width: auto; padding: 0 9px; font-size: 13px; white-space: nowrap; }
+.transcription .tx-chart-info > button { width: 44px; padding: 0; }
 .transcription .tx-chart-info > button:not(:first-of-type) { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .transcription .tx-chart-info > button:not(:last-of-type) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .transcription .tx-chart-info > button:is(:hover, :focus-visible) { z-index: 1; }
-.tx-chart-info > button svg { display: none; }
 .transcription button.tx-toggle { color: var(--green); font-weight: 600; }
-@media (max-width: 960px) {
-  .has-recording .tx-chart-info { width: 112px; }
-  .tx-chart-info > button svg { display: block; width: 19px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-  .tx-chart-info > button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .tx-action-label { flex-wrap: wrap; }
-  .transcription .tx-chart-info > button { min-width: 44px; }
-}
+.tx-toggle svg { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 @media (max-width: 760px) {
-  .tx-settings.has-recording { grid-template-columns: minmax(0, 1fr) 112px; }
+  .tx-settings.has-recording { grid-template-columns: minmax(0, 1fr) auto; }
   .tx-settings.has-recording:not(.with-target) label:has(> select[aria-label="Notation"]),
   .tx-settings.has-recording.with-target .tx-title { grid-column: 1; }
   .has-recording.with-target .tx-chart-actions { grid-area: 1 / 2; justify-self: end; }

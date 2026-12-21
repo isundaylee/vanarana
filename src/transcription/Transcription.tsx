@@ -649,7 +649,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const saveStatus = <span className={status === 'saved' ? 'tx-save-status tx-sr-only' : 'tx-save-status'} role="status">{status === 'saved' ? 'Saved on server' : status === 'saving' ? 'Saving…' : status === 'conflict' ? 'Saving paused' : 'Not saved'}</span>
   const metronome = chart && <button className="tx-toggle tx-metronome" aria-label="Metronome"
     aria-keyshortcuts="C" title="Toggle metronome (C)" aria-pressed={chart.metronome !== false}
-    onClick={() => toggleMetronome(chart.metronome === false)}>Metronome</button>
+    onClick={() => toggleMetronome(chart.metronome === false)}>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 7l-1-4h-4L5 21h14l-2-8M12 17l8-12M6 17h12M15 9l4 3" /></svg>
+    <span className={chart.timing ? 'tx-sr-only' : undefined}>Metronome</span>
+  </button>
   const versions = chartVersions(visibleBars)
   const grades = bar && !draftError ? versions[selectedIndex].levels : []
   const grade = grades.includes('major') ? 'major' : bar && ungraded(bar) ? 'ungraded' : grades.includes('minor') ? 'minor' : grades.includes('missing') ? 'missing' : grades[0]
@@ -668,6 +671,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     reviewNotes.set(visibleBars[index].id, notes)
   })
   const selectedReviews = bar && reviewNotes.get(bar.id)
+  const noteLabel = bar?.note ? 'Edit note' : selectedReviews || bar?.referenceNote ? 'Notes' : 'Add note'
   const visibleNote = (item: Bar) => [
     item.note && `My note · ${item.note}`,
     ...(reviewNotes.get(item.id) ?? []),
@@ -812,9 +816,9 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               {bar?.repeatOf && <span>Repeat of bar {bar.repeatOf}</span>}
               {chart.timing && saveStatus}
             </div>
-            {(bar || chart.timing) && <button className="tx-toggle" disabled={!bar} popoverTarget="tx-bar-note" title="Bar notes">
+            {(bar || chart.timing) && <button className="tx-toggle" disabled={!bar} popoverTarget="tx-bar-note" title={noteLabel}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h5" /></svg>
-              <span>{bar?.note ? 'Edit note' : selectedReviews || bar?.referenceNote ? 'Notes' : 'Add note'}</span>
+              <span className="tx-sr-only">{noteLabel}</span>
             </button>}
             {bar && (
               <div key={bar.id} id="tx-bar-note" popover="auto">
@@ -836,7 +840,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             {(reviewed || hasAnalysis) && <button className="tx-toggle tx-review" aria-keyshortcuts="A" title="Show corrections (A)" aria-pressed={showCorrections} disabled={!!draftError}
               onClick={toggleCorrections}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
-              <span>Show corrections</span>
+              <span className="tx-sr-only">Show corrections</span>
             </button>}
           </div>
           {!chart.timing && saveStatus}
