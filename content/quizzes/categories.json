@@ -14,6 +14,12 @@
         "title": "Dominant Colors",
         "href": "#quizzes/ear-training/dominant-colors",
         "detail": "Explore & practice · Single tensions, combinations and ii–V–I"
+      },
+      {
+        "id": "chord-progressions",
+        "title": "Chord Progressions",
+        "href": "#quizzes/ear-training/chord-progressions",
+        "detail": "Secondary dominants · Hear where a ii–V resolves"
       }
     ]
   }

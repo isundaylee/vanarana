@@ -1,3 +1,4 @@
+import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { Instrument } from '../data/samples'
 import { useInstrument } from './useInstrument'
@@ -8,8 +9,6 @@ import { shuffled } from './shuffle'
 import { cadences, contexts, destinations, homeKey, progression, isMinor, isSecondary, resolutions, targetIndex, targetRoot, usesHome, colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
 
 const defaults: Settings = { pool: ['9'], plain: true, combine: false, randomRoot: false, vary: false, arpeggio: false, context: 'isolated', quality: 'both', destinations: [...destinations] }
-const modes = ['Explore', 'Practice', 'Listen'] as const
-type Mode = typeof modes[number]
 
 const practiceKey = 'vanarana.dominantColors.practice.v1'
 type PracticeSetup = { lesson: number; settings: Settings }
@@ -90,12 +89,10 @@ export default function DominantColors() {
     </nav>
     <main className="ear-training piano-quiz dominant">
       <h1>Dominant Colors</h1>
-      <div className="mistake-modes">
-        {modes.map(m => <button key={m} aria-pressed={mode === m} onClick={() => {
-          if (m === 'Practice') remember({ settings, lesson })
-          setMode(m)
-        }}>{m}</button>)}
-      </div>
+      <ModePicker mode={mode} onChange={m => {
+        if (m === 'Practice') remember({ settings, lesson })
+        setMode(m)
+      }} />
       {mode === 'Explore' && lastPractice && <button className="dc-restart" onClick={() => {
         configure(lastPractice.settings, lastPractice.lesson)
         setSelection([lastPractice.settings.pool[0]])
@@ -181,7 +178,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
   const multi = combine && new Set(pool.map(c => tones[c].family)).size > 1
   const [voicing, setVoicing] = useState(0)
   const session = useRound<Question, Color[]>(() => questions(settings), (q, a) => grade(q.answer, a).score)
-  const { round, index, answers, heard, setHeard, target, guess, score, missed } = session
+  const { round, index, heard, setHeard, target, guess } = session
   const [draft, setDraft] = useState<Color[] | null>(null)
   const { play: perform, stop, loading, error } = usePlayback(instrument, mode)
   const result = guess && grade(target.answer, guess)
@@ -226,7 +223,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
     if (action === 'question' && played) setHeard(true)
   }
 
-  function start(order: Question[]) {
+  function start(order?: Question[]) {
     stop()
     session.start(order)
     setDraft(null)
@@ -293,10 +290,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
       {selection.map(c => <p key={c}><strong>{c}</strong> · {tones[c].hint}</p>)}
       {selection.length > 0 && <p>Play the base, sing the color, then check it with “Color only”.</p>}
     </> : target ? <div className="dc-practice" ref={practice}>
-      <div className="ear-meta"><span>Question {index + 1} / {round.length}</span><span>{score} points</span>
-        <button className="ear-text-button" disabled={loading} onClick={() => start(questions(settings))}>Restart</button>
-      </div>
-      <div className="ear-progress"><div style={{ width: (answers.length / round.length) * 100 + '%' }} /></div>
+      <RoundProgress session={session} loading={loading} restart={() => start()} />
       <h2 aria-live="polite">{correct ? '✓ Correct' : multi ? 'Which colors do you hear?' : 'Which sound do you hear?'}</h2>
       <div className="ear-player ear-player-row">
         <button className="ear-play" disabled={loading || correct} onClick={() => playTarget(target.answer, target, 'question')}>
@@ -339,11 +333,9 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
         </div>
       </>}
     </div> : <div className="dc-practice" ref={practice}>
-      <h2>Round complete</h2>
-      <div className="ear-score">{score} / {round.length}</div>
-      {multi && <p>Partial credit counts the colors you heard divided by all distinct colors in your answer and the target.</p>}
-      {missed.length > 0 && <button className="ear-primary" onClick={() => start(shuffled(missed))}>Practice missed questions ({missed.length})</button>}
-      <button className="ear-primary ear-secondary" onClick={() => start(questions(settings))}>New round</button>
+      <RoundResults session={session} restart={start}>
+        {multi && <p>Partial credit counts the colors you heard divided by all distinct colors in your answer and the target.</p>}
+      </RoundResults>
     </div>}
     {mode === 'Practice' && result && !correct && target.answer.map(c => <p key={c}>{c} · {tones[c].hint}</p>)}
   </>

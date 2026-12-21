@@ -28,7 +28,7 @@ test('feature navigation and quiz DOM interactions preserve the chords feature',
     assert.equal(midiRequests, 0)
     assert.equal(audioMock.contexts.length, 0)
     assert.deepEqual([...document.querySelectorAll('.quiz-card')].map(a => a.hash),
-      ['#quizzes/ear-training/my-mistakes', '#quizzes/ear-training/dominant-colors'])
+      ['#quizzes/ear-training/my-mistakes', '#quizzes/ear-training/dominant-colors', '#quizzes/ear-training/chord-progressions'])
     assert.equal(document.querySelector('.feature-nav a[aria-current]').textContent, 'Quizzes')
     await navigate('#quizzes/ear-training/picardy-thirds')
     assert.ok(document.querySelector('.quiz-hub'))
@@ -328,6 +328,54 @@ test('Listen waits one second after the last edit and cancels pending mixes on e
     assert.equal(builds.size, 2)
   } finally {
     await act(async () => root.unmount())
+    window.close()
+  }
+})
+
+test('Chord Progressions withholds the arrival, reveals once, reviews misses and supports identification', async () => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/chord-progressions' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const audio = installAudioMock(window)
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  const click = selector => act(async () => find(selector).click())
+  const select = (selector, value) => act(async () => {
+    find(selector).value = value
+    find(selector).dispatchEvent(new window.Event('change', { bubbles: true }))
+  })
+  const playCount = async selector => {
+    const before = audio.sources.length
+    await click(selector)
+    return new Set(audio.sources.slice(before).map(s => s.starts[0].when)).size
+  }
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    assert.match(find('.dc-progression').textContent, /Bø7 → E7 → Am7/)
+    assert.equal(await playCount('.dc-actions button:nth-child(2)'), 2)
+    await click('.mistake-modes button:nth-child(2)')
+    assert.ok(find('.ear-answer').disabled)
+    assert.equal(await playCount('.ear-play'), 5)
+    for (let i = 0; i < 8; i++) {
+      assert.equal(find('.dc-progression'), null)
+      assert.equal(await playCount('.ear-answer'), 1)
+      assert.ok(find('.dc-progression'))
+      assert.ok(find('.ear-answer').disabled)
+      await click('.dc-review .ear-primary')
+    }
+    assert.match(find('.dc-practice').textContent, /heard as I/)
+    const misses = 8 - Number(find('.ear-score').textContent.split(' ')[0])
+    await click('.dc-practice .ear-primary')
+    assert.equal(find('.ear-meta span').textContent, 'Question 1 / ' + misses)
+    await select('.dc-fields select', 'identify')
+    assert.equal(await playCount('.ear-play'), 6)
+    await select('.dc-fields label:nth-child(2) select', 'dominant')
+    await select('.dc-context label:last-child select', 'Two minor destinations')
+    assert.equal(document.querySelectorAll('.ear-answer').length, 2)
+    assert.equal(await playCount('.ear-play'), 5)
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
     window.close()
   }
 })

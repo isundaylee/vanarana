@@ -1,3 +1,4 @@
+import ChordProgressions from './ear-training/ChordProgressions'
 import { useEffect, useState } from 'react'
 import Chords from './App'
 import './ear-training/ear-training.css'
@@ -45,6 +46,7 @@ export default function FeatureApp() {
     {feature === 'quizzes' && <QuizHub />}
     {(feature === 'my-mistakes' || feature === 'bass-seven') &&
       <MistakeQuiz key={feature} bassSeven={feature === 'bass-seven'} />}
+    {feature === 'chord-progressions' && <ChordProgressions />}
     {feature === 'dominant-colors' && <DominantColors />}
     <div hidden={feature !== 'transcription'}>{visited.has('transcription') && <Transcription active={feature === 'transcription'} />}</div>
   </>
