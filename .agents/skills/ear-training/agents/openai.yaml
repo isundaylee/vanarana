@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ear Training"
+  short_description: "Practice tricky passages with loops and guided listening"
+  default_prompt: "Use $ear-training to help me hear the bass change in this bar."
