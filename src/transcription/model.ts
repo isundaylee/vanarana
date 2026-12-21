@@ -362,7 +362,7 @@ export function chartVersions(bars: Bar[]) {
     // Only distinguish bass mistakes within partial credit, after resolving holds and reviews.
     const bassWarnings = levels.map((level, i) =>
       level === 'minor' && bassPitch(actual[i]!) !== bassPitch(expected[i]!))
-    return { answer, reference, hasExtra, levels, automatic, overrides, holdHints, bassWarnings }
+    return { answer, reference, hasExtra, levels, automatic, overrides, holdHints, bassWarnings, actual, expected }
   })
 }
 
