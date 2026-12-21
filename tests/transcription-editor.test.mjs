@@ -1393,6 +1393,22 @@ test('reviewed grades mark only matching slots and hide the reason until correct
   } finally { await editor.close() }
 })
 
+test('matching holds keep their timing dots without repeating the correction', async () => {
+  const chart = createChart('Shared holds')
+  chart.bars[0].chords = parseBarText('3m . . 27/#4 . . . .', true)
+  chart.bars[0].referenceText = '3m7 . . 1m6/b3 . . . .'
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    const bar = () => editor.byLabel('Select bar 1')
+    assert.equal(bar().querySelector('[data-continuation]'), null)
+    await editor.click(document.querySelector('.tx-review'))
+    assert.deepEqual(Array.from(bar().querySelectorAll('del'), el => el.textContent.trim()), ['3m', '27/#4'])
+    assert.equal(bar().querySelectorAll('.tx-minor[data-continuation]').length, 2)
+    assert.equal(bar().querySelectorAll('.tx-major[data-continuation]').length, 4)
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})
+
 test('corrections show a sustained reference with separate grades for each answer slot', async () => {
   const chart = createChart('Sustained reference')
   chart.bars[0].chords = parseBarText('513sus4 5')

@@ -151,7 +151,7 @@
   .tx-mix { gap: 8px; margin-top: 8px; }
 }
 
-.tx-chart del { color: var(--muted); font-size: .85em; }
+.tx-chart del { color: var(--muted); font-size: .8em; }
 .tx-chart .tx-ungraded, .tx-chart .tx-correct, .tx-chart .tx-minor, .tx-chart .tx-major { padding: 1px 3px; border-radius: 3px; font-weight: 700; }
 .tx-chart .tx-missing { display: inline-block; padding: 0 4px; border: 1px dashed #64839a; border-radius: 3px; color: #365d78; background: #edf4f9; font-weight: 700; }
 .tx-chart .tx-missing[data-hold-hint] { min-width: 1.2em; text-align: center; border-color: #488479; background: #e7f5ef; color: #165745; }
@@ -160,6 +160,8 @@
 .tx-chart .tx-minor { color: #704509; background: #fff3d6; }
 .tx-chart .tx-minor[data-bass-warning] { color: #793709; background: #ffdbac; }
 .tx-chart .tx-major { color: #872735; background: #ffdedf; }
+.tx-chart .tx-bar-entries [data-continuation] { margin-left: -2px; padding: 0; background: transparent; color: var(--muted); }
+.tx-chart .is-sounding [data-continuation] { color: #8c4c15; background: #f8edda; }
 .has-recording .tx-chart-actions { grid-column: auto; }
 .tx-chart-info { display: flex; align-items: center; }
 .tx-action-label { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }

@@ -714,10 +714,13 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       {shown.length ? shown.map((value, index) => {
         const prior = answer[index]
         const level = value.unknown ? 'major' : ungraded(item) ? 'ungraded' : levels[index]
+        const sharedHold = reveal && !hasExtra && prior?.hold && value.hold
+        const continuation = sharedHold && index > 0 && level === levels[index - 1] && !overrides.has(index)
         return <span key={item.chords[index]?.id ?? index} className={playback.chordId === (item.chords[index]?.id ?? `${item.id}-original-${index}`) ? 'is-sounding' : ''}>
           {index > 0 && ' '}
-          {reveal && (level === 'minor' || level === 'major') && prior && !value.unknown && !hasExtra && <del>{chordLabel(prior, mode, key)} </del>}
+          {reveal && (level === 'minor' || level === 'major') && prior && !value.unknown && !hasExtra && !sharedHold && <del>{chordLabel(prior, mode, key)} </del>}
           <span data-reviewed={overrides.has(index) || undefined}
+            data-continuation={continuation || undefined}
             data-bass-warning={bassWarnings[index] || undefined}
             title={bassWarnings[index] ? 'Partial credit · Check the bass note' : value.unknown ? 'Unknown chord' : level && gradeLabel(level)}
             className={level && `tx-${level}`}>{chordLabel(value, mode, key)}</span>
