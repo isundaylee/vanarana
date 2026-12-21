@@ -169,6 +169,20 @@ test('Restart last practice restores saved settings and clears answers even on t
     assert.deepEqual([...document.querySelectorAll('.dc-checks input')].map(i => i.checked), [false, true, true, true])
     assert.match(find('.ear-meta').textContent, /Question 1 \/ 8/)
     assert.equal(find('.ear-feedback'), null)
+
+    // Remove natural 9, sharp 11 and natural 13, then return via the regular Practice tab.
+    for (const index of [3, 5, 7]) await click(`.dc-options button:nth-child(${index})`)
+    const choices = () => [...document.querySelectorAll('.ear-answer strong')].map(el => el.textContent)
+    const expected = ['♭9', '♯9', '♭13']
+    assert.deepEqual(choices(), expected)
+    await render(3)
+    await click('.mistake-modes button:last-child')
+    assert.deepEqual(choices(), expected)
+    assert.equal(find('.dc-fields select').value, '-1')
+    assert.equal(find('.dc-fields label:last-child select').value, '7')
+    await render(4)
+    await click('.dc-restart')
+    assert.deepEqual(choices(), expected)
   } finally {
     await act(async () => root.unmount())
     audio.restore()

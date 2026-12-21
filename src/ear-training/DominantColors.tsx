@@ -34,10 +34,10 @@ function label(selection: Color[]) {
 
 export default function DominantColors() {
   const [mode, setMode] = useState<Mode>('Explore')
-  const [selection, setSelection] = useState<Color[]>(['9'])
-  const [lesson, setLesson] = useState(0)
-  const [settings, setSettings] = useState(defaults)
   const [lastPractice, setLastPractice] = useState(loadPractice)
+  const [settings, setSettings] = useState(lastPractice?.settings ?? defaults)
+  const [lesson, setLesson] = useState(lastPractice?.lesson ?? 0)
+  const [selection, setSelection] = useState<Color[]>([settings.pool[0]])
   const [restart, setRestart] = useState(0)
 
   function remember(setup: PracticeSetup) {
