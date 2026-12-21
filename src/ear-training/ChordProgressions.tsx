@@ -1,3 +1,4 @@
+import { progressionAnswer } from './results/answers'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Instrument } from '../data/samples'
@@ -99,7 +100,7 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
 
   async function ask(q: Question) {
     const { prompt, full } = example(q)
-    if (await sound(predict ? prompt : full)) session.setHeard(true)
+    if (await sound(predict ? prompt : full)) session.played()
   }
 
   function restart(order?: Question[]) {
@@ -166,6 +167,7 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
       {pool.map(a => {
         const state = !guess ? '' : a === target.answer ? 'correct' : a === guess ? 'wrong' : ''
         return <button key={a} className={'ear-answer ' + state} disabled={!heard || loading || !!guess} onClick={() => {
+          session.record(index, progressionAnswer(settings, instrument, target, a))
           session.submit(a)
           void sound([arrival])
         }}><strong>{a}</strong>{state && <span>{state === 'correct' ? '✓' : '✗'}</span>}</button>

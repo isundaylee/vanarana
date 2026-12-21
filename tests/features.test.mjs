@@ -240,7 +240,7 @@ test('Restart last practice restores saved settings and clears answers even on t
   }
 })
 
-test('My Mistakes reads the library and scores piano comparisons only once in browser storage', async t => {
+test('My Mistakes reads the library and submits each piano comparison only once', async t => {
   t.mock.method(Math, 'random', () => 0.75) // Reference is the second option and target.
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/my-mistakes' })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
@@ -265,7 +265,13 @@ test('My Mistakes reads the library and scores piano comparisons only once in br
     await click('.ear-answer')
     await click('.ear-answer:last-child')
     assert.match(document.querySelector('.ear-feedback').textContent, /Earlier transcription 4 · Reference 2m7/)
-    assert.equal(JSON.parse(window.localStorage.getItem('vanarana.mistakes.v1'))['Piano2 ↔ 4'].attempts, 1)
+    const posts = audio.fetches.filter(f => f.url === '/api/quiz-results' && f.init.method === 'POST')
+    assert.equal(posts.length, 1)
+    const { data } = JSON.parse(posts[0].init.body)
+    assert.equal(data.question.source.entry.root, 5)
+    assert.equal(data.question.source.reference.root, 2)
+    assert.equal(data.response.root, 5)
+    assert.equal(data.expected.root, 2)
     assert.match(document.querySelector('.ear-answer.wrong').textContent, /Your answer.*✗/)
     assert.match(document.querySelector('.ear-answer.correct').textContent, /✓/)
     await click('.ear-primary')

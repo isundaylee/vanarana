@@ -1,3 +1,4 @@
+import { colorAnswer } from './results/answers'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { Instrument } from '../data/samples'
@@ -178,7 +179,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
   const multi = combine && new Set(pool.map(c => tones[c].family)).size > 1
   const [voicing, setVoicing] = useState(0)
   const session = useRound<Question, Color[]>(() => questions(settings), (q, a) => grade(q.answer, a).score)
-  const { round, index, heard, setHeard, target, guess } = session
+  const { round, index, heard, target, guess } = session
   const [draft, setDraft] = useState<Color[] | null>(null)
   const { play: perform, stop, loading, error } = usePlayback(instrument, mode)
   const result = guess && grade(target.answer, guess)
@@ -220,7 +221,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
     const played = await perform(player => action === 'layer'
       ? player.playOverChord(base, extra)
       : player.playPhrase(chords, settings.arpeggio ? targets : [], fixedPulse))
-    if (action === 'question' && played) setHeard(true)
+    if (action === 'question' && played) session.played()
   }
 
   function start(order?: Question[]) {
@@ -238,6 +239,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
 
   function submit(choice: Color[]) {
     const { score: credit } = grade(target.answer, choice)
+    session.record(index, colorAnswer(settings, instrument, target, choice))
     session.submit(choice)
     if (credit < 1) void play([notes(choice, target).full, notes(target.answer, target).full])
   }

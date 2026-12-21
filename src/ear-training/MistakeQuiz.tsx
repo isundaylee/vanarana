@@ -1,20 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { Results, useRecorder } from './results/useResults'
+import { mistakeAnswer, totals } from './results/answers'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { loadLibrary } from '../transcription/library'
 import { chordLabel, degreeName, KEYS, noteName, type Chord } from '../transcription/model'
 import { ChordPlayer } from '../transcription/player'
-import { cadence, clipWindow, defaultContext, bass, groups, makeRound, mistakes, practicePool, rankedTags, scoreKey, voicing, type Group, type History, type Mistake, type Mode, type Question } from './mistakes'
+import { cadence, clipWindow, defaultContext, bass, groups, makeRound, mistakes, practicePool, rankedTags, scoreKey, voicing, type Group, type Mistake, type Mode, type Question } from './mistakes'
 import ClipTimeline from './ClipTimeline'
 import { shuffled } from './shuffle'
-
-const storageKey = 'vanarana.mistakes.v1'
-function loadHistory(): History {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? '{}')
-    return Object.fromEntries(Object.entries<History[string]>(saved).filter(([, score]) =>
-      Number.isSafeInteger(score.attempts) && Number.isSafeInteger(score.correct) &&
-      score.correct >= 0 && score.attempts >= score.correct))
-  } catch { return {} }
-}
 
 function degrees(c: Chord) { return chordLabel(c, 'degrees', 0) }
 
@@ -34,11 +26,11 @@ const descriptions: Record<Group, string> = {
   'Shared notes': 'Look for a missing, extra or replaced note. The labels describe your earlier entry relative to the reference.',
 }
 
-function Prompt({ question, mode, group, padding, setPadding, onGrade, onNext, last }: {
+function Prompt({ question, mode, group, padding, setPadding, onPlay, onGrade, onNext, last }: {
   group: Group
   padding: typeof defaultContext
   setPadding: (value: typeof defaultContext) => void
-  question: Question; mode: Mode; onGrade: (correct: boolean) => void; onNext: () => void; last: boolean
+  question: Question; mode: Mode; onPlay: () => void; onGrade: (choice: Chord) => void; onNext: () => void; last: boolean
 }) {
   const { item, key, floor, target, options } = question
   const bassOnly = group === 'Different bass'
@@ -167,7 +159,10 @@ function Prompt({ question, mode, group, padding, setPadding, onGrade, onNext, l
         if (compare) await piano.current!.play(bassOnly ? [notes[0]] : notes)
         else await piano.current!.playPhrase([...cadence(key), notes])
       }
-      if (!signal.aborted) setHeard(true)
+      if (!signal.aborted) {
+        if (!compare && !answer) onPlay()
+        setHeard(true)
+      }
     } catch {
       if (!signal.aborted) setError(clip && !compare ? 'Recording unavailable. Retry or skip this passage.' : 'Piano unavailable. Try again.')
     } finally {
@@ -209,7 +204,7 @@ function Prompt({ question, mode, group, padding, setPadding, onGrade, onNext, l
           if (answer) return void play(choice)
           stop()
           setAnswer(choice)
-          onGrade(choice === target)
+          onGrade(choice)
         }}>
         <strong>{label(choice)}</strong>
         <span>
@@ -241,8 +236,8 @@ export default function MistakeQuiz({ bassSeven = false }: { bassSeven?: boolean
   const [round, setRound] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
   const [results, setResults] = useState<boolean[]>([])
-  const [history, setHistory] = useState(loadHistory)
-  const [temporary, setTemporary] = useState(false)
+  const recorder = useRecorder()
+  const history = totals(useContext(Results).history)
   useEffect(() => {
     const controller = new AbortController()
     loadLibrary(controller.signal).then(({ charts }) => {
@@ -271,20 +266,15 @@ export default function MistakeQuiz({ bassSeven = false }: { bassSeven?: boolean
   const answered = score + missed.length
 
   function start(next: Question[]) {
+    recorder.reset()
     setIndex(0)
     setResults([])
     setRound(next)
   }
 
-  function grade(correct: boolean) {
-    const updated = { ...history }
-    for (const tag of focus ? [focus] : question.item.tags[group]) {
-      const id = scoreKey(mode, group, tag)
-      const prev = history[id] ?? { attempts: 0, correct: 0 }
-      updated[id] = { attempts: prev.attempts + 1, correct: prev.correct + Number(correct) }
-    }
-    setHistory(updated)
-    try { window.localStorage.setItem(storageKey, JSON.stringify(updated)) } catch { setTemporary(true) }
+  function grade(choice: Chord) {
+    recorder.record(index, mistakeAnswer({ mode, group, focus, padding }, question, choice))
+    const correct = choice === question.target
     const next = results.slice()
     next[index] = correct
     setResults(next)
@@ -298,7 +288,6 @@ export default function MistakeQuiz({ bassSeven = false }: { bassSeven?: boolean
       <div className="ear-heading"><h1>My Mistakes</h1>
         {!!round.length && <button className="ear-text-button" onClick={() => start([])}>Change practice</button>}
       </div>
-      {temporary && <p>Scores are available for this session only.</p>}
       {failed ? <p>Couldn’t load your transcriptions. <button className="ear-text-button" onClick={() => { setFailed(false); setAttempt(attempt + 1) }}>Retry</button></p>
         : !items ? <p>Reading your transcriptions…</p>
         : !items.length ? <p>No comparable major mistakes yet. <a href="#transcription">Open Transcription</a> to practice a chart with a hidden reference.</p>
@@ -327,12 +316,12 @@ export default function MistakeQuiz({ bassSeven = false }: { bassSeven?: boolean
                 </button>
               })}
             </div>
-            <p>Groups overlap. Mixed rounds favor patterns across songs and give you less practice on stronger scores. Scores stay in this browser by skill and mode.</p>
+            <p>Groups overlap. Mixed rounds favor patterns across songs and give you less practice on stronger scores. Scores sync by skill and mode.</p>
           </> : <p>No matching {mode === 'Recordings' ? 'recordings' : 'mistakes'} for this skill yet.</p>}
         </> : question ? <>
           <div className="ear-meta"><span>{mode} · {group} · Question {index + 1} / {round.length}</span><span>{score} correct</span></div>
           <div className="ear-progress"><div style={{width: (index + Number(results[index] !== undefined)) / round.length * 100 + '%'}} /></div>
-          <Prompt key={index} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode} onGrade={grade} onNext={() => setIndex(index + 1)} last={index === round.length - 1} />
+          <Prompt key={index} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode} onPlay={recorder.played} onGrade={grade} onNext={() => { recorder.next(); setIndex(index + 1) }} last={index === round.length - 1} />
         </> : <>
           <h2>Round complete</h2>
           <div className="ear-score">{score} / {answered}</div>

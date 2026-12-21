@@ -1,3 +1,4 @@
+import { Results, useResults } from './ear-training/results/useResults'
 import ChordProgressions from './ear-training/ChordProgressions'
 import { useEffect, useState } from 'react'
 import Chords from './App'
@@ -34,6 +35,7 @@ export default function FeatureApp() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   const inQuizzes = feature !== 'chords' && feature !== 'transcription'
+  const results = useResults(feature === 'quizzes' || feature === 'my-mistakes' || feature === 'bass-seven')
   return <>
     <nav className="feature-nav" aria-label="Features">
       <div className="feature-nav-inner">
@@ -43,11 +45,14 @@ export default function FeatureApp() {
       </div>
     </nav>
     <div hidden={feature !== 'chords'}>{visited.has('chords') && <Chords />}</div>
-    {feature === 'quizzes' && <QuizHub />}
-    {(feature === 'my-mistakes' || feature === 'bass-seven') &&
-      <MistakeQuiz key={feature} bassSeven={feature === 'bass-seven'} />}
-    {feature === 'chord-progressions' && <ChordProgressions />}
-    {feature === 'dominant-colors' && <DominantColors />}
+    <Results.Provider value={results}>
+      {inQuizzes && results.status && <p className="quiz-breadcrumb" role="status">{results.status}</p>}
+      {feature === 'quizzes' && <QuizHub />}
+      {(feature === 'my-mistakes' || feature === 'bass-seven') &&
+        <MistakeQuiz key={feature} bassSeven={feature === 'bass-seven'} />}
+      {feature === 'chord-progressions' && <ChordProgressions />}
+      {feature === 'dominant-colors' && <DominantColors />}
+    </Results.Provider>
     <div hidden={feature !== 'transcription'}>{visited.has('transcription') && <Transcription active={feature === 'transcription'} />}</div>
   </>
 }

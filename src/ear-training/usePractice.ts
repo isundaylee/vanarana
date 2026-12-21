@@ -1,8 +1,10 @@
+import { useRecorder } from './results/useResults'
 import { useEffect, useRef, useState } from 'react'
 import { samples, type Instrument } from '../data/samples'
 import { ChordPlayer } from '../transcription/player'
 
 export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer: A) => number) {
+  const recorder = useRecorder()
   const [round, setRound] = useState(generate)
   const [index, setIndex] = useState(0)
   const [answers, setAnswers] = useState<A[]>([])
@@ -12,6 +14,7 @@ export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer:
   const missed = round.filter((_, i) => scores[i] < 1)
 
   function start(order = generate()) {
+    recorder.reset()
     setRound(order)
     setIndex(0)
     setAnswers([])
@@ -19,13 +22,14 @@ export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer:
   }
 
   function advance() {
+    recorder.next()
     setIndex(index + 1)
     setHeard(false)
     return round[index + 1]
   }
 
   return {
-    round, index, answers, heard, setHeard, score, missed, start, advance,
+    round, index, answers, heard, played: () => { recorder.played(); setHeard(true) }, record: recorder.record, score, missed, start, advance,
     target: round[index], guess: answers[index], submit: (answer: A) => setAnswers([...answers, answer]),
   }
 }
