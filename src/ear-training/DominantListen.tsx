@@ -5,10 +5,19 @@ import { isSecondary, type Settings } from './dominantVoicings'
 
 export default function DominantListen({ settings }: { settings: Settings }) {
   const [mix, setMix] = useState(0)
+  const [settled, setSettled] = useState(settings)
+  useEffect(() => {
+    if (settings === settled) return
+    const timer = setTimeout(() => setSettled(settings), 1000)
+    return () => clearTimeout(timer)
+  }, [settings, settled])
+
   return <div className="dc-listen">
     <h2>Hands-free practice</h2>
     <p>{settings.context === 'isolated' ? 'Listen to each dominant chord.' : settings.context === 'secondary' ? 'Listen to the third chord after the home chord and local ii.' : settings.context === 'tonic' ? 'Listen to the middle chord.' : 'Name the solo chord, the middle of three, or the third chord in longer phrases.'} You have three seconds to name the colors before the spoken answer.</p>
-    <Track key={mix} settings={settings} shuffle={() => setMix(mix + 1)} />
+    {settings === settled
+      ? <Track key={mix} settings={settings} shuffle={() => setMix(mix + 1)} />
+      : <div className="ear-player" role="status">Waiting for settings…</div>}
     <p>Start playback before locking your screen. The mix loops until you pause it. If your browser stops in the background, download the mix and use repeat in your music player.</p>
   </div>
 }
@@ -23,11 +32,16 @@ function Track({ settings, shuffle }: { settings: Settings; shuffle: () => void 
     const controller = new AbortController()
     let url: string | undefined
     const audio = player.current!
-    buildTrack(settings, controller.signal).then(({ audio: data, cues }) => {
+    // Let a discarded mount clean up before starting sample requests.
+    async function prepare() {
+      await Promise.resolve()
+      if (controller.signal.aborted) return
+      const { audio: data, cues } = await buildTrack(settings, controller.signal)
       if (controller.signal.aborted) return
       url = URL.createObjectURL(data)
       setTrack({ url, cues })
-    }).catch(() => {
+    }
+    void prepare().catch(() => {
       if (!controller.signal.aborted) setFailed(true)
     })
     return () => {

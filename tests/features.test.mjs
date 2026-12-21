@@ -259,3 +259,39 @@ test('My Mistakes reads the library and scores piano comparisons only once in br
     window.close()
   }
 })
+
+test('Listen waits one second after the last edit and cancels pending mixes on exit', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/dominant-colors' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  window.HTMLMediaElement.prototype.pause = window.HTMLMediaElement.prototype.load = () => {}
+  const builds = new Set()
+  t.mock.method(globalThis, 'fetch', (_, { signal }) => {
+    builds.add(signal)
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+  })
+  const root = createRoot(document.getElementById('root'))
+  const click = selector => act(async () => document.querySelector(selector).click())
+  const wait = ms => act(async () => t.mock.timers.tick(ms))
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    await click('.mistake-modes button:last-child')
+    assert.equal(builds.size, 1)
+    await click('.dc-checks input')
+    assert.ok([...builds][0].aborted)
+    await wait(750)
+    await click('.dc-checks label:nth-child(2) input')
+    await wait(999)
+    assert.equal(builds.size, 1)
+    await wait(1)
+    assert.equal(builds.size, 2)
+    await click('.dc-checks input')
+    await click('.mistake-modes button:first-child')
+    await wait(1100)
+    assert.equal(builds.size, 2)
+  } finally {
+    await act(async () => root.unmount())
+    window.close()
+  }
+})

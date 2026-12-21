@@ -150,7 +150,7 @@ export default function DominantColors() {
         </>}
         <p>Choose colors from different families to combine them. Changing settings starts a fresh {mode === 'Listen' ? 'mix' : 'round'}.</p>
       </details>
-      {mode === 'Listen' && <DominantListen key={JSON.stringify(settings)} settings={settings} />}
+      {mode === 'Listen' && <DominantListen settings={settings} />}
       <Session key={JSON.stringify([restart, settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
     </main>
   </>
