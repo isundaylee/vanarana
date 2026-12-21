@@ -28,6 +28,9 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
   const [boosted, boost] = useState(false)
   const [raised, raise] = useState(false)
   const [scrub, setScrub] = useState<number | null>(null)
+  const time = scrub ?? position
+  const next = map.bars.findIndex(bar => bar.start > time)
+  const currentBar = next < 0 ? map.bars.length : next
   function change(index: number, volume: number, muted: boolean) {
     applyMix(levels.map((value, i) => i === index ? { volume, muted } : value))
   }
@@ -46,17 +49,6 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
     seek(value, !playback.playing || !!playback.paused)
   }
   return <section className="tx-sync" aria-label="Synchronized recording">
-    <div className="tx-sync-heading">
-      <button className="tx-toggle" aria-pressed={boosted} title="Boost bass in the recording"
-        onClick={() => { boost(!boosted); setBass(!boosted) }}>Bass boost</button>
-      <button className="tx-toggle" aria-pressed={raised} title="Raise the recording one octave at the selected speed"
-        onClick={() => { raise(!raised); setOctave(!raised) }}>+1 octave</button>
-      {metronome}
-      <select aria-label="Playback speed" title="Playback speed" defaultValue="1"
-        onChange={event => setSpeed(Number(event.target.value))}>
-        {[0.5, 0.75, 1].map(speed => <option key={speed} value={speed}>{speed}×</option>)}
-      </select>
-    </div>
     <div className="tx-seek">
       {transport}
       <input type="range" aria-label="Recording position" min={0} max={map.duration} step="0.01"
@@ -67,10 +59,23 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
         }}
         onPointerDown={() => setScrub(position)} onPointerUp={event => commitSeek(Number(event.currentTarget.value))}
         onPointerCancel={() => setScrub(null)} />
+      <span>{clock(time)} / {clock(map.duration)}{' '}
+        <span>({currentBar ? `Bar ${currentBar} of ${map.bars.length}` : `${map.bars.length} bars`})</span>
+      </span>
     </div>
     <div className="tx-recording-info">
-      <strong>{map.url ? <a href={map.url} target="_blank" rel="noreferrer">{map.title}</a> : map.title}</strong>
-      <span>{clock(scrub ?? position)} / {clock(map.duration)}</span>
+      <strong>{map.url ? <a href={map.url} target="_blank" rel="noreferrer">{map.title} ↗</a> : map.title}</strong>
+      <div className="tx-sync-heading">
+        <button className="tx-toggle" aria-pressed={boosted} title="Boost bass in the recording"
+          onClick={() => { boost(!boosted); setBass(!boosted) }}>Bass boost</button>
+        <button className="tx-toggle" aria-pressed={raised} title="Raise the recording one octave at the selected speed"
+          onClick={() => { raise(!raised); setOctave(!raised) }}>+1 octave</button>
+        {metronome}
+        <select aria-label="Playback speed" title="Playback speed" defaultValue="1"
+          onChange={event => setSpeed(Number(event.target.value))}>
+          {[0.5, 0.75, 1].map(speed => <option key={speed} value={speed}>{speed}×</option>)}
+        </select>
+      </div>
     </div>
     <div className="tx-mix" title="Press ` to toggle chords">
       {['Recording', 'Chords'].map((name, i) => {
@@ -81,10 +86,11 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
               <path d="M3 9h4l5-4v14l-5-4H3z" />
               <path d={muted ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8M19 5q7 7 0 14'} />
             </svg>
-            {name} {muted ? 'off' : volume + '%'}
+            {name}
           </button>
           <input type="range" min={0} max={100} value={volume} aria-label={name + ' volume'}
             onChange={event => change(i, Number(event.target.value), false)} />
+          <span>{muted ? 'off' : volume + '%'}</span>
         </div>
       })}
     </div>

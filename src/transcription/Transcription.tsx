@@ -640,7 +640,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       <span className="tx-sr-only">Stop playback</span>
     </button>
   </div>
-  const saveStatus = <span className="tx-save-status" role="status">{status === 'saved' ? 'Saved on server' : status === 'saving' ? 'Saving…' : status === 'conflict' ? 'Saving paused' : 'Not saved'}</span>
+  const saveStatus = <span className={status === 'saved' ? 'tx-save-status tx-sr-only' : 'tx-save-status'} role="status">{status === 'saved' ? 'Saved on server' : status === 'saving' ? 'Saving…' : status === 'conflict' ? 'Saving paused' : 'Not saved'}</span>
   const metronome = chart && <button className="tx-toggle tx-metronome" aria-label="Metronome"
     aria-keyshortcuts="C" title="Toggle metronome (C)" aria-pressed={chart.metronome !== false}
     onClick={() => toggleMetronome(chart.metronome === false)}>Metronome</button>
@@ -816,7 +816,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
         <div className="tx-chart-info">
-          <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}{bar?.repeatOf && ` · Repeat of bar ${bar.repeatOf}`}</span>
+          {!chart.timing && <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>}
+          {bar?.repeatOf && <span>Repeat of bar {bar.repeatOf}</span>}
+          {chart.timing && saveStatus}
+          {explicitEdit && <button className="tx-edit-chart"
+            title={editing ? 'Finish editing' : 'Use arrows to move and Enter to edit. Prefix with ^ for a new row, T=3/4 for meter or 1=Eb for key.'}
+            onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
+            {editing ? 'Done' : 'Edit bar'}
+          </button>}
           {bar && <>
             <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : selectedReviews || bar.referenceNote ? 'Notes' : 'Add note'}</button>
             <div key={bar.id} id="tx-bar-note" popover="auto">
@@ -835,12 +842,6 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               </div>
             </div>
           </>}
-          {chart.timing && saveStatus}
-          {explicitEdit && <button className="tx-edit-chart"
-            title={editing ? 'Finish editing' : 'Use arrows to move and Enter to edit. Prefix with ^ for a new row, T=3/4 for meter or 1=Eb for key.'}
-            onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
-            {editing ? 'Done' : 'Edit bar'}
-          </button>}
           {(reviewed || hasAnalysis) && <button className="tx-toggle tx-review" aria-keyshortcuts="A" title="Show corrections (A)" aria-pressed={showCorrections} disabled={!!draftError}
             onClick={toggleCorrections}>
             Show corrections
