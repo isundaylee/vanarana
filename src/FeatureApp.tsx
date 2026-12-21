@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Chords from './App'
 import EarTraining from './ear-training/EarTraining'
+import MistakeQuiz from './ear-training/MistakeQuiz'
 import QuizHub from './QuizHub'
 import Transcription from './transcription/Transcription'
 import { quizCategories } from './ear-training/quizRegistry'
@@ -15,7 +16,7 @@ const currentFeature = () => {
   if (hash === '#transcription' || hash.startsWith('#transcription/')) return 'transcription'
   const quiz = quizzes.find(entry => entry.href === hash)
   if (hash === '#ear-training' || quiz?.id === 'picardy-thirds') return 'ear-training'
-  if (quiz && pianoQuizzes[quiz.id]) return quiz.id
+  if (quiz && (quiz.id === 'my-mistakes' || pianoQuizzes[quiz.id])) return quiz.id
   if (hash === '#quizzes' || hash.startsWith('#quizzes/')) return 'quizzes'
   return 'chords'
 }
@@ -43,7 +44,8 @@ export default function FeatureApp() {
     </nav>
     <div hidden={feature !== 'chords'}>{visited.has('chords') && <Chords />}</div>
     {feature === 'quizzes' && <QuizHub />}
-    {piano && <PianoQuizView key={piano.id} title={piano.title} quiz={pianoQuizzes[piano.id]} />}
+    {feature === 'my-mistakes' && <MistakeQuiz />}
+    {piano && pianoQuizzes[piano.id] && <PianoQuizView key={piano.id} title={piano.title} quiz={pianoQuizzes[piano.id]} />}
     <div hidden={feature !== 'transcription'}>{visited.has('transcription') && <Transcription active={feature === 'transcription'} />}</div>
     <div hidden={feature !== 'ear-training'}>{visited.has('ear-training') && <>
       <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb"><a href="#quizzes">← All quizzes</a><span aria-hidden="true">/</span><span>Ear training</span><span aria-hidden="true">/</span><span aria-current="page">Picardy Thirds</span></nav>

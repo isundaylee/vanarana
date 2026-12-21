@@ -1,0 +1,245 @@
+import { useEffect, useRef, useState } from 'react'
+import { loadLibrary } from '../transcription/library'
+import { chordLabel, KEYS, noteName, type Chord } from '../transcription/model'
+import { ChordPlayer } from '../transcription/player'
+import { makeRound, mistakes, rankedPairs, voicing, type History, type Mistake, type Mode, type Question } from './mistakes'
+import { shuffledStudies } from './round'
+
+const storageKey = 'vanarana.mistakes.v1'
+function loadHistory(): History {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? '{}')
+    return Object.fromEntries(Object.entries<History[string]>(saved).filter(([, score]) =>
+      Number.isSafeInteger(score.attempts) && Number.isSafeInteger(score.correct) &&
+      score.correct >= 0 && score.attempts >= score.correct))
+  } catch { return {} }
+}
+
+function degrees(c: Chord) { return chordLabel(c, 'degrees', 0) }
+
+function cue({ options, key, floor }: Question) {
+  const [a, b] = options.map(c => voicing(c, key, floor))
+  const note = (n: number) => noteName((n - key) % 12, key)
+  if (a[0] !== b[0]) return 'Sing the bass first. Compare ' + note(a[0]) + ' and ' + note(b[0]) + '.'
+  const changes = [...a.filter(n => !b.includes(n)), ...b.filter(n => !a.includes(n))]
+  return 'Hold ' + note(a[0]) + ' in the bass. Listen for ' + changes.map(note).join(', ') + ' above it.'
+}
+
+function Prompt({ question, mode, onGrade, onNext, last }: {
+  question: Question; mode: Mode; onGrade: (correct: boolean) => void; onNext: () => void; last: boolean
+}) {
+  const { item, key, floor, target, options } = question
+  const clip = mode === 'Recordings' ? item.clip : undefined
+  const [answer, setAnswer] = useState<Chord>()
+  const [heard, setHeard] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [phase, setPhase] = useState('')
+  const [loop, setLoop] = useState(false)
+  const piano = useRef<ChordPlayer | null>(null)
+  const context = useRef<AudioContext | null>(null)
+  const recording = useRef<AudioBuffer | null>(null)
+  const source = useRef<AudioBufferSourceNode | null>(null)
+  const request = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    piano.current = new ChordPlayer()
+    return () => {
+      request.current?.abort()
+      piano.current?.dispose()
+      source.current?.stop()
+      source.current = null
+      if (context.current) void context.current.close()
+    }
+  }, [])
+
+  function stop() {
+    request.current?.abort()
+    source.current?.stop()
+    source.current = null
+    piano.current?.stop()
+    setLoading(false)
+    setPhase('')
+  }
+
+  async function play(compare?: Chord) {
+    stop()
+    const controller = new AbortController()
+    request.current = controller
+    const { signal } = controller
+    setError('')
+    setLoading(true)
+    try {
+      if (clip && !compare) {
+        const ctx = context.current ??= new AudioContext()
+        await ctx.resume()
+        if (!recording.current) {
+          const response = await fetch('/api/transcriptions/' + item.chart + '/audio', { signal })
+          if (!response.ok) throw Error()
+          recording.current = await ctx.decodeAudioData(await response.arrayBuffer())
+        }
+        if (signal.aborted) return
+        const node = ctx.createBufferSource()
+        node.buffer = recording.current
+        const end = Math.min(clip.stop, node.buffer.duration)
+        if (end <= clip.target) throw Error()
+        node.connect(ctx.destination)
+        node.loopStart = clip.start
+        node.loopEnd = end
+        node.loop = loop
+        source.current = node
+        const start = ctx.currentTime
+        if (loop) node.start(start, clip.start)
+        else node.start(start, clip.start, end - clip.start)
+        node.onended = () => {
+          if (source.current === node) { source.current = null; setPhase('') }
+        }
+        function tick() {
+          if (signal.aborted || source.current !== node || !clip) return
+          const t = clip.start + (ctx.currentTime - start) % (end - clip.start)
+          setPhase(t < clip.target ? 'Lead-in' : t < clip.end ? '● Target chord' : 'Release')
+          requestAnimationFrame(tick)
+        }
+        tick()
+      } else {
+        const notes = voicing(compare ?? target, key, floor)
+        if (compare) await piano.current!.play(notes)
+        else await piano.current!.playPhrase([[48 + key, 60 + key], notes])
+      }
+      if (!signal.aborted) setHeard(true)
+    } catch {
+      if (!signal.aborted) setError(clip && !compare ? 'Recording unavailable. Retry or skip this passage.' : 'Piano unavailable. Try again.')
+    } finally {
+      if (!signal.aborted) setLoading(false)
+    }
+  }
+
+  return <>
+    <h2>{clip ? 'Which chord fits the target?' : 'Which chord follows the tonic?'}</h2>
+    {clip && <p>{item.name} · Bar {item.bar}, slot {item.slot} · {clip.target.toFixed(2)}s</p>}
+    <div className="ear-player">
+      <div className="ear-player-row">
+        <button className="ear-play" disabled={loading} onClick={() => play()}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
+        <span>1 = {KEYS[key]} · {phase || (clip ? 'Original' : 'Piano')}</span>
+        <button className="ear-text-button" onClick={stop}>Stop</button>
+      </div>
+      {clip && <label className="ear-shuffle"><input type="checkbox" checked={loop} onChange={e => { stop(); setLoop(e.target.checked) }} />Loop on play · { (clip.target - clip.start).toFixed(1) }s lead-in</label>}
+    </div>
+    {error && <p className="ear-error" role="alert">{error}</p>}
+    <div className="ear-answers">{options.map((choice, i) =>
+      <button key={i} className={'ear-answer ' + (!answer ? '' : choice === target ? 'correct' : 'wrong')}
+        disabled={!heard || loading} onClick={() => {
+          if (answer) return void play(choice)
+          stop()
+          setAnswer(choice)
+          onGrade(choice === target)
+        }}>
+        <strong>{degrees(choice)}</strong>
+        <span>{chordLabel(choice, 'letters', key)} {answer && (choice === target ? '✓ ▶' : '✗ ▶')}</span>
+      </button>
+    )}</div>
+    {answer ? <>
+      <div role="status" className={'ear-feedback' + (answer === target ? '' : ' missed')}>
+        <h3>{answer === target ? 'Correct' : 'Answer · ' + degrees(target)}</h3>
+        <p>{cue(question)} Tap either chord to compare on piano, then replay.</p>
+        <p>{!clip && item.name + ' · Bar ' + item.bar + ' · '}Your entry {degrees(item.entry)} · Reference {degrees(item.reference)}</p>
+      </div>
+      <button className="ear-primary" onClick={onNext}>{last ? 'See results' : 'Next question'}</button>
+    </> : error && <button className="ear-text-button" onClick={onNext}>Skip without scoring</button>}
+  </>
+}
+
+export default function MistakeQuiz() {
+  const [items, setItems] = useState<Mistake[]>()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [mode, setMode] = useState<Mode>('Piano')
+  const [focus, setFocus] = useState('')
+  const [round, setRound] = useState<Question[]>([])
+  const [index, setIndex] = useState(0)
+  const [results, setResults] = useState<boolean[]>([])
+  const [history, setHistory] = useState(loadHistory)
+  const [temporary, setTemporary] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    loadLibrary(controller.signal).then(({ charts }) => {
+      if (!controller.signal.aborted) setItems(mistakes(charts))
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => controller.abort()
+  }, [attempt])
+
+  const available = (items ?? []).filter(item => mode === 'Piano' || item.clip)
+  const pool = available.filter(item => !focus || item.pair === focus)
+  const question = round[index]
+  const missed = round.filter((_, i) => results[i] === false)
+  const score = results.filter(Boolean).length
+  const answered = score + missed.length
+
+  function start(next: Question[]) {
+    setIndex(0)
+    setResults([])
+    setRound(next)
+  }
+
+  function grade(correct: boolean) {
+    const id = mode + question.item.pair
+    const prev = history[id] ?? { attempts: 0, correct: 0 }
+    const updated = { ...history, [id]: { attempts: prev.attempts + 1, correct: prev.correct + Number(correct) } }
+    setHistory(updated)
+    try { window.localStorage.setItem(storageKey, JSON.stringify(updated)) } catch { setTemporary(true) }
+    const next = results.slice()
+    next[index] = correct
+    setResults(next)
+  }
+
+  return <>
+    <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb">
+      <a href="#quizzes">← All quizzes</a> / Ear training / <span aria-current="page">My Mistakes</span>
+    </nav>
+    <main className="ear-training piano-quiz mistake-quiz">
+      <div className="ear-heading"><h1>My Mistakes</h1>
+        {!!round.length && <button className="ear-text-button" onClick={() => start([])}>Change practice</button>}
+      </div>
+      {temporary && <p>Scores are available for this session only.</p>}
+      {failed ? <p>Couldn’t load your transcriptions. <button className="ear-text-button" onClick={() => { setFailed(false); setAttempt(attempt + 1) }}>Retry</button></p>
+        : !items ? <p>Reading your transcriptions…</p>
+        : !items.length ? <p>No comparable major mistakes yet. <a href="#transcription">Open Transcription</a> to practice a chart with a hidden reference.</p>
+        : !round.length ? <>
+          <p>{items.length} major mistakes across {new Set(items.map(m => m.chart)).size} charts. Unknowns and blanks are excluded.</p>
+          <div className="mistake-modes">{(['Piano', 'Recordings'] as const).map(m =>
+            <button key={m} aria-pressed={m === mode} onClick={() => { setMode(m); setFocus('') }}>{m}</button>
+          )}</div>
+          <p>{mode === 'Piano' ? 'Hear the tonic, then one of the two chords in a new key. Either choice can be the target.' :
+            'Listen to the original passage and identify the reference chord. Watch for the target after the lead-in.'}</p>
+          {pool.length ? <>
+            <button className="ear-primary" onClick={() => start(makeRound(pool, mode, history))}>
+              Start {focus || 'mixed practice'} · {mode === 'Piano' ? 12 : Math.min(12, pool.length)} {mode === 'Recordings' && pool.length === 1 ? 'question' : 'questions'}
+            </button>
+            <h2>Focus by root</h2>
+            <p>Mixed practice favors recurring pairs across songs. Stronger quiz scores reduce their frequency.</p>
+            <div className="mistake-list">
+              <div><span>Root pair</span><span>Misses</span><span>Songs</span><span>Quiz score</span></div>
+              <button aria-pressed={!focus} onClick={() => setFocus('')}>All pairs</button>
+              {rankedPairs(available).map(({ pair, count, songs }) => {
+                const stat = history[mode + pair]
+                return <button key={pair} aria-pressed={focus === pair} onClick={() => setFocus(pair)}>
+                  <strong>{pair}</strong><span>{count}</span><span>{songs}</span><span>{stat ? stat.correct + ' / ' + stat.attempts : '—'}</span>
+                </button>
+              })}
+            </div>
+            <p>Scores are saved in this browser separately for each mode. Your charts stay unchanged.</p>
+          </> : <p>No timed passages available. Try piano practice.</p>}
+        </> : question ? <>
+          <div className="ear-meta"><span>{mode} · Question {index + 1} / {round.length}</span><span>{score} correct</span></div>
+          <div className="ear-progress"><div style={{width: (index + Number(results[index] !== undefined)) / round.length * 100 + '%'}} /></div>
+          <Prompt key={index} question={question} mode={mode} onGrade={grade} onNext={() => setIndex(index + 1)} last={index === round.length - 1} />
+        </> : <>
+          <h2>Round complete</h2>
+          <div className="ear-score">{score} / {answered}</div>
+          {answered < round.length && <p>{round.length - answered} skipped</p>}
+          {!!missed.length && <button className="ear-primary" onClick={() => start(shuffledStudies(missed).map(q => ({ ...q, options: shuffledStudies(q.options) })))}>Retry missed questions ({missed.length})</button>}
+          <button className="ear-primary ear-secondary" onClick={() => start(makeRound(pool, mode, history))}>New round</button>
+        </>}
+    </main>
+  </>
+}

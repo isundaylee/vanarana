@@ -20,6 +20,12 @@
         "title": "Dominant Colors",
         "href": "#quizzes/ear-training/dominant-colors",
         "detail": "8 colors · 8 roots · Varied voicings"
+      },
+      {
+        "id": "my-mistakes",
+        "title": "My Mistakes",
+        "href": "#quizzes/ear-training/my-mistakes",
+        "detail": "Your transcriptions · Piano pairs & original recordings"
       }
     ]
   }

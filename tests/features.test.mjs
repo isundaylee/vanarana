@@ -95,7 +95,7 @@ test('feature navigation and quiz DOM interactions preserve the chords feature',
     assert.ok(document.querySelector('.quiz-hub'))
     assert.equal(document.querySelector('.feature-nav a[aria-current]').textContent, 'Quizzes')
     assert.equal(document.querySelector('.quiz-card').getAttribute('href'), '#quizzes/ear-training/picardy-thirds')
-    assert.equal(document.querySelectorAll('.quiz-card').length, 3, 'only implemented quizzes listed')
+    assert.equal(document.querySelectorAll('.quiz-card').length, 4, 'only implemented quizzes listed')
     assert.ok(firstSources.every(source => source.stopped), 'quiz hub stops all scheduled voices')
     await navigate('#transcription')
     assert.ok(document.querySelector('.transcription'))
@@ -300,6 +300,37 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
       Math.random = originalRandom
       quiz.choices = choices
     }
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})
+
+test('My Mistakes reads the library and scores piano comparisons only once in browser storage', async () => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/my-mistakes' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const chart = { id: 'song', name: 'Example', sourceKey: 0, bars: [
+    { id: 'one', referenceText: '2m7', chords: [{ id: 'entry', root: 5, quality: 'major' }] },
+  ] }
+  const audio = installAudioMock(window, { fetch: async url => url === '/api/transcriptions'
+    ? new Response(JSON.stringify({version: 1, charts: [chart]}), {headers: {ETag: '"v1"'}})
+    : new Response(new ArrayBuffer(16)) })
+  const root = createRoot(document.getElementById('root'))
+  const click = async selector => act(async () => document.querySelector(selector).click())
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    assert.equal(document.querySelector('.mistake-list strong').textContent, '2 ↔ 4')
+    await click('.ear-primary')
+    assert.ok(document.querySelector('.ear-answer').disabled)
+    assert.equal(document.querySelector('.ear-feedback'), null)
+    await click('.ear-play')
+    await click('.ear-answer')
+    await click('.ear-answer:last-child')
+    assert.match(document.querySelector('.ear-feedback').textContent, /Your entry 4 · Reference 2m7/)
+    assert.equal(JSON.parse(window.localStorage.getItem('vanarana.mistakes.v1'))['Piano2 ↔ 4'].attempts, 1)
+    assert.deepEqual(audio.fetches.filter(f => f.url === '/api/transcriptions').map(f => f.init.method ?? 'GET'), ['GET'])
   } finally {
     await act(async () => root.unmount())
     audio.restore()

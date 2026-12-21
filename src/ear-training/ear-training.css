@@ -49,3 +49,18 @@
 .piano-quiz .ear-answer span { color: var(--green); font-size: 12px; }
 .piano-colors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .piano-colors .ear-answer { min-height: 48px !important; padding: 10px 12px; }
+
+.mistake-quiz p { font-size: 13px; line-height: 1.55; color: var(--muted); margin: 10px 0; }
+.mistake-modes { display: flex; gap: 4px; padding: 4px; background: var(--line); border-radius: 10px; margin: 20px 0 14px; }
+.mistake-modes button { flex: 1; border: 0; background: transparent; border-radius: 7px; font-size: 14px; }
+.mistake-modes button[aria-pressed=true] { background: var(--paper); color: var(--green); font-weight: 600; }
+.mistake-list { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
+.mistake-list > * { display: grid; grid-template-columns: 1.45fr 1fr 1fr 1.2fr; align-items: center; text-align: right; padding: 10px 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mistake-list > div { position: sticky; top: 0; background: var(--paper); color: var(--muted); font-size: 11px; }
+.mistake-list button { border: 0; border-top: 1px solid var(--line); background: transparent; width: 100%; }
+.mistake-list button[aria-pressed=true] { background: var(--green-soft); color: var(--green); }
+.mistake-list > * > :first-child, .mistake-list button:first-of-type { text-align: left; }
+.mistake-list button:hover { box-shadow: inset 3px 0 var(--green); }
+.mistake-quiz .ear-shuffle { margin: 0; }
+.mistake-quiz .ear-shuffle input { width: 18px; height: 18px; margin: 0; }
+.mistake-quiz .ear-player-row { flex-wrap: wrap; }
