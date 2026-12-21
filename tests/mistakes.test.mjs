@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseBarText } from '../src/transcription/model.ts'
-import { clipWindow, mistakes, makeRound, rankedPairs, voicing } from '../src/ear-training/mistakes.ts'
+import { cadence, clipWindow, mistakes, makeRound, rankedPairs, voicing } from '../src/ear-training/mistakes.ts'
 
 const bar = (text, referenceText, extra) => ({ chords: parseBarText(text), referenceText, ...extra })
 const chart = { id: 'a', name: 'Song', sourceKey: 11 }
@@ -42,4 +42,16 @@ test('lead-in and release adjust independently without moving the target', () =>
   assert.deepEqual(clipWindow(passage, { leadIn: 4, release: 0 }), { start: 2, target: 6, end: 8, stop: 8 })
   assert.deepEqual(clipWindow(passage, { leadIn: 0, release: 3 }), { start: 6, target: 6, end: 8, stop: 11 })
   assert.deepEqual(clipWindow(passage, { leadIn: 10, release: 10 }), { start: 0, target: 6, end: 8, stop: 12 })
+})
+
+test('piano lead-in establishes all major keys with a resolving dominant seventh', () => {
+  for (let key = 0; key < 12; key++) {
+    const chords = cadence(key)
+    const [, dominant, home] = chords
+    assert.deepEqual(chords.map(notes => notes.map(n => (n - key) % 12)), [
+      [5, 0, 5, 9, 0], [7, 2, 5, 7, 11], [0, 0, 4, 7, 0],
+    ])
+    assert.equal(home[2], dominant[2] - 1)
+    assert.equal(home.at(-1), dominant.at(-1) + 1)
+  }
 })

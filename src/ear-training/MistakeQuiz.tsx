@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { loadLibrary } from '../transcription/library'
 import { chordLabel, KEYS, noteName, type Chord } from '../transcription/model'
 import { ChordPlayer } from '../transcription/player'
-import { clipWindow, defaultContext, makeRound, mistakes, rankedPairs, voicing, type History, type Mistake, type Mode, type Question } from './mistakes'
+import { cadence, clipWindow, defaultContext, makeRound, mistakes, rankedPairs, voicing, type History, type Mistake, type Mode, type Question } from './mistakes'
 import { shuffledStudies } from './round'
 
 const storageKey = 'vanarana.mistakes.v1'
@@ -106,7 +106,7 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
       } else {
         const notes = voicing(compare ?? target, key, floor)
         if (compare) await piano.current!.play(notes)
-        else await piano.current!.playPhrase([[48 + key, 60 + key], notes])
+        else await piano.current!.playPhrase([...cadence(key), notes])
       }
       if (!signal.aborted) setHeard(true)
     } catch {
@@ -117,7 +117,8 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
   }
 
   return <>
-    <h2>{clip ? 'Which chord fits the target?' : 'Which chord follows the tonic?'}</h2>
+    <h2>{clip ? 'Which chord fits the target?' : 'Which chord did you hear last?'}</h2>
+    {!clip && <p>IV → V7 → I sets the key. Identify the fourth chord.</p>}
     {clip && <p>{item.name} · Bar {item.bar}, slot {item.slot} · {clip.target.toFixed(2)}s</p>}
     <div className="ear-player">
       <div className="ear-player-row">
@@ -231,7 +232,7 @@ export default function MistakeQuiz() {
           <div className="mistake-modes">{(['Piano', 'Recordings'] as const).map(m =>
             <button key={m} aria-pressed={m === mode} onClick={() => { setMode(m); setFocus('') }}>{m}</button>
           )}</div>
-          <p>{mode === 'Piano' ? 'Hear the tonic, then one of the two chords in a new key. Either choice can be the target.' :
+          <p>{mode === 'Piano' ? 'Hear IV → V7 → I in a new key, then identify the last chord from two choices.' :
             'Listen to the original passage and identify the reference chord. Watch for the target after the lead-in.'}</p>
           {pool.length ? <>
             <button className="ear-primary" onClick={() => start(makeRound(pool, mode, history))}>

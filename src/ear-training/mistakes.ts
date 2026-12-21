@@ -59,6 +59,16 @@ export function mistakes(charts: Chart[]) {
   return items
 }
 
+// IV – V7 – I in root position. The seventh falls to 3 while 7 rises to 1.
+export function cadence(key: number) {
+  const tonic = key > 6 ? 36 + key : 48 + key
+  return [
+    [5, 12, 17, 21, 24],
+    [7, 14, 17, 19, 23],
+    [0, 12, 16, 19, 24],
+  ].map(chord => chord.map(interval => tonic + interval))
+}
+
 // Keep shared tones in the same register and include extensions even when
 // the compact chart voicing would omit them.
 export function voicing(chord: Chord, key: number, floor: number) {
