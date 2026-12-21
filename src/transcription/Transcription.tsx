@@ -67,6 +67,24 @@ function melodyCoverage(bars: Bar[], opening?: string): Set<string> {
   })
   return covered
 }
+/** Use the rendered rows so forced section breaks and narrow screens work alike. */
+function adjacentBar(button: HTMLElement, key: string) {
+  const step = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1
+  const sibling = (cell: Element) => step < 0 ? cell.previousElementSibling : cell.nextElementSibling
+  let next = sibling(button)
+  if (key === 'ArrowUp' || key === 'ArrowDown') {
+    while (next instanceof HTMLElement && next.offsetTop === button.offsetTop) next = sibling(next)
+    if (!(next instanceof HTMLElement)) return
+    const row = next.offsetTop
+    let closest = next
+    for (let cell = sibling(next); cell instanceof HTMLElement && cell.offsetTop === row; cell = sibling(cell)) {
+      if (Math.abs(cell.offsetLeft - button.offsetLeft) < Math.abs(closest.offsetLeft - button.offsetLeft)) closest = cell
+    }
+    return closest
+  }
+  return next instanceof HTMLElement ? next : undefined
+}
+
 function positionNote(event: { currentTarget: HTMLElement }) {
   const cell = event.currentTarget
   const preview = cell.querySelector<HTMLElement>('.tx-note-preview')
@@ -319,39 +337,6 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     void player.current.play(chordMidi(value, auditionKey)).catch(error => setAudioError(error instanceof Error ? error.message : 'Audio could not play. Try again.'))
   }
 
-  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!active || importing || conflicts.length || event.defaultPrevented || event.isComposing ||
-        event.metaKey || event.altKey || (event.ctrlKey && event.shiftKey)) return
-    const target = event.target instanceof HTMLElement ? event.target : null
-    if (target?.isContentEditable || target?.closest('textarea, select, input:not([type=range]):not([type=checkbox])')) return
-    const digit = /^Digit[1-7]$/.test(event.code) ? event.code.slice(-1) : event.key
-    if (/^[1-7]$/.test(digit) && !playback.playing && !target?.closest('input')) {
-      event.preventDefault()
-      if (event.repeat) return
-      const index = Number(digit) - 1
-      const normal = scaleQualities[index]
-      const alternate = normal === 'major' ? 'minor' : 'major'
-      audition({ id: '', root: scaleRoots[index], quality: event.ctrlKey ? 'dominant' : event.shiftKey ? alternate : normal })
-      return
-    }
-    if (!chart || event.shiftKey || event.ctrlKey) return
-    const space = event.key === ' ' || event.code === 'Space'
-    const toggleChords = chart.timing && event.key === '`'
-    if (!space && !toggleChords && event.key.toLowerCase() !== 'c') return
-    // Enter activates a focused editor button. Space stays with the transport.
-    if (space && target?.closest('a, input[type=checkbox], button') &&
-        !target.closest('.transcription button')) return
-    event.preventDefault()
-    if (event.repeat) return
-    if (space) togglePlayback(true)
-    else if (toggleChords) mixer.current?.toggleChords()
-    else toggleMetronome(chart.metronome === false)
-  })
-  useEffect(() => {
-    window.addEventListener('keydown', onShortcut)
-    return () => window.removeEventListener('keydown', onShortcut)
-  }, [])
-
   const commitCharts = (next: Chart[], chordEdit = false) => {
     try {
       serializeCharts(next)
@@ -411,7 +396,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     return false
   }
   const priorChords = useRef<Chord[]>([])
-  const chooseBar = (id: string | null, edit = false) => {
+  const chooseBar = (id: string | null, edit = !explicitEdit) => {
     if (!canLeaveDraft()) return
     cancelJump()
     if (!playback.playing && !readOnly && selectedBar && chart) {
@@ -421,9 +406,58 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     if (id === null) returnFocus.current = selectedBar
     priorChords.current = visibleBars.find(item => item.id === id)?.chords ?? []
     if (!playback.playing) setCue(undefined)
-    setEditing(edit)
+    setEditing(id !== null && edit)
     setSelectedBar(id); clearDraft()
   }
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!active || importing || conflicts.length || event.defaultPrevented || event.isComposing ||
+        event.metaKey || event.altKey || (event.ctrlKey && event.shiftKey)) return
+    const target = event.target instanceof HTMLElement ? event.target : null
+    if (target?.isContentEditable || target?.closest('textarea, select, input:not([type=range]):not([type=checkbox])')) return
+    const digit = /^Digit[1-7]$/.test(event.code) ? event.code.slice(-1) : event.key
+    if (/^[1-7]$/.test(digit) && !playback.playing && !target?.closest('input')) {
+      event.preventDefault()
+      if (event.repeat) return
+      const index = Number(digit) - 1
+      const normal = scaleQualities[index]
+      const alternate = normal === 'major' ? 'minor' : 'major'
+      audition({ id: '', root: scaleRoots[index], quality: event.ctrlKey ? 'dominant' : event.shiftKey ? alternate : normal })
+      return
+    }
+    if (!chart || event.shiftKey || event.ctrlKey) return
+    if (event.key.toLowerCase() === 'a' && (reviewed || hasAnalysis) && !draftError) {
+      event.preventDefault()
+      if (!event.repeat) toggleCorrections()
+      return
+    }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) &&
+        (!target || target === document.body || target.closest('button.tx-bar, button.tx-review'))) {
+      const current = target?.closest<HTMLElement>('button.tx-bar') ?? (selectedBar && barButtons.current.get(selectedBar))
+      const next = current ? adjacentBar(current, event.key) : barButtons.current.get(visibleBars[0].id)
+      event.preventDefault()
+      if (!next?.dataset.barId || !canLeaveDraft()) return
+      chooseBar(next.dataset.barId, false)
+      next.focus({ preventScroll: true })
+      next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      return
+    }
+    const space = event.key === ' ' || event.code === 'Space'
+    const toggleChords = chart.timing && event.key === '`'
+    if (!space && !toggleChords && event.key.toLowerCase() !== 'c') return
+    // Enter activates a focused editor button. Space stays with the transport.
+    if (space && target?.closest('a, input[type=checkbox], button') &&
+        !target.closest('.transcription button')) return
+    event.preventDefault()
+    if (event.repeat) return
+    if (space) togglePlayback(true)
+    else if (toggleChords) mixer.current?.toggleChords()
+    else toggleMetronome(chart.metronome === false)
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', onShortcut)
+    return () => window.removeEventListener('keydown', onShortcut)
+  }, [])
+
   const chooseChart = (id: string) => {
     if (!canLeaveDraft()) return updateChartLink(chartId)
     setEditing(false)
@@ -515,7 +549,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const clickBar = (item: Bar, index: number, clicks: number) => {
     cancelJump()
     if (clicks > 1) return
-    if (!playback.playing) return chooseBar(item.id === selectedBar ? null : item.id)
+    if (!playback.playing) return chooseBar(explicitEdit && item.id === selectedBar ? null : item.id)
     if (draftError) { setMessage(DRAFT_WARNING); return }
     chooseBar(item.id)
     if (!clicks) return playChart(index)
@@ -801,11 +835,11 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           </>}
           {chart.timing && saveStatus}
           {explicitEdit && <button className="tx-edit-chart"
-            title={editing ? 'Finish editing' : 'Double-click a bar to edit chords. Prefix with ^ for a new row, T=3/4 for meter or 1=Eb for key.'}
+            title={editing ? 'Finish editing' : 'Use arrows to move and Enter to edit. Prefix with ^ for a new row, T=3/4 for meter or 1=Eb for key.'}
             onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
             {editing ? 'Done' : 'Edit bar'}
           </button>}
-          {(reviewed || hasAnalysis) && <button className="tx-toggle tx-review" aria-pressed={showCorrections} disabled={!!draftError}
+          {(reviewed || hasAnalysis) && <button className="tx-toggle tx-review" aria-keyshortcuts="A" title="Show corrections (A)" aria-pressed={showCorrections} disabled={!!draftError}
             onClick={toggleCorrections}>
             Show corrections
           </button>}
@@ -815,7 +849,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             {renderEntries(item, index, true, false)}
             {renderEntries(item, index, true, true)}
           </div>), sizing)}
-        <div className="tx-bars" ref={grid}>{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
+        <div className="tx-bars" ref={grid}>{visibleBars.map((item, index) => item.id === selectedBar && editing && (explicitEdit || !playback.playing)
           ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} data-repeat-of={item.repeatOf} {...noteProps(item, index)} aria-label={`Bar ${index + 1} editor`}>
               {previewNote(item)}
               {renderEntries(item, index, true)}
@@ -836,16 +870,23 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
                 }} />
             </div>
           : <button className={`tx-bar ${melodyBars.has(item.id) ? 'has-melody' : ''} ${item.id === selectedBar ? 'is-selected' : ''} ${item.id === playback.barId ? 'is-playing' : ''}`} key={item.id} data-new-row={item.newRow} data-repeat-of={item.repeatOf}
+              data-bar-id={item.id} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter F2"
               ref={element => { if (element) barButtons.current.set(item.id, element); else barButtons.current.delete(item.id) }}
-              title={visibleNote(item) ? undefined : `Bar ${index + 1}${item.repeatOf ? ` · Repeat of bar ${item.repeatOf}` : ''} · Double-click to edit`}
+              title={visibleNote(item) ? undefined : `Bar ${index + 1}${item.repeatOf ? ` · Repeat of bar ${item.repeatOf}` : ''} · Double-click or press Enter to edit`}
               {...noteProps(item, index)}
               onDoubleClick={() => chooseBar(item.id, true)}
-              onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); chooseBar(item.id, true) } }}
+              onKeyDown={event => {
+                if ((event.key === 'Enter' || event.key === 'F2') && !event.nativeEvent.isComposing &&
+                    !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) {
+                  event.preventDefault()
+                  if (!event.repeat) chooseBar(item.id, true)
+                }
+              }}
               aria-label={`Select bar ${index + 1}`} aria-pressed={item.id === selectedBar} onClick={event => clickBar(item, index, event.detail)}>
               {previewNote(item)}
               {renderEntries(item, index)}
             </button>)}</div>
-        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with ^ for a new row, then optionally T=3/4 to change meter and 1=Eb to change key. A dot holds the previous chord. Use ? for an unknown chord. Tab moves forward, Shift+Tab moves back. Enter to finish.</p>
+        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with ^ for a new row, then optionally T=3/4 to change meter and 1=Eb to change key. A dot holds the previous chord. Use ? for an unknown chord. Tab moves forward, Shift+Tab moves back. Enter to finish. Outside the editor, use arrows to move, Enter to edit and A to toggle corrections.</p>
         {draftError && <p id="tx-text-error" className="tx-text-error" role="alert">{draftError} Last valid bar unchanged.<button onClick={clearDraft}>Discard unfinished edit</button></p>}
       </section>
     </> : <div className="tx-welcome"><h2>Start with a song title</h2><p>Create a transcription above, or audition chords below.</p></div>}

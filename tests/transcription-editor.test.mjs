@@ -1476,3 +1476,60 @@ test('partial credit distinguishes bass mistakes before and after revealing corr
     assert.equal(editor.writes.length, 0)
   } finally { await editor.close() }
 })
+
+test('arrows navigate rendered rows, Enter edits and A toggles corrections outside text fields', async () => {
+  const chart = createChart('Key navigation')
+  chart.bars[0].referenceText = '4maj7'
+  chart.bars[2].newRow = true
+  const editor = await mountAutoGrowthEditor([chart])
+  const { byLabel, window } = editor
+  const button = n => byLabel('Select bar ' + n)
+  const press = async (key, options = {}) => {
+    const event = new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })
+    await act(async () => document.activeElement.dispatchEvent(event))
+    return event.defaultPrevented
+  }
+  try {
+    for (let i = 0; i < 4; i++) Object.defineProperties(button(i + 1), {
+      offsetTop: { value: Math.floor(i / 2) * 60 }, offsetLeft: { value: i % 2 * 100 },
+    })
+    await press('ArrowRight')
+    assert.equal(document.activeElement, button(1))
+    await press('ArrowRight')
+    await press('ArrowDown')
+    assert.equal(document.activeElement, button(4))
+    await press('ArrowLeft')
+    await press('ArrowUp')
+    assert.equal(document.activeElement, button(1))
+    await press('a')
+    assert.match(button(1).textContent, /4maj7/)
+    await press('a', {repeat: true})
+    assert.match(button(1).textContent, /4maj7/)
+    await press('a')
+    assert.doesNotMatch(button(1).textContent, /4maj7/)
+    await press('Enter')
+    assert.equal(document.activeElement, byLabel('Bar chord text'))
+    assert.equal(await press('a'), false)
+    assert.equal(await press('ArrowRight'), false)
+    await press('Enter')
+    assert.equal(document.activeElement, button(1))
+    await press('ArrowRight')
+    assert.equal(document.activeElement, button(2))
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})
+
+test('arrows on a plain chart move focus without entering the next editor', async () => {
+  const editor = await mountAutoGrowthEditor([createChart('Plain')])
+  const press = key => act(async () => document.activeElement.dispatchEvent(
+    new editor.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+  try {
+    await editor.click(editor.byLabel('Select bar 1'))
+    await press('Enter')
+    await press('ArrowRight')
+    assert.equal(document.activeElement, editor.byLabel('Select bar 2'))
+    await press('Enter')
+    assert.equal(document.activeElement, editor.byLabel('Bar chord text'))
+    assert.equal(editor.writes.length, 0)
+  } finally { await editor.close() }
+})
