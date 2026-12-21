@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { chartVersions, playbackVersion, barKeys, barMeters, changeMeter, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BAR_NOTE, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
@@ -655,23 +656,23 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     const note = visibleNote(item)
     return note && <span className="tx-note-preview" role="tooltip">{note}</span>
   }
-  const renderEntries = (item: Bar, barIndex: number, hidden = false) => {
+  const renderEntries = (item: Bar, barIndex: number, hidden = false, reveal = showCorrections) => {
     const { answer, reference, hasExtra, levels, overrides, holdHints, bassWarnings } = versions[barIndex]
     const key = keys[barIndex]
-    const shown = showCorrections ? reference : answer
-    const missing = !showCorrections && levels.length > answer.length
+    const shown = reveal ? reference : answer
+    const missing = !reveal && levels.length > answer.length
     return <span className="tx-bar-entries" aria-hidden={hidden || undefined}>
       {(barIndex === 0 || item.keyOffset !== undefined || item.timeSignature) && <strong className="tx-bar-markers">
         {(barIndex === 0 || item.keyOffset !== undefined) && <span className="tx-key-change">1={KEYS[key]}</span>}
         {(barIndex === 0 || item.timeSignature) && <span className="tx-meter-change">{meters[barIndex].signature}</span>}
       </strong>}
-      {hasExtra && showCorrections && <del>{answer.map(c => chordLabel(c, mode, key)).join(' ') || '—'} </del>}
+      {hasExtra && reveal && <del>{answer.map(c => chordLabel(c, mode, key)).join(' ') || '—'} </del>}
       {shown.length ? shown.map((value, index) => {
         const prior = answer[index]
         const level = value.unknown ? 'major' : ungraded(item) ? 'ungraded' : levels[index]
         return <span key={item.chords[index]?.id ?? index} className={playback.chordId === (item.chords[index]?.id ?? `${item.id}-original-${index}`) ? 'is-sounding' : ''}>
           {index > 0 && ' '}
-          {showCorrections && (level === 'minor' || level === 'major') && prior && !value.unknown && !hasExtra && <del>{chordLabel(prior, mode, key)} </del>}
+          {reveal && (level === 'minor' || level === 'major') && prior && !value.unknown && !hasExtra && <del>{chordLabel(prior, mode, key)} </del>}
           <span data-reviewed={overrides.has(index) || undefined}
             data-bass-warning={bassWarnings[index] || undefined}
             title={bassWarnings[index] ? 'Partial credit · Check the bass note' : value.unknown ? 'Unknown chord' : level && gradeLabel(level)}
@@ -687,6 +688,39 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       })}
     </span>
   }
+  // Measure both views together, then detach the sizing grid so hidden answers
+  // stay out of page text, browser search and the accessibility tree.
+  const grid = useRef<HTMLDivElement>(null)
+  const [sizing] = useState(() => {
+    const element = document.createElement('div')
+    element.className = 'tx-bars tx-sizing'
+    element.inert = true
+    return element
+  })
+  useLayoutEffect(() => {
+    const target = grid.current
+    if (!target || !active || !reviewed) return
+    const measure = () => {
+      const width = target.getBoundingClientRect().width
+      if (!width) return
+      sizing.style.setProperty('width', width + 'px')
+      target.after(sizing)
+      const rows = getComputedStyle(sizing).gridTemplateRows
+      sizing.remove()
+      target.style.gridTemplateRows = rows
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
+    observer?.observe(target)
+    window.addEventListener('resize', measure)
+    document.fonts?.addEventListener('loadingdone', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+      document.fonts?.removeEventListener('loadingdone', measure)
+      target.style.gridTemplateRows = ''
+    }
+  }, [active, reviewed, chart, key, mode, sizing])
   return <main className="transcription content" inert={importing}>
     <header className="tx-header">
       <h1>Transcription</h1>
@@ -748,7 +782,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         <div className="tx-chart-info">
           <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}{bar?.repeatOf && ` · Repeat of bar ${bar.repeatOf}`}</span>
           {bar && <>
-            <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : selectedReviews || (showCorrections && bar.referenceNote) ? 'Notes' : 'Add note'}</button>
+            <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : selectedReviews || bar.referenceNote ? 'Notes' : 'Add note'}</button>
             <div key={bar.id} id="tx-bar-note" popover="auto">
               {selectedReviews?.map(text => <p key={text} className="tx-reviewed-note">{text}</p>)}
               {showCorrections && bar.referenceNote && <p><strong>Analysis</strong> · {bar.referenceNote}</p>}
@@ -776,7 +810,12 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             Show corrections
           </button>}
         </div>
-        <div className="tx-bars">{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
+        {reviewed && createPortal(visibleBars.map((item, index) =>
+          <div className="tx-bar" key={item.id} data-new-row={item.newRow}>
+            {renderEntries(item, index, true, false)}
+            {renderEntries(item, index, true, true)}
+          </div>), sizing)}
+        <div className="tx-bars" ref={grid}>{visibleBars.map((item, index) => item.id === selectedBar && (editing || (!explicitEdit && !playback.playing))
           ? <div className={`tx-bar is-selected ${item.id === playback.barId ? 'is-playing' : ''} ${melodyBars.has(item.id) ? 'has-melody' : ''}`} key={item.id} data-new-row={item.newRow} data-repeat-of={item.repeatOf} {...noteProps(item, index)} aria-label={`Bar ${index + 1} editor`}>
               {previewNote(item)}
               {renderEntries(item, index, true)}
