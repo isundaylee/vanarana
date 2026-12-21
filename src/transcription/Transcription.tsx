@@ -797,11 +797,50 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           }} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} /></label>}
           {!chart.timing && metronome}
         </div>
-        {!chart.timing && <div className="tx-chart-actions" aria-label="Chart actions">
-          {transport}
+        <div className="tx-chart-actions" aria-label="Chart actions">
+          {!chart.timing && transport}
           {!explicitEdit && <button disabled={!bar} onClick={() => chooseBar(null)}>Done editing</button>}
-          {saveStatus}
-        </div>}
+          <div className="tx-chart-info">
+            <div className="tx-action-label">
+              <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
+              {bar?.repeatOf && <span>Repeat of bar {bar.repeatOf}</span>}
+              {chart.timing && saveStatus}
+            </div>
+            {explicitEdit && <button className="tx-edit-chart"
+              title={editing ? 'Finish editing' : 'Use arrows to move and Enter to edit. Prefix with ^ for a new row, T=3/4 for meter or 1=Eb for key.'}
+              onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d={editing ? 'M4 12l5 5L20 6' : 'M4 16L16 4l4 4L8 20H4zM13 7l4 4'} /></svg>
+              <span>{editing ? 'Done' : 'Edit bar'}</span>
+            </button>}
+            {bar && <>
+              <button className="tx-toggle" popoverTarget="tx-bar-note" title="Bar notes">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h5" /></svg>
+                <span>{bar.note ? 'Edit note' : selectedReviews || bar.referenceNote ? 'Notes' : 'Add note'}</span>
+              </button>
+              <div key={bar.id} id="tx-bar-note" popover="auto">
+                {selectedReviews?.map(text => <p key={text} className="tx-reviewed-note">{text}</p>)}
+                {showCorrections && bar.referenceNote && <p><strong>Analysis</strong> · {bar.referenceNote}</p>}
+                <label>Bar {selectedIndex + 1} · My note
+                  <textarea rows={3} maxLength={MAX_BAR_NOTE} value={bar.note ?? ''} placeholder="Add a short listening cue"
+                    onChange={event => {
+                      const note = event.target.value.replace(/[\r\n\t]+/g, ' ')
+                      updateBar(current => ({ ...current, note: note || undefined }))
+                    }} />
+                </label>
+                <div>
+                  <span>{bar.note?.length ?? 0} / {MAX_BAR_NOTE}</span>
+                  <button popoverTarget="tx-bar-note" popoverTargetAction="hide">Done</button>
+                </div>
+              </div>
+            </>}
+            {(reviewed || hasAnalysis) && <button className="tx-toggle tx-review" aria-keyshortcuts="A" title="Show corrections (A)" aria-pressed={showCorrections} disabled={!!draftError}
+              onClick={toggleCorrections}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+              <span>Show corrections</span>
+            </button>}
+          </div>
+          {!chart.timing && saveStatus}
+        </div>
         </fieldset>
         {chart.timing && <RecordingControls ref={mixer} metronome={metronome} key={chart.id} chart={chart} startPosition={startPosition} playback={playback}
           transport={transport}
@@ -815,38 +854,6 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           setSpeed={speed => void synchronizedPlayer().setSpeed(speed, forPlayback(chart), key)}
           mix={(recording, chords) => synchronizedPlayer().mix(recording, chords)} />}
         {playback.error && <p className="tx-notice" role="alert">{playback.error}</p>}
-        <div className="tx-chart-info">
-          {!chart.timing && <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>}
-          {bar?.repeatOf && <span>Repeat of bar {bar.repeatOf}</span>}
-          {chart.timing && saveStatus}
-          {explicitEdit && <button className="tx-edit-chart"
-            title={editing ? 'Finish editing' : 'Use arrows to move and Enter to edit. Prefix with ^ for a new row, T=3/4 for meter or 1=Eb for key.'}
-            onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
-            {editing ? 'Done' : 'Edit bar'}
-          </button>}
-          {bar && <>
-            <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : selectedReviews || bar.referenceNote ? 'Notes' : 'Add note'}</button>
-            <div key={bar.id} id="tx-bar-note" popover="auto">
-              {selectedReviews?.map(text => <p key={text} className="tx-reviewed-note">{text}</p>)}
-              {showCorrections && bar.referenceNote && <p><strong>Analysis</strong> · {bar.referenceNote}</p>}
-              <label>Bar {selectedIndex + 1} · My note
-                <textarea rows={3} maxLength={MAX_BAR_NOTE} value={bar.note ?? ''} placeholder="Add a short listening cue"
-                  onChange={event => {
-                    const note = event.target.value.replace(/[\r\n\t]+/g, ' ')
-                    updateBar(current => ({ ...current, note: note || undefined }))
-                  }} />
-              </label>
-              <div>
-                <span>{bar.note?.length ?? 0} / {MAX_BAR_NOTE}</span>
-                <button popoverTarget="tx-bar-note" popoverTargetAction="hide">Done</button>
-              </div>
-            </div>
-          </>}
-          {(reviewed || hasAnalysis) && <button className="tx-toggle tx-review" aria-keyshortcuts="A" title="Show corrections (A)" aria-pressed={showCorrections} disabled={!!draftError}
-            onClick={toggleCorrections}>
-            Show corrections
-          </button>}
-        </div>
         {reviewed && createPortal(visibleBars.map((item, index) =>
           <div className="tx-bar" key={item.id} data-new-row={item.newRow}>
             {renderEntries(item, index, true, false)}
