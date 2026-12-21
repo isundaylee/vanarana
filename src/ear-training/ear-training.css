@@ -64,3 +64,6 @@
 .mistake-quiz .ear-shuffle { margin: 0; }
 .mistake-quiz .ear-shuffle input { width: 18px; height: 18px; margin: 0; }
 .mistake-quiz .ear-player-row { flex-wrap: wrap; }
+.mistake-duration { display: grid; grid-template-columns: 52px 1fr 42px; gap: 10px; align-items: center; min-height: 42px; color: var(--green); font-size: 13px; }
+.mistake-duration span { text-align: right; font-variant-numeric: tabular-nums; }
+.mistake-duration input[type=range] { min-width: 0; margin: 0; cursor: pointer; }

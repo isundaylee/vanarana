@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { loadLibrary } from '../transcription/library'
 import { chordLabel, KEYS, noteName, type Chord } from '../transcription/model'
 import { ChordPlayer } from '../transcription/player'
-import { makeRound, mistakes, rankedPairs, voicing, type History, type Mistake, type Mode, type Question } from './mistakes'
+import { clipWindow, defaultContext, makeRound, mistakes, rankedPairs, voicing, type History, type Mistake, type Mode, type Question } from './mistakes'
 import { shuffledStudies } from './round'
 
 const storageKey = 'vanarana.mistakes.v1'
@@ -25,11 +25,13 @@ function cue({ options, key, floor }: Question) {
   return 'Hold ' + note(a[0]) + ' in the bass. Listen for ' + changes.map(note).join(', ') + ' above it.'
 }
 
-function Prompt({ question, mode, onGrade, onNext, last }: {
+function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: {
+  padding: typeof defaultContext
+  setPadding: (value: typeof defaultContext) => void
   question: Question; mode: Mode; onGrade: (correct: boolean) => void; onNext: () => void; last: boolean
 }) {
   const { item, key, floor, target, options } = question
-  const clip = mode === 'Recordings' ? item.clip : undefined
+  const clip = mode === 'Recordings' && item.clip ? clipWindow(item.clip, padding) : undefined
   const [answer, setAnswer] = useState<Chord>()
   const [heard, setHeard] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -123,7 +125,21 @@ function Prompt({ question, mode, onGrade, onNext, last }: {
         <span>1 = {KEYS[key]} · {phase || (clip ? 'Original' : 'Piano')}</span>
         <button className="ear-text-button" onClick={stop}>Stop</button>
       </div>
-      {clip && <label className="ear-shuffle"><input type="checkbox" checked={loop} onChange={e => { stop(); setLoop(e.target.checked) }} />Loop on play · { (clip.target - clip.start).toFixed(1) }s lead-in</label>}
+      {clip && <>
+        {(['leadIn', 'release'] as const).map(field => (
+          <label className="mistake-duration" key={field}>
+            {field === 'leadIn' ? 'Lead-in' : 'Release'}
+            <input type="range" min="0" max="10" step="0.1" value={padding[field]}
+              aria-valuetext={padding[field].toFixed(1) + ' seconds'}
+              onChange={e => { stop(); setPadding({ ...padding, [field]: e.target.valueAsNumber }) }} />
+            <span>{padding[field].toFixed(1)}s</span>
+          </label>
+        ))}
+        <div className="ear-player-row">
+          <label className="ear-shuffle"><input type="checkbox" checked={loop} onChange={e => { stop(); setLoop(e.target.checked) }} />Loop on play</label>
+          <button className="ear-text-button" onClick={() => { stop(); setPadding(defaultContext) }}>Reset timing</button>
+        </div>
+      </>}
     </div>
     {error && <p className="ear-error" role="alert">{error}</p>}
     <div className="ear-answers">{options.map((choice, i) => {
@@ -159,6 +175,7 @@ export default function MistakeQuiz() {
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [mode, setMode] = useState<Mode>('Piano')
+  const [padding, setPadding] = useState(defaultContext)
   const [focus, setFocus] = useState('')
   const [round, setRound] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
@@ -237,7 +254,7 @@ export default function MistakeQuiz() {
         </> : question ? <>
           <div className="ear-meta"><span>{mode} · Question {index + 1} / {round.length}</span><span>{score} correct</span></div>
           <div className="ear-progress"><div style={{width: (index + Number(results[index] !== undefined)) / round.length * 100 + '%'}} /></div>
-          <Prompt key={index} question={question} mode={mode} onGrade={grade} onNext={() => setIndex(index + 1)} last={index === round.length - 1} />
+          <Prompt key={index} padding={padding} setPadding={setPadding} question={question} mode={mode} onGrade={grade} onNext={() => setIndex(index + 1)} last={index === round.length - 1} />
         </> : <>
           <h2>Round complete</h2>
           <div className="ear-score">{score} / {answered}</div>

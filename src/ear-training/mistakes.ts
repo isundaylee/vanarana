@@ -3,6 +3,13 @@ import { shuffledStudies } from './round'
 
 export type Mode = 'Piano' | 'Recordings'
 export type History = Record<string, { correct: number; attempts: number }>
+type Passage = { target: number; end: number; duration: number }
+export const defaultContext = { leadIn: 1.5, release: .9 }
+
+export function clipWindow({ target, end, duration }: Passage, { leadIn, release } = defaultContext) {
+  return { start: Math.max(0, target - leadIn), target, end, stop: Math.min(duration, end + release) }
+}
+
 export type Mistake = {
   chart: string
   name: string
@@ -12,7 +19,7 @@ export type Mistake = {
   pair: string
   entry: Chord
   reference: Chord
-  clip?: { start: number; target: number; end: number; stop: number }
+  clip?: Passage
 }
 
 // Grading resolves holds in the opening key. Restore the current bar's degrees.
@@ -43,7 +50,7 @@ export function mistakes(charts: Chart[]) {
         if (timing) {
           const target = barTime(timing, i, j / reference.length)
           const end = barTime(timing, i, (j + 1) / reference.length)
-          item.clip = { start: Math.max(0, target - 1.5), target, end, stop: Math.min(timing.duration, end + .9) }
+          item.clip = { target, end, duration: timing.duration }
         }
         items.push(item)
       })
