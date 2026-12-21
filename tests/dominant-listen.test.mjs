@@ -10,13 +10,13 @@ const rate = 22050
 
 test('hands-free WAV leaves three seconds after each question and speaks the selected colors in order', async t => {
   t.mock.method(globalThis, 'fetch', async path => new Response(read(path)))
-  const options = { pool: colors, plain: true, combine: false, randomRoot: true, vary: true, root: 0 }
-  for (const context of [false, true]) {
-    const settings = context ? { ...options, context, combine: true, pool: ['♭9', '13'], plain: false } : options
+  const options = { context: 'isolated', quality: 'major', pool: colors, plain: true, combine: false, randomRoot: true, vary: true }
+  for (const context of ['isolated', 'tonic', 'secondary']) {
+    const settings = context !== 'isolated' ? { ...options, context, destinations: ['vi'], quality: 'minor', combine: true, pool: ['♭9', '13'], plain: false } : options
     const { audio, cues } = await buildTrack(settings, new AbortController().signal)
     assert.equal(audio.type, 'audio/wav')
     assert.equal(cues.length, 120)
-    if (context) assert.ok(cues.some(c => c.answer.length === 2))
+    if (context !== 'isolated') assert.ok(cues.some(c => c.answer.length === 2))
     else assert.ok(cues.some(c => !c.answer.length))
     const header = Buffer.from(await audio.slice(0, 44).arrayBuffer())
     assert.equal(header.readUInt32LE(4), audio.size - 8)
@@ -24,7 +24,9 @@ test('hands-free WAV leaves three seconds after each question and speaks the sel
     const offset = seconds => 44 + 2 * Math.round(seconds * rate)
     for (const cue of cues.slice(0, 8)) {
       const reveal = offset(cue.reveal)
-      assert.equal(reveal - offset(cue.start), 2 * Math.round(rate * (context ? 6.2 : 4.4)))
+      const duration = { isolated: 4.4, tonic: 6.2, secondary: 9.8 }[context]
+      assert.equal(reveal - offset(cue.start), 2 * Math.round(rate * duration))
+      if (context === 'secondary') assert.equal(cue.cadence, 'vi')
       const gap = reveal - 3 * rate * 2
       const chord = Buffer.from(await audio.slice(offset(cue.start), gap).arrayBuffer())
       assert.ok(chord.some(n => n !== 0))

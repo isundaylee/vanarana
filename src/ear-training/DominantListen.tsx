@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { KEYS } from '../transcription/model'
 import { buildTrack, type Cue } from './dominantTrack'
-import type { Settings } from './dominantVoicings'
+import { isSecondary, type Settings } from './dominantVoicings'
 
 export default function DominantListen({ settings }: { settings: Settings }) {
   const [mix, setMix] = useState(0)
   return <div className="dc-listen">
     <h2>Hands-free practice</h2>
-    <p>{settings.context ? 'Listen to the middle chord of each ii–V–I.' : 'Listen to each dominant chord.'} You have three seconds to name the colors before the spoken answer.</p>
+    <p>{settings.context === 'isolated' ? 'Listen to each dominant chord.' : settings.context === 'secondary' ? 'Listen to the third chord after the home chord and local ii.' : settings.context === 'tonic' ? 'Listen to the middle chord.' : 'Name the solo chord, the middle of three, or the third chord in longer phrases.'} You have three seconds to name the colors before the spoken answer.</p>
     <Track key={mix} settings={settings} shuffle={() => setMix(mix + 1)} />
     <p>Start playback before locking your screen. The mix loops until you pause it. If your browser stops in the background, download the mix and use repeat in your music player.</p>
   </div>
@@ -44,7 +44,7 @@ function Track({ settings, shuffle }: { settings: Settings; shuffle: () => void 
   return <>
     <div className="ear-player">
       {failed ? <p role="alert">Couldn’t prepare the audio. Check your connection and try again.</p>
-        : cue ? <div className="dc-cue"><span>Root {KEYS[cue.root]}</span>
+        : cue ? <div className="dc-cue"><span>{cue.cadence === 'isolated' ? 'Root' : isSecondary(cue.cadence) ? 'Third chord' : 'Middle chord'} {KEYS[cue.root]}</span>
           <strong>{time < cue.reveal ? 'Listen…' : cue.answer.join(' + ') || 'Plain 7'}</strong></div>
           : <p role="status">Preparing audio…</p>}
       <audio ref={player} controls loop preload="metadata" src={track?.url} aria-label="Dominant Colors listening practice"

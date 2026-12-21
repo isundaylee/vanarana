@@ -3,9 +3,9 @@ import DominantListen from './DominantListen'
 import { ChordPlayer } from '../transcription/player'
 import { KEYS, noteName } from '../transcription/model'
 import { shuffled } from './shuffle'
-import { colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
+import { cadences, contexts, destinations, homeKey, progression, isMinor, isSecondary, resolutions, targetRoot, usesHome, colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
 
-const defaults: Settings = { pool: ['9'], plain: true, combine: false, root: 0, randomRoot: false, vary: false, context: false }
+const defaults: Settings = { pool: ['9'], plain: true, combine: false, randomRoot: false, vary: false, context: 'isolated', quality: 'both', destinations: [...destinations] }
 const modes = ['Explore', 'Practice', 'Listen'] as const
 type Mode = typeof modes[number]
 
@@ -17,13 +17,22 @@ function loadPractice(): PracticeSetup | null {
     const saved: PracticeSetup | null = JSON.parse(window.localStorage.getItem(practiceKey) ?? 'null')
     if (!saved) return null
     const { lesson, settings } = saved
-    const { pool, root, plain, combine, randomRoot, vary, context } = settings
+    // Upgrade the old Play ii–V–I checkbox while preserving the saved colors.
+    if (typeof settings.context === 'boolean') {
+      const enabled = settings.context
+      settings.context = enabled ? 'tonic' : 'isolated'
+      settings.quality = enabled ? 'major' : 'both'
+      settings.destinations = [...destinations]
+    }
+    const { pool, plain, combine, randomRoot, vary, context, quality } = settings
     if (!Number.isInteger(lesson) || lesson < -1 || lesson >= lessons.length ||
-        !Number.isInteger(root) || !KEYS[root] ||
         !Array.isArray(pool) || !pool.length || new Set(pool).size !== pool.length ||
         !pool.every(c => colors.includes(c)) || (pool.length === 1 && !plain) ||
-        ![plain, combine, randomRoot, vary, context].every(flag => typeof flag === 'boolean')) return null
-    return saved
+        !Object.hasOwn(contexts, context) || !Object.hasOwn(resolutions, quality) ||
+        !Array.isArray(settings.destinations) ||
+        !settings.destinations.length || !settings.destinations.every(d => destinations.includes(d)) ||
+        !cadences(settings).length || ![plain, combine, randomRoot, vary].every(flag => typeof flag === 'boolean')) return null
+    return { lesson, settings: { pool, plain, combine, randomRoot, vary, context, quality, destinations: settings.destinations } }
   } catch {
     return null
   }
@@ -51,12 +60,18 @@ export default function DominantColors() {
   }
 
   function configure(next: Settings, index: number) {
+    // Retain the other resolution family's selections when switching filters.
+    if (!cadences({ ...next, context: 'secondary' }).length) {
+      next = { ...next, destinations: [...next.destinations, ...destinations.filter(d => isMinor(d) === (next.quality === 'minor'))] }
+    }
     setSettings(next)
     setLesson(index)
     if (mode === 'Practice') remember({ settings: next, lesson: index })
   }
 
-  const randomPractice = settings.randomRoot && mode !== 'Explore'
+  const byKey = usesHome(settings.context)
+  const available = destinations.filter(d => settings.quality === 'both' || isMinor(d) === (settings.quality === 'minor'))
+  const activeDestinations = available.filter(d => settings.destinations.includes(d))
   function update(change: Partial<Settings>) {
     const next = { ...settings, ...change }
     if (next.pool.length === 1) next.plain = true
@@ -85,26 +100,24 @@ export default function DominantColors() {
         setMode('Practice')
       }}>
         <strong>Restart last practice</strong>
-        <span>{lessons[lastPractice.lesson]?.name ?? label(lastPractice.settings.pool)} · {lastPractice.settings.randomRoot ? 'Random roots' : KEYS[lastPractice.settings.root]}</span>
+        <span>{lessons[lastPractice.lesson]?.name ?? label(lastPractice.settings.pool)} · {usesHome(lastPractice.settings.context) ? contexts[lastPractice.settings.context] : lastPractice.settings.randomRoot ? 'Random roots' : 'C'}</span>
       </button>}
       <div className="dc-fields">
         <label>Lesson<select value={lesson} onChange={e => {
           const index = Number(e.target.value)
           const { pool, plain, combine, context } = lessons[index]
-          configure({ ...settings, pool, plain, combine: !!combine, context: !!context }, index)
+          configure({ ...settings, pool, plain, combine: !!combine, context: context ? 'tonic' : settings.context }, index)
           setSelection([pool[0]])
         }}>
           {lesson === -1 && <option value={-1} disabled>Custom colors</option>}
           {lessons.map((l, i) => <option key={l.name} value={i}>{i + 1}. {l.name}</option>)}
         </select></label>
-        <label>Root<select value={randomPractice ? 'random' : settings.root} disabled={randomPractice}
-          onChange={e => update({ root: Number(e.target.value) })}>
-          {randomPractice && <option value="random">Random</option>}
-          {KEYS.map((key, i) => <option value={i} key={key}>{key}</option>)}
-        </select></label>
+          <label>Context<select value={settings.context} onChange={e => update({ context: e.target.value as Settings['context'] })}>
+            {Object.entries(contexts).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+          </select></label>
       </div>
       <details className="dc-options">
-        <summary>Settings · {settings.plain && '7 · '}{settings.pool.join(' · ')}{settings.combine && ' · Mix'}{settings.context && ' · ii–V–I'}</summary>
+        <summary>Settings · {settings.plain && '7 · '}{settings.pool.join(' · ')}{settings.combine && ' · Mix'}{settings.randomRoot ? byKey ? ' · Random keys' : ' · Random roots' : byKey ? ' · Home C' : ' · Root C'}</summary>
         <div className="mistake-groups">
           <button aria-pressed={settings.plain} disabled={settings.pool.length === 1} onClick={() => update({ plain: !settings.plain })}>Plain 7</button>
           {colors.map(c => <button key={c} aria-pressed={settings.pool.includes(c)}
@@ -112,10 +125,25 @@ export default function DominantColors() {
             onClick={() => update({ pool: colors.filter(t => t === c ? !settings.pool.includes(t) : settings.pool.includes(t)) })}>{c}</button>)}
         </div>
         <div className="dc-checks">
-          {([['randomRoot', 'Random roots'], ['vary', 'Vary voicings'], ['combine', 'Combine colors'], ['context', 'Play ii–V–I']] as const)
+          {([['randomRoot', byKey ? 'Random keys' : 'Random roots'], ['vary', 'Vary voicings'], ['combine', 'Combine colors']] as const)
             .map(([key, title]) => <label key={key}><input type="checkbox" checked={settings[key]}
               onChange={() => update({ [key]: !settings[key] })} />{title}</label>)}
         </div>
+        {settings.context !== 'isolated' && <div className="dc-context">
+          <label>Resolution<select value={settings.quality} onChange={e => update({ quality: e.target.value as Settings['quality'] })}>
+            {Object.entries(resolutions).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+          </select></label>
+        </div>}
+        {byKey && <>
+          <p>Secondary destinations in the home major key</p>
+          <div className="mistake-groups">
+            {available.map(d => {
+              const active = settings.destinations.includes(d)
+              return <button key={d} aria-pressed={active} disabled={active && activeDestinations.length === 1}
+                onClick={() => update({ destinations: active ? settings.destinations.filter(c => c !== d) : [...settings.destinations, d] })}>V/{d}</button>
+            })}
+          </div>
+        </>}
         <p>Choose colors from different families to combine them. Changing settings starts a fresh {mode === 'Listen' ? 'mix' : 'round'}.</p>
       </details>
       {mode === 'Listen' && <DominantListen key={JSON.stringify(settings)} settings={settings} />}
@@ -124,10 +152,24 @@ export default function DominantColors() {
   </>
 }
 
+function Progression({ example }: { example: Question }) {
+  const home = homeKey(example)
+  return <p className="dc-progression">{progression([], example).map(({ pitches, suffix, target }, i) => {
+    const step = (pitches[0] - home) % 12
+    const name = noteName(step, home, step === 6 ? 3 : undefined) + suffix
+    return <span key={i}>{i > 0 && ' → '}{target ? <strong>{name}</strong> : name}</span>
+  })}</p>
+}
+
 function Session({ settings, mode, selection, setSelection }: {
   settings: Settings; mode: Mode; selection: Color[]; setSelection: (value: Color[]) => void
 }) {
-  const { pool, root, context, plain, combine, vary } = settings
+  const { pool, context, plain, combine, vary } = settings
+  const options = cadences(settings)
+  const [position, setPosition] = useState(0)
+  const cadence = options[position]
+  const [key, setKey] = useState(0)
+  const root = targetRoot(settings, cadence, key)
   const multi = combine && new Set(pool.map(c => tones[c].family)).size > 1
   const [voicing, setVoicing] = useState(0)
   const [round, setRound] = useState(() => questions(settings))
@@ -162,7 +204,7 @@ function Session({ settings, mode, selection, setSelection }: {
   const scores = answers.map((a, i) => grade(round[i].answer, a).score)
   const score = Number(scores.reduce((sum, n) => sum + n, 0).toFixed(2))
   const missed = round.filter((_, i) => scores[i] < 1)
-  const example = { root, voicing, answer: selection }
+  const example = { root, voicing, answer: selection, cadence }
   const { base, extra, full } = notes(selection, example)
   const single = selection.length === 1 ? selection[0] : null
   const landing = single && tones[single].landing
@@ -213,7 +255,7 @@ function Session({ settings, mode, selection, setSelection }: {
     setDraft(null)
     setHeard(false)
     setError('')
-    if (next) void play(phrase(next.answer, next, context), 'question')
+    if (next) void play(phrase(next.answer, next), 'question')
     else player.current?.stop()
   }
 
@@ -228,17 +270,24 @@ function Session({ settings, mode, selection, setSelection }: {
     {error && <p className="ear-error" role="alert">{error}</p>}
     {mode === 'Explore' ? <>
       <h2>{KEYS[root]}7{selection.length > 0 && ' · ' + label(selection)}</h2>
+      {options.length > 1 && <div className="mistake-groups">
+        {options.map((c, i) => <button key={c} aria-pressed={i === position} disabled={loading} onClick={() => {
+          player.current?.stop()
+          setPosition(i)
+        }}>{c === 'isolated' ? 'Isolated' : 'V/' + c}</button>)}
+      </div>}
+      {cadence !== 'isolated' && <Progression example={example} />}
       <p>{multi ? 'Layer one color from each family.' : 'Tap a color to add or remove it.'}</p>
       <div className="mistake-groups">
         {pool.map(c => <button key={c} disabled={loading} aria-pressed={selection.includes(c)} onClick={() => {
           const next = toggle(selection, c, multi)
           setSelection(next)
-          void play(phrase(next, example, context))
+          void play(phrase(next, example))
         }}>{c} <span>{noteName(tones[c].step, root, tones[c].family - 8)}</span></button>)}
       </div>
       <div className="ear-player ear-player-row">
-        <button className="ear-play" disabled={loading} onClick={() => play(phrase(selection, example, context))}>
-          {loading ? 'Loading…' : context ? 'Play ii–V–I' : 'Play chord'}
+        <button className="ear-play" disabled={loading} onClick={() => play(phrase(selection, example))}>
+          {loading ? 'Loading…' : cadence === 'isolated' ? 'Play chord' : 'Play progression'}
         </button>
         <span>{full.map(pitchName).join(' · ')}</span>
       </div>
@@ -251,10 +300,15 @@ function Session({ settings, mode, selection, setSelection }: {
         onClick={() => play([extra, [resolution(single, extra[0])]])}>
         ▶ Hear {pitchName(extra[0])} resolve to {noteName(landing, root)}
       </button>}
+      {settings.randomRoot && <button className="ear-text-button" disabled={loading} onClick={() => {
+        const next = shuffled(KEYS.map((_, i) => i).filter(i => i !== key))[0]
+        setKey(next)
+        void play(phrase(selection, { ...example, root: targetRoot(settings, cadence, next) }))
+      }}>{usesHome(context) ? 'Change key' : 'Change root'}</button>}
       {vary && <button className="ear-text-button" disabled={loading} onClick={() => {
         const next = (voicing + 1) % 4
         setVoicing(next)
-        void play(phrase(selection, { ...example, voicing: next }, context))
+        void play(phrase(selection, { ...example, voicing: next }))
       }}>Change voicing · {voicing + 1} / 4</button>}
       {selection.map(c => <p key={c}><strong>{c}</strong> · {tones[c].hint}</p>)}
       {selection.length > 0 && <p>Play the base, sing the color, then check it with “Color only”.</p>}
@@ -265,11 +319,12 @@ function Session({ settings, mode, selection, setSelection }: {
       <div className="ear-progress"><div style={{ width: (answers.length / round.length) * 100 + '%' }} /></div>
       <h2 aria-live="polite">{correct ? '✓ Correct' : multi ? 'Which colors do you hear?' : 'Which sound do you hear?'}</h2>
       <div className="ear-player ear-player-row">
-        <button className="ear-play" disabled={loading || correct} onClick={() => play(phrase(target.answer, target, context), 'question')}>
+        <button className="ear-play" disabled={loading || correct} onClick={() => play(phrase(target.answer, target), 'question')}>
           {loading ? 'Loading…' : heard ? 'Replay' : 'Play'}
         </button>
-        <span>{context ? 'ii–V–I · Middle chord' : 'Root'} {KEYS[target.root]}</span>
+        <span>{target.cadence === 'isolated' ? 'Root' : isSecondary(target.cadence) ? 'Third chord' : 'Middle chord'} {KEYS[target.root]}</span>
       </div>
+      {target.cadence !== 'isolated' && <Progression example={target} />}
       {multi && <p>Choose one or more colors, up to one per family.</p>}
       <div className="ear-answers piano-colors">
         {[...(plain ? [null] : []), ...pool].map(c => {

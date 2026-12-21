@@ -11,16 +11,52 @@ export const tones = {
   '13': { step: 9, landing: 10, family: 13, hint: 'Sing the minor seventh, then drop a half step to the thirteenth.' },
 }
 
+export const contexts = { isolated: 'Isolated chord', tonic: 'ii–V–I', secondary: 'Secondary dominants', mixed: 'Mixed contexts' }
+export const destinations = ['ii', 'iii', 'IV', 'V', 'vi'] as const
+export type Destination = typeof destinations[number]
+export type Cadence = 'isolated' | 'I' | 'i' | Destination
+export const resolutions = { both: 'Major & minor', major: 'Major', minor: 'Minor' }
+const degrees = { I: 0, i: 0, ii: 2, iii: 4, IV: 5, V: 7, vi: 9 }
+export function isMinor(degree: Cadence) {
+  return degree === 'i' || degree === 'ii' || degree === 'iii' || degree === 'vi'
+}
+
 export type Settings = {
   pool: Color[]
   plain: boolean
   combine: boolean
-  root: number
   randomRoot: boolean
   vary: boolean
-  context: boolean
+  context: keyof typeof contexts
+  quality: keyof typeof resolutions
+  destinations: Destination[]
 }
-export type Question = { answer: Color[]; root: number; voicing: number }
+export type Question = { answer: Color[]; root: number; voicing: number; cadence: Cadence }
+
+export function usesHome(context: Settings['context']) {
+  return context === 'secondary' || context === 'mixed'
+}
+
+export function cadences({ context, quality, destinations }: Settings): Cadence[] {
+  if (context === 'isolated') return ['isolated']
+  const choices: Cadence[] = context === 'secondary' ? [] : ['I', 'i']
+  if (context === 'mixed') choices.push('isolated')
+  if (usesHome(context)) choices.push(...destinations)
+  return choices.filter(c => c === 'isolated' || quality === 'both' || isMinor(c) === (quality === 'minor'))
+}
+
+export function targetRoot(settings: Settings, cadence: Cadence, key: number) {
+  if (!usesHome(settings.context)) return key
+  return (key + (cadence === 'isolated' ? 0 : degrees[cadence]) + 7) % 12
+}
+
+export function homeKey({ root, cadence }: Question) {
+  return (root + 5 + 12 - (cadence === 'isolated' ? 0 : degrees[cadence])) % 12
+}
+
+export function isSecondary(c: Cadence): c is Destination {
+  return c !== 'isolated' && c !== 'I' && c !== 'i'
+}
 
 export const lessons: { name: string; pool: Color[]; plain: boolean; combine?: boolean; context?: boolean }[] = [
   { name: 'Meet the ninth', pool: ['9'], plain: true },
@@ -41,7 +77,7 @@ export function toggle(selection: Color[], color: Color, combine: boolean): Colo
 }
 
 export function questions(settings: Settings): Question[] {
-  const { pool, plain, combine, root, randomRoot, vary } = settings
+  const { pool, plain, combine, randomRoot, vary } = settings
   if (!pool.length) throw new Error('Choose at least one color.')
   const choices: Color[][] = plain ? [[]] : []
   for (const color of pool) {
@@ -52,9 +88,11 @@ export function questions(settings: Settings): Question[] {
   const voicings = shuffled([0, 1, 2, 3])
   const round: Color[][] = []
   while (round.length < 8) round.push(...shuffled(choices))
-  return shuffled(round.slice(0, 8)).map((answer, i) => ({
-    answer, root: randomRoot ? roots[i] : root, voicing: vary ? voicings[i % 4] : 0,
-  }))
+  const sequence = shuffled(cadences(settings))
+  return shuffled(round.slice(0, 8)).map((answer, i) => {
+    const cadence = sequence[i % sequence.length]
+    return { answer, cadence, root: targetRoot(settings, cadence, randomRoot ? roots[i] : 0), voicing: vary ? voicings[i % 4] : 0 }
+  })
 }
 
 // Place a pitch class in the octave starting at floor.
@@ -85,19 +123,43 @@ export function resolution(color: Color, pitch: number) {
   return pitch + tones[color].landing - tones[color].step
 }
 
-export function phrase(selection: Color[], question: Question, context: boolean) {
+// Keep the accompanying chords out of the low register, even when the bass wraps.
+function backing(root: number, third: number, seventh: number) {
+  return [36 + root, ...[third, 7, seventh].map(step => atOrAbove(root + step, Math.max(52, 46 + root))).sort((a, b) => a - b)]
+}
+
+export function progression(selection: Color[], question: Question) {
   const { full, base } = notes(selection, question)
-  if (!context) return [full]
+  const { cadence } = question
+  const target = { pitches: full, suffix: '7', target: true }
+  if (cadence === 'isolated') return [target]
+  const minor = isMinor(cadence)
   // Connect the guide tones by half step or common tone, independently of the bass.
   const [bass, ...guides] = base
   const third = guides.find(n => (n - bass) % 12 === 4)!
   const seventh = guides.find(n => n !== third)!
-  const ii = [atOrAbove(bass + 7, 36), third + 1, seventh, atOrAbove(bass + 2, 60)]
-  const tonicBass = atOrAbove(bass + 5, 36)
-  // G♭7 → C♭maj7 would otherwise put the tonic third just above B2.
-  const tonicThird = seventh - 1
-  const tonic = [tonicBass, third, tonicThird < tonicBass + 10 ? tonicThird + 12 : tonicThird, atOrAbove(bass, 60)]
-  return [ii.sort((a, b) => a - b), full, tonic.sort((a, b) => a - b)]
+  const ii = [atOrAbove(bass + 7, 36), third + 1, seventh, atOrAbove(bass + (minor ? 1 : 2), 60)]
+  const arrival = atOrAbove(bass + 5, 36)
+  const upper = [third - (minor || cadence === 'V' ? 1 : 0), seventh - (minor ? 2 : 1), atOrAbove(bass, 60)]
+  const destination = [arrival, ...upper.map(n => n < Math.max(52, arrival + 10) ? n + 12 : n)]
+  const local = [
+    { pitches: ii.sort((a, b) => a - b), suffix: minor ? 'ø7' : 'm7', target: false },
+    target,
+    { pitches: destination.sort((a, b) => a - b), suffix: minor ? 'm7' : cadence === 'V' ? '7' : 'maj7', target: false },
+  ]
+  if (!isSecondary(cadence)) return local
+
+  const home = homeKey(question)
+  const tonic = { pitches: backing(home, 4, 11), suffix: 'maj7', target: false }
+  const chords = [tonic, ...local]
+  // Complete the home cadence without duplicating a ii or V we just landed on.
+  if (cadence !== 'ii' && cadence !== 'V') chords.push({ pitches: backing((home + 2) % 12, 3, 10), suffix: 'm7', target: false })
+  if (cadence !== 'V') chords.push({ pitches: backing((home + 7) % 12, 4, 10), suffix: '7', target: false })
+  return [...chords, tonic]
+}
+
+export function phrase(selection: Color[], question: Question) {
+  return progression(selection, question).map(chord => chord.pitches)
 }
 
 export function grade(answer: Color[], guess: Color[]) {

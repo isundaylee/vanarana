@@ -85,7 +85,7 @@
 .dominant .ear-player { margin: 16px 0; flex-wrap: wrap; }
 .dominant .ear-answer[aria-pressed=true] { border-color: var(--green); background: var(--green-soft); }
 .dominant button:disabled { opacity: .6; }
-.dc-fields { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; }
+.dc-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .dc-fields label, .dc-options { font-size: 13px; color: var(--muted); }
 .dc-fields select, .dc-actions button { width: 100%; margin-top: 5px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 6px; color: var(--green); font-size: 14px; }
 .dc-options { margin: 6px 0; border-bottom: 1px solid var(--line); }
@@ -120,3 +120,7 @@
 .dc-cue { padding-inline: 6px; }
 .dc-cue strong { font: 20px Georgia, serif; }
 .dc-tools a, .dc-tools button { font-size: 13px; color: var(--green); }
+.dc-context { margin-top: 6px; }
+.dc-context select { display: block; width: 100%; min-height: 44px; margin-top: 5px; color: var(--green); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
+.dc-progression span { display: inline-block; white-space: pre; }
+.dc-progression strong { color: var(--green); background: var(--green-soft); padding: 2px 4px; border-radius: 4px; }

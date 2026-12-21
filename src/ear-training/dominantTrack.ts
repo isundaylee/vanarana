@@ -1,5 +1,5 @@
 import { samples } from '../data/samples'
-import { phrase, questions, type Color, type Settings } from './dominantVoicings'
+import { phrase, questions, type Cadence, type Color, type Settings } from './dominantVoicings'
 
 const rate = 22050
 const piano = Object.keys(samples).filter(key => key.startsWith('0:')).map(key => Number(key.slice(2)))
@@ -43,12 +43,12 @@ function renderChord(notes: number[], seconds: number, bank: Map<number, Int16Ar
   return output
 }
 
-export type Cue = { start: number; reveal: number; root: number; answer: Color[] }
+export type Cue = { start: number; reveal: number; root: number; cadence: Cadence; answer: Color[] }
 
 // Bake the gaps and speech into the audio itself. A locked phone can suspend page timers.
 export async function buildTrack(settings: Settings, signal: AbortSignal) {
   const items = Array.from({ length: 15 }, () => questions(settings)).flat().map(q => ({
-    ...q, chords: phrase(q.answer, q, settings.context),
+    ...q, chords: phrase(q.answer, q),
     words: q.answer.length ? q.answer.map(c => names[c]) : ['plain'],
   }))
   const pitches = new Set(items.flatMap(q => q.chords.flat().map(nearest)))
@@ -74,7 +74,7 @@ export async function buildTrack(settings: Settings, signal: AbortSignal) {
     const start = frames / rate
     item.chords.forEach((chord, i) => append(renderChord(chord, i === item.chords.length - 1 ? 1.4 : 0.9, bank)))
     append(silence)
-    cues.push({ start, reveal: frames / rate, root: item.root, answer: item.answer })
+    cues.push({ start, reveal: frames / rate, root: item.root, cadence: item.cadence, answer: item.answer })
     item.words.forEach((word, i) => {
       if (i) append(betweenWords)
       append(voice.get(word)!)
