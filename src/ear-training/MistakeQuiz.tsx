@@ -126,8 +126,10 @@ function Prompt({ question, mode, onGrade, onNext, last }: {
       {clip && <label className="ear-shuffle"><input type="checkbox" checked={loop} onChange={e => { stop(); setLoop(e.target.checked) }} />Loop on play · { (clip.target - clip.start).toFixed(1) }s lead-in</label>}
     </div>
     {error && <p className="ear-error" role="alert">{error}</p>}
-    <div className="ear-answers">{options.map((choice, i) =>
-      <button key={i} className={'ear-answer ' + (!answer ? '' : choice === target ? 'correct' : 'wrong')}
+    <div className="ear-answers">{options.map((choice, i) => {
+      const selected = choice === answer
+      const result = !answer ? '' : choice === target ? 'correct' : selected ? 'wrong' : ''
+      return <button key={i} className={'ear-answer ' + result}
         disabled={!heard || loading} onClick={() => {
           if (answer) return void play(choice)
           stop()
@@ -135,14 +137,17 @@ function Prompt({ question, mode, onGrade, onNext, last }: {
           onGrade(choice === target)
         }}>
         <strong>{degrees(choice)}</strong>
-        <span>{chordLabel(choice, 'letters', key)} {answer && (choice === target ? '✓ ▶' : '✗ ▶')}</span>
+        <span>
+          {selected && 'Your answer · '}{chordLabel(choice, 'letters', key)}
+          {answer && (result === 'correct' ? ' ✓ ▶' : result === 'wrong' ? ' ✗ ▶' : ' ▶')}
+        </span>
       </button>
-    )}</div>
+    })}</div>
     {answer ? <>
       <div role="status" className={'ear-feedback' + (answer === target ? '' : ' missed')}>
         <h3>{answer === target ? 'Correct' : 'Answer · ' + degrees(target)}</h3>
         <p>{cue(question)} Tap either chord to compare on piano, then replay.</p>
-        <p>{!clip && item.name + ' · Bar ' + item.bar + ' · '}Your entry {degrees(item.entry)} · Reference {degrees(item.reference)}</p>
+        <p>{!clip && item.name + ' · Bar ' + item.bar + ' · '}Earlier transcription {degrees(item.entry)} · Reference {degrees(item.reference)}</p>
       </div>
       <button className="ear-primary" onClick={onNext}>{last ? 'See results' : 'Next question'}</button>
     </> : error && <button className="ear-text-button" onClick={onNext}>Skip without scoring</button>}

@@ -307,7 +307,8 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
   }
 })
 
-test('My Mistakes reads the library and scores piano comparisons only once in browser storage', async () => {
+test('My Mistakes reads the library and scores piano comparisons only once in browser storage', async t => {
+  t.mock.method(Math, 'random', () => 0.75) // Reference is the second option and target.
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/my-mistakes' })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -328,8 +329,16 @@ test('My Mistakes reads the library and scores piano comparisons only once in br
     await click('.ear-play')
     await click('.ear-answer')
     await click('.ear-answer:last-child')
-    assert.match(document.querySelector('.ear-feedback').textContent, /Your entry 4 · Reference 2m7/)
+    assert.match(document.querySelector('.ear-feedback').textContent, /Earlier transcription 4 · Reference 2m7/)
     assert.equal(JSON.parse(window.localStorage.getItem('vanarana.mistakes.v1'))['Piano2 ↔ 4'].attempts, 1)
+    assert.match(document.querySelector('.ear-answer.wrong').textContent, /Your answer.*✗/)
+    assert.match(document.querySelector('.ear-answer.correct').textContent, /✓/)
+    await click('.ear-primary')
+    await click('.ear-play')
+    await click('.ear-answer:last-child')
+    assert.match(document.querySelector('.ear-answer.correct').textContent, /Your answer.*✓/)
+    assert.equal(document.querySelector('.ear-answer.wrong'), null)
+    assert.doesNotMatch(document.querySelector('.ear-answers').textContent, /✗/)
     assert.deepEqual(audio.fetches.filter(f => f.url === '/api/transcriptions').map(f => f.init.method ?? 'GET'), ['GET'])
   } finally {
     await act(async () => root.unmount())
