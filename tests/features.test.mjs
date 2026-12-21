@@ -322,6 +322,8 @@ test('My Mistakes reads the library and scores piano comparisons only once in br
   const click = async selector => act(async () => document.querySelector(selector).click())
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
+    const activeMode = () => document.querySelector('.mistake-modes [aria-pressed=true]').textContent
+    assert.equal(activeMode(), 'Piano')
     assert.equal(document.querySelector('.mistake-list strong').textContent, '2 ↔ 4')
     await click('.ear-primary')
     assert.ok(document.querySelector('.ear-answer').disabled)
@@ -340,6 +342,11 @@ test('My Mistakes reads the library and scores piano comparisons only once in br
     assert.equal(document.querySelector('.ear-answer.wrong'), null)
     assert.doesNotMatch(document.querySelector('.ear-answers').textContent, /✗/)
     assert.deepEqual(audio.fetches.filter(f => f.url === '/api/transcriptions').map(f => f.init.method ?? 'GET'), ['GET'])
+    chart.timing = { version: 1, title: 'Example', duration: 4, end: 3, bars: [{id: 'one', start: 1}] }
+    await act(async () => root.render(React.createElement(FeatureApp, {key: 'timed'})))
+    assert.equal(activeMode(), 'Recordings')
+    await click('.mistake-modes button:first-child')
+    assert.equal(activeMode(), 'Piano')
   } finally {
     await act(async () => root.unmount())
     audio.restore()
