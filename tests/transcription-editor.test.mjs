@@ -1427,24 +1427,28 @@ test('opening and inherited time signatures can be changed, reset and removed wi
   const song = createChart('Waltz')
   song.bars[0].chords = parseBarText('3/4')
   const editor = await mountAutoGrowthEditor([song])
-  const { byLabel, click, saved, window } = editor
-  const setMeter = value => act(async () => {
-    const field = byLabel('Time signature')
-    field.value = value
-    field.dispatchEvent(new window.Event('change', { bubbles: true }))
-  })
+  const { byLabel, click, saved, enter } = editor
   try {
     await click(byLabel('Select bar 1'))
-    await setMeter('3/4')
+    assert.equal(byLabel('Time signature'), null)
+    await enter('T=3/4')
     await click(byLabel('Select bar 2'))
-    assert.match(byLabel('Time signature').selectedOptions[0].textContent, /3\/4/)
-    await setMeter('6/8')
+    await enter('^ 1=Eb T=6/8 3/4')
     await click(byLabel('Select bar 4'))
-    await setMeter('3/4')
+    await enter('T=3/4')
     await editor.reload()
     assert.deepEqual(Array.from(document.querySelectorAll('.tx-meter-change'), el => el.textContent), ['3/4', '6/8', '3/4'])
+    await click(byLabel('Select bar 1'))
+    assert.equal(byLabel('Bar chord text').value, 'T=3/4 3/4')
     await click(byLabel('Select bar 2'))
-    await setMeter('')
+    assert.equal(byLabel('Bar chord text').value, '^ T=6/8 1=Eb 3/4')
+    for (const input of ['T=3/', 'T=4/3', 'T=6/8 T=4/4']) {
+      await enter(input)
+      assert.equal(byLabel('Bar chord text').getAttribute('aria-invalid'), 'true')
+      assert.equal(saved()[0].bars[1].timeSignature, '6/8')
+    }
+    await enter('^ 1=Eb 3/4')
+    assert.equal(saved()[0].bars[1].keyOffset, 3)
     assert.equal(saved()[0].bars[1].timeSignature, undefined)
     assert.equal(saved()[0].timeSignature, '3/4')
     assert.deepEqual(saved()[0].bars[0].chords, song.bars[0].chords)

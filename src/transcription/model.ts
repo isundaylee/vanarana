@@ -79,7 +79,7 @@ export function barKeys(bars: readonly Bar[], tonic: number): number[] {
 }
 
 export const DEFAULT_METER = '4/4'
-export const METERS = [4, 8, 2, 16].flatMap(unit =>
+const METERS = [4, 8, 2, 16].flatMap(unit =>
   Array.from({ length: 16 }, (_, i) => `${i + 1}/${unit}`))
 
 function meter(value: unknown, label: string) {
@@ -235,11 +235,22 @@ export function parseBarPrefix(input: string) {
   let text = input.trimStart()
   const newRow = text.startsWith('^')
   if (newRow) text = text.slice(1)
-  if (!text.includes('=')) return { newRow, key: undefined, chords: text }
-  const match = /^\s*1\s*=\s*([A-Ga-g])([b#♭♯]?)(?=\s|$)/u.exec(text)
-  if (!match) throw new Error('Start the bar with a key such as 1=Eb or 1=F#, then enter chords separated by spaces.')
-  const degree = LETTERS.indexOf(match[1].toUpperCase()) + 1
-  return { newRow, key: parseDegree(match[2], String(degree)), chords: text.slice(match[0].length) }
+  let key: number | undefined
+  let timeSignature: string | undefined
+  while (text.includes('=')) {
+    const tonic = /^\s*1\s*=\s*([A-Ga-g])([b#♭♯]?)(?=\s|$)/u.exec(text)
+    const time = /^\s*T\s*=\s*(\d+\/\d+)(?=\s|$)/i.exec(text)
+    if (tonic && key === undefined) {
+      key = parseDegree(tonic[2], String(LETTERS.indexOf(tonic[1].toUpperCase()) + 1))
+      text = text.slice(tonic[0].length)
+    } else if (time && timeSignature === undefined) {
+      timeSignature = meter(time[1], 'Bar')
+      text = text.slice(time[0].length)
+    } else {
+      throw new Error('Use one key such as 1=Eb and one time signature such as T=3/4 at most, before the chords.')
+    }
+  }
+  return { newRow, key, timeSignature, chords: text }
 }
 
 export function originalChords(text: string) {

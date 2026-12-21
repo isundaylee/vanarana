@@ -100,7 +100,6 @@
 .transcription .tx-settings .tx-chart-actions > button { width: auto; padding-inline: 10px; font-size: 14px; white-space: nowrap; }
 .tx-bar-markers { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 6px; color: var(--green); font-size: 12px; }
 .tx-meter-change { color: var(--muted); font-variant-numeric: tabular-nums; }
-.transcription select.tx-meter { width: 6.5em; height: 32px; min-height: 32px; padding: 0 4px; font-size: 13px; }
 
 .tx-playback { display: flex; gap: 6px; align-items: center; }
 .transcription .tx-playback button, .transcription .tx-settings .tx-playback button {

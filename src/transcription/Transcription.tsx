@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
-import { chartVersions, playbackVersion, barKeys, barMeters, changeMeter, METERS, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BAR_NOTE, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
+import { chartVersions, playbackVersion, barKeys, barMeters, changeMeter, KEYS, QUALITIES, DEFAULT_BPM, MIN_BPM, MAX_BPM, MAX_BAR_NOTE, MAX_BARS_PER_CHART, createChart, copyChart, makeId, degreeName, noteName, chordLabel, chordMidi, parseCharts, serializeCharts, parseBarPrefix, parseBarText, barText, type Chart, type Bar, type Chord, type Quality } from './model'
 import { ChordPlayer } from './player'
 import { ChartSequencer, type SequenceState } from './sequencer'
 import type { Conflict, Choice } from './merge'
@@ -189,7 +189,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     if (!element) return
     element.focus({ preventScroll: true })
     // Replacing chords on entry should preserve the section's row break.
-    element.setSelectionRange(element.value.startsWith('^ ') ? 2 : 0, element.value.length)
+    const prefix = /^(?:\^ )?(?:T=\d+\/\d+ )?/.exec(element.value)![0]
+    element.setSelectionRange(prefix.length, element.value.length)
     if (scrollOnTab.current) {
       scrollOnTab.current = false
       element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
@@ -215,6 +216,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const meters = barMeters(visibleBars, chart?.timeSignature)
   const keys = barKeys(visibleBars, key)
   const selectedIndex = bar ? visibleBars.indexOf(bar) : -1
+  const explicitMeter = bar?.timeSignature ?? (selectedIndex === 0 ? chart?.timeSignature : undefined)
   const startIndex = cue?.index ?? selectedIndex
   const startPosition = cue?.seconds ?? chart?.timing?.bars[startIndex]?.start ?? 0
   const auditionKey = keys[Math.max(0, selectedIndex)] ?? key
@@ -363,7 +365,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     catch (error) { setMessage(error instanceof Error ? error.message : 'This change exceeds the chart limits.'); return false }
   }
   const update = (fn: (current: Chart) => Chart) => commitCharts(charts.map(item => item.id === chartId ? fn(item) : item))
-  const updateBar = (fn: (current: Bar) => Bar, openingKey?: number) => {
+  const updateBar = (fn: (current: Bar) => Bar, openingKey?: number, signature = explicitMeter) => {
+    const meterChanged = (signature || undefined) !== explicitMeter
     const edited = charts.map(current => {
       if (current.id !== chartId) return current
       const sourceKey = openingKey ?? current.sourceKey
@@ -375,9 +378,10 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       })
       if (!bars.length && selectedBar === emptyBarId) {
         const first = fn({ id: emptyBarId, chords: [] })
-        if (first.chords.length || first.note || first.newRow || openingKey !== undefined) bars.push(first)
+        if (first.chords.length || first.note || first.newRow || openingKey !== undefined || signature) bars.push(first)
       }
-      return trimTrailingBars({ ...current, sourceKey, bars }, selectedBar)
+      const next = { ...current, sourceKey, bars }
+      return trimTrailingBars(meterChanged ? changeMeter(next, selectedIndex, signature || undefined) : next, selectedBar)
     })
     const current = edited.find(item => item.id === chartId)
     const last = current?.bars.at(-1)
@@ -389,14 +393,14 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         try {
           // Check the whole backup too, so auto-growth never rejects an otherwise valid edit.
           serializeCharts(expanded)
-          return commitCharts(expanded, true)
+          return commitCharts(expanded, !meterChanged)
         } catch { /* Save the entered chord even if eight more bars cannot fit. */ }
       }
-      const saved = commitCharts(edited, true)
+      const saved = commitCharts(edited, !meterChanged)
       if (saved) setMessage('Bar updated. Eight more bars would exceed the chart or backup size limit.')
       return saved
     }
-    return commitCharts(edited, true)
+    return commitCharts(edited, !meterChanged)
   }
   const clearDraftWarning = () => setMessage(previous => previous === DRAFT_WARNING ? '' : previous)
   const clearDraft = () => { setDraft(null); setDraftError(''); clearDraftWarning() }
@@ -446,7 +450,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         setEditing(false)
         clearDraft()
       } else if (barText(selected) !== barText(bar) || selected.newRow !== bar.newRow ||
-                 selected.keyOffset !== bar.keyOffset) {
+                 selected.keyOffset !== bar.keyOffset || selected.timeSignature !== bar.timeSignature ||
+                 (selectedIndex === 0 && revised.timeSignature !== chart?.timeSignature)) {
         priorChords.current = selected.chords
         clearDraft()
       }
@@ -490,17 +495,18 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const editBarText = (text: string) => {
     setDraft(text)
     try {
-      const { newRow, key: marker, chords } = parseBarPrefix(text)
+      const { newRow, key: marker, timeSignature, chords } = parseBarPrefix(text)
       // A bare prefix is a command. Typing its initial "1" may already have
       // replaced the selected chord text, so use the pre-edit chords.
-      const entries = (newRow || marker !== undefined) && !chords.trim() ? priorChords.current : parseBarText(chords, !!chart?.timing)
+      const prefixOnly = (newRow || marker !== undefined || !!timeSignature) && !chords.trim()
+      const entries = prefixOnly ? priorChords.current : parseBarText(chords, !!chart?.timing)
       const opening = selectedIndex === 0
       const saved = updateBar(current => {
-        const next = { ...current, chords: entries, newRow: newRow || undefined }
+        const next = { ...current, chords: entries, newRow: newRow || (prefixOnly && timeSignature ? current.newRow : undefined) }
         if (marker !== undefined && !opening) next.keyOffset = (marker - chart!.sourceKey + 12) % 12
-        else if (!opening || marker !== undefined) delete next.keyOffset
+        else if (marker !== undefined || (!opening && !(prefixOnly && timeSignature))) delete next.keyOffset
         return next
-      }, opening ? marker : undefined)
+      }, opening ? marker : undefined, timeSignature ?? (prefixOnly && marker !== undefined ? explicitMeter : ''))
       if (!saved) throw new Error('This edit exceeds the chart limits. Shorten it before saving.')
       setDraftError(''); clearDraftWarning()
     } catch (error) { setDraftError(error instanceof Error ? error.message : 'Check the chord text.') }
@@ -742,16 +748,6 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
         <div className="tx-chart-info">
           <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}{bar?.repeatOf && ` · Repeat of bar ${bar.repeatOf}`}</span>
           {bar && <>
-            <select className="tx-meter" aria-label="Time signature" disabled={!!draftError}
-              title={selectedIndex === 0 ? 'Opening time signature' : `Time signature from bar ${selectedIndex + 1} until the next change`}
-              value={selectedIndex === 0 ? meters[0].signature : bar.timeSignature ?? ''}
-              onChange={event => {
-                const signature = event.currentTarget.value || undefined
-                update(current => changeMeter(current.bars.length ? current : { ...current, bars: visibleBars }, selectedIndex, signature))
-              }}>
-              {selectedIndex > 0 && <option value="">↳ {meters[selectedIndex - 1].signature} (inherit)</option>}
-              {METERS.map(signature => <option key={signature}>{signature}</option>)}
-            </select>
             <button className="tx-toggle" popoverTarget="tx-bar-note">{bar.note ? 'Edit note' : selectedReviews || (showCorrections && bar.referenceNote) ? 'Notes' : 'Add note'}</button>
             <div key={bar.id} id="tx-bar-note" popover="auto">
               {selectedReviews?.map(text => <p key={text} className="tx-reviewed-note">{text}</p>)}
@@ -771,7 +767,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           </>}
           {chart.timing && saveStatus}
           {explicitEdit && <button className="tx-edit-chart"
-            title={editing ? 'Finish editing' : 'Double-click a bar to edit chords. Prefix with ^ for a new row or 1=Eb for a key change.'}
+            title={editing ? 'Finish editing' : 'Double-click a bar to edit chords. Prefix with ^ for a new row, T=3/4 for meter or 1=Eb for key.'}
             onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
             {editing ? 'Done' : 'Edit bar'}
           </button>}
@@ -786,8 +782,8 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               {renderEntries(item, index, true)}
               {grade && <span role="status" className="tx-sr-only">{gradeLabel(grade)}</span>}
               <textarea ref={focusEditor} data-grade={grade} aria-label="Bar chord text" aria-describedby={`tx-inline-help${draftError ? ' tx-text-error' : ''}`} aria-invalid={Boolean(draftError)}
-                value={draft ?? (item.newRow ? '^ ' : '') + (item.keyOffset === undefined ? '' : `1=${KEYS[(chart.sourceKey + item.keyOffset) % 12]} `) + barText(item)} onInput={event => editBarText(event.currentTarget.value)} rows={1} maxLength={4096} spellCheck={false} autoCapitalize="off" autoCorrect="off"
-                placeholder="1 . 5/7 6m" onKeyDown={event => {
+                value={draft ?? (item.newRow ? '^ ' : '') + (explicitMeter ? `T=${explicitMeter} ` : '') + (item.keyOffset === undefined ? '' : `1=${KEYS[(chart.sourceKey + item.keyOffset) % 12]} `) + barText(item)} onInput={event => editBarText(event.currentTarget.value)} rows={1} maxLength={4096} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+                placeholder="T=3/4 1 . 5/7" onKeyDown={event => {
                   if (event.nativeEvent.isComposing) return
                   if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
                     const next = visibleBars[index + (event.shiftKey ? -1 : 1)]
@@ -810,7 +806,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               {previewNote(item)}
               {renderEntries(item, index)}
             </button>)}</div>
-        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with ^ for a new row, then optionally 1=Eb to change key. A dot holds the previous chord. Use ? for an unknown chord. Tab moves forward, Shift+Tab moves back. Enter to finish.</p>
+        <p id="tx-inline-help" className="tx-sr-only">Edit in scale degrees. Start with ^ for a new row, then optionally T=3/4 to change meter and 1=Eb to change key. A dot holds the previous chord. Use ? for an unknown chord. Tab moves forward, Shift+Tab moves back. Enter to finish.</p>
         {draftError && <p id="tx-text-error" className="tx-text-error" role="alert">{draftError} Last valid bar unchanged.<button onClick={clearDraft}>Discard unfinished edit</button></p>}
       </section>
     </> : <div className="tx-welcome"><h2>Start with a song title</h2><p>Create a transcription above, or audition chords below.</p></div>}
