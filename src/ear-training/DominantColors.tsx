@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChordPlayer } from '../transcription/player'
 import { KEYS, noteName } from '../transcription/model'
 import { shuffled } from './shuffle'
-import { colors, grade, lessons, notes, phrase, questions, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
+import { colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
 
 const defaults: Settings = { pool: ['9'], plain: true, combine: false, root: 0, randomRoot: false, vary: false, context: false }
 const modes = ['Explore', 'Practice'] as const
@@ -178,7 +178,7 @@ function Session({ settings, mode, selection, setSelection }: {
         <button disabled={loading || !extra.length} onClick={() => play([], 'layer')}>Add & remove</button>
       </div>
       {single && landing !== null && <button className="ear-text-button" disabled={loading}
-        onClick={() => play([extra, [base[0] + 12 + landing]])}>
+        onClick={() => play([extra, [resolution(single, extra[0])]])}>
         ▶ Hear {pitchName(extra[0])} resolve to {noteName(landing, root)}
       </button>}
       {vary && <button className="ear-text-button" disabled={loading} onClick={() => {

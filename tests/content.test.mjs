@@ -1,4 +1,4 @@
-import { colors, grade, lessons, notes, phrase, questions, toggle, tones } from '../src/ear-training/dominantVoicings.ts'
+import { colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones } from '../src/ear-training/dominantVoicings.ts'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import test from 'node:test'
@@ -62,6 +62,28 @@ test('dominant comparisons retain guide tones and cadence across roots and voici
       })
     }
     assert.equal(variants.size, 4)
+  }
+})
+
+test('dominant lessons separate the bass, expose the color and resolve in the same register', () => {
+  assert.deepEqual(notes(['♭9'], { root: 7, voicing: 0 }).full, [43, 53, 59, 68])
+  for (let root = 0; root < 12; root++) {
+    for (let voicing = 0; voicing < 4; voicing++) {
+      const q = { root, voicing }
+      const { base, extra } = notes(colors, q)
+      assert.equal(base[0], 36 + root)
+      assert.ok(extra.every(n => n >= 60 && n <= 74))
+      assert.deepEqual(extra.map((pitch, i) => resolution(colors[i], pitch) - pitch), [-1, -2, 1, 1, -1, 1])
+      assert.equal(extra[2] - extra[0], 2)
+      assert.equal(extra[5] - extra[4], 1)
+      if (voicing === 0) assert.ok(Math.min(...extra) > base[2])
+      if (voicing === 3) assert.ok(Math.min(...extra) < base[2])
+      for (const chord of phrase(['♭9', '♯11', '13'], q, true)) {
+        assert.ok(chord[0] >= 36 && chord[0] <= 47)
+        assert.ok(chord[1] - chord[0] >= 10, chord.join(', '))
+        assert.ok(chord.slice(1).every(n => n >= 52 && n <= 76))
+      }
+    }
   }
 })
 

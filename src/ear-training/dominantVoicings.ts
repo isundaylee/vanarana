@@ -57,21 +57,47 @@ export function questions(settings: Settings): Question[] {
   }))
 }
 
-// Keep the guide tones fixed when comparing colors. Higher shells bury the extensions.
-const shells = [[0, 4, 10], [0, 10, 16], [0, 4, 22], [0, 16, 22]]
+// Place a pitch class in the octave starting at floor.
+function atOrAbove(pitch: number, floor: number) {
+  return floor + ((pitch - floor) % 12 + 12) % 12
+}
+
 export function notes(selection: Color[], { root, voicing }: Question) {
-  const bass = 48 + (root >= 6 ? root - 12 : root)
-  const base = shells[voicing].map(n => bass + n)
-  const extra = selection.map(c => bass + 12 + tones[c].step)
+  const bass = 36 + root
+  // Invert the tritone around middle C. The lower voice is E3–A3,
+  // leaving at least a minor seventh between it and the bass.
+  const low = 52 + root % 6
+  const high = low + 6
+  const shells = [[low, high], [high, low + 12], [low, high + 12], [low + 12, high + 12]]
+  const base = [bass, ...shells[voicing]]
+  // Teach the color on top. In varied shapes it can sit between or below the guides.
+  const floor = voicing === 0 ? Math.max(60, high + 1) : 60
+  const extra = selection.map(c => {
+    const { step, family } = tones[c]
+    // Keep neighboring alterations in the same register for direct comparison.
+    const first = family === 9 ? 1 : family === 13 ? 8 : 6
+    return atOrAbove(root + first, floor) + (step - first)
+  })
   return { base, extra, full: [...base, ...extra].sort((a, b) => a - b) }
+}
+
+export function resolution(color: Color, pitch: number) {
+  return pitch + tones[color].landing - tones[color].step
 }
 
 export function phrase(selection: Color[], question: Question, context: boolean) {
   const { full, base } = notes(selection, question)
   if (!context) return [full]
-  // For C7, approach from Gm7 and resolve to Fmaj7.
-  const transpose = (chord: number[]) => chord.map(n => base[0] + n)
-  return [transpose([-5, 5, 10, 14]), full, transpose([5, 9, 12, 16])]
+  // Connect the guide tones by half step or common tone, independently of the bass.
+  const [bass, ...guides] = base
+  const third = guides.find(n => (n - bass) % 12 === 4)!
+  const seventh = guides.find(n => n !== third)!
+  const ii = [atOrAbove(bass + 7, 36), third + 1, seventh, atOrAbove(bass + 2, 60)]
+  const tonicBass = atOrAbove(bass + 5, 36)
+  // G♭7 → C♭maj7 would otherwise put the tonic third just above B2.
+  const tonicThird = seventh - 1
+  const tonic = [tonicBass, third, tonicThird < tonicBass + 10 ? tonicThird + 12 : tonicThird, atOrAbove(bass, 60)]
+  return [ii.sort((a, b) => a - b), full, tonic.sort((a, b) => a - b)]
 }
 
 export function grade(answer: Color[], guess: Color[]) {
