@@ -61,9 +61,26 @@
 .mistake-list button[aria-pressed=true] { background: var(--green-soft); color: var(--green); }
 .mistake-list > * > :first-child, .mistake-list button:first-of-type { text-align: left; }
 .mistake-list button:hover { box-shadow: inset 3px 0 var(--green); }
-.mistake-quiz .ear-shuffle { margin: 0; }
-.mistake-quiz .ear-shuffle input { width: 18px; height: 18px; margin: 0; }
 .mistake-quiz .ear-player-row { flex-wrap: wrap; }
-.mistake-duration { display: grid; grid-template-columns: 52px 1fr 42px; gap: 10px; align-items: center; min-height: 42px; color: var(--green); font-size: 13px; }
-.mistake-duration span { text-align: right; font-variant-numeric: tabular-nums; }
-.mistake-duration input[type=range] { min-width: 0; margin: 0; cursor: pointer; }
+
+.clip-controls .ear-play { min-width: 76px; padding: 8px; }
+.clip-controls .ear-text-button { color: var(--green); padding-inline: 5px; }
+.clip-controls .ear-text-button[aria-pressed=true] { text-decoration: underline 2px; text-underline-offset: 5px; font-weight: 700; }
+.clip-timeline { --grip: 22px; color: var(--green); }
+.clip-labels { display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums; }
+.clip-track { height: 44px; margin: 0 var(--grip); position: relative; }
+.clip-track > div { position: absolute; top: 19px; height: 6px; }
+.clip-track::before { content: ""; position: absolute; inset: 19px 0; background: #c4d5ca; border-radius: 4px; }
+.clip-selection { background: #86ae99; }
+.clip-target { background: var(--green); min-width: 2px; }
+.clip-track .clip-progress { background: #fff9; height: 2px; top: 21px; }
+.clip-track .clip-cursor { top: 14px; height: 16px; width: 2px; background: #a65312; box-shadow: 0 0 0 1px white; transform: translateX(-50%); pointer-events: none; z-index: 1; }
+.clip-track .clip-seek { inset: 0; height: 100%; cursor: crosshair; }
+.clip-track .clip-seek:focus-visible { outline: 2px solid var(--ochre); }
+/* The thumb sits outside its boundary so both handles stay usable at zero padding. */
+.ear-player .clip-track input { appearance: none; position: absolute; top: 0; height: 44px; margin: 0; padding: 0; border: 0; background: transparent; pointer-events: none; touch-action: none;
+  --handle: linear-gradient(var(--green), var(--green)) var(--side) center / 6px 20px no-repeat; }
+.clip-left { --side: right; left: calc(-1 * var(--grip)); direction: rtl; }
+.clip-right { --side: left; right: calc(-1 * var(--grip)); }
+.clip-track input::-webkit-slider-thumb { appearance: none; width: var(--grip); height: 38px; background: var(--handle); border-radius: 6px; pointer-events: auto; cursor: ew-resize; touch-action: none; }
+.clip-track input::-moz-range-thumb { width: var(--grip); height: 38px; background: var(--handle); border: 0; border-radius: 6px; pointer-events: auto; cursor: ew-resize; }

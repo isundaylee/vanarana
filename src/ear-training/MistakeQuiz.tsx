@@ -3,6 +3,7 @@ import { loadLibrary } from '../transcription/library'
 import { chordLabel, KEYS, noteName, type Chord } from '../transcription/model'
 import { ChordPlayer } from '../transcription/player'
 import { cadence, clipWindow, defaultContext, makeRound, mistakes, rankedPairs, voicing, type History, type Mistake, type Mode, type Question } from './mistakes'
+import ClipTimeline from './ClipTimeline'
 import { shuffledStudies } from './round'
 
 const storageKey = 'vanarana.mistakes.v1'
@@ -36,12 +37,12 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
   const [heard, setHeard] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [phase, setPhase] = useState('')
+  const [position, setPosition] = useState<number>()
   const [loop, setLoop] = useState(false)
   const piano = useRef<ChordPlayer | null>(null)
   const context = useRef<AudioContext | null>(null)
   const recording = useRef<AudioBuffer | null>(null)
-  const source = useRef<AudioBufferSourceNode | null>(null)
+  const source = useRef<{ node: AudioBufferSourceNode; origin: number } | null>(null)
   const request = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -49,7 +50,7 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
     return () => {
       request.current?.abort()
       piano.current?.dispose()
-      source.current?.stop()
+      source.current?.node.stop()
       source.current = null
       if (context.current) void context.current.close()
     }
@@ -57,14 +58,71 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
 
   function stop() {
     request.current?.abort()
-    source.current?.stop()
+    source.current?.node.stop()
     source.current = null
     piano.current?.stop()
     setLoading(false)
-    setPhase('')
+    setPosition(undefined)
   }
 
-  async function play(compare?: Chord) {
+  function playRecording(ctx: AudioContext, buffer: AudioBuffer, bounds: ReturnType<typeof clipWindow>,
+    offset: number, repeat: boolean) {
+    const node = ctx.createBufferSource()
+    node.buffer = buffer
+    node.loopStart = bounds.start
+    node.loopEnd = Math.min(bounds.stop, buffer.duration)
+    if (node.loopEnd <= bounds.target) throw Error()
+    node.loop = repeat
+    node.connect(ctx.destination)
+    const now = ctx.currentTime
+    const active = { node, origin: now - offset }
+    source.current?.node.stop()
+    source.current = active
+    node.start(now, offset)
+    if (!repeat) node.stop(active.origin + node.loopEnd)
+    node.onended = () => {
+      if (source.current === active) {
+        source.current = null
+        setPosition(undefined)
+      }
+    }
+    function tick() {
+      if (source.current !== active) return
+      const elapsed = ctx.currentTime - active.origin
+      const length = node.loopEnd - node.loopStart
+      if (node.loop && elapsed >= node.loopEnd) {
+        active.origin += Math.floor((elapsed - node.loopStart) / length) * length
+      }
+      setPosition(Math.min(node.loopEnd, ctx.currentTime - active.origin))
+      requestAnimationFrame(tick)
+    }
+    tick()
+  }
+
+  function adjust(next: typeof defaultContext, repeat = loop) {
+    setPadding(next)
+    setLoop(repeat)
+    const active = source.current
+    const ctx = context.current
+    if (!active || !ctx || !item.clip || !recording.current) return
+    const bounds = clipWindow(item.clip, next)
+    const { node } = active
+    const now = ctx.currentTime - active.origin
+    const time = node.loop ? node.loopStart + (now - node.loopStart) % (node.loopEnd - node.loopStart) : now
+    const end = Math.min(bounds.stop, recording.current.duration)
+    if (time >= end && !repeat) return stop()
+    if (time < bounds.start || time >= end || repeat !== node.loop) {
+      playRecording(ctx, recording.current, bounds, time >= end ? bounds.start : Math.max(time, bounds.start), repeat)
+      return
+    }
+    // Update the playing source in place. A later stop() replaces the scheduled end.
+    active.origin = ctx.currentTime - time
+    node.loopStart = bounds.start
+    node.loopEnd = end
+    if (!repeat) node.stop(active.origin + end)
+  }
+
+  async function play(compare?: Chord, seek?: number) {
     stop()
     const controller = new AbortController()
     request.current = controller
@@ -81,28 +139,18 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
           recording.current = await ctx.decodeAudioData(await response.arrayBuffer())
         }
         if (signal.aborted) return
-        const node = ctx.createBufferSource()
-        node.buffer = recording.current
-        const end = Math.min(clip.stop, node.buffer.duration)
-        if (end <= clip.target) throw Error()
-        node.connect(ctx.destination)
-        node.loopStart = clip.start
-        node.loopEnd = end
-        node.loop = loop
-        source.current = node
-        const start = ctx.currentTime
-        if (loop) node.start(start, clip.start)
-        else node.start(start, clip.start, end - clip.start)
-        node.onended = () => {
-          if (source.current === node) { source.current = null; setPhase('') }
+        let bounds = clip
+        if (seek !== undefined && item.clip && (seek < clip.start || seek > clip.stop)) {
+          // Seeking into the margins extends the selection to include the new position.
+          const next = seek < clip.start
+            ? { ...padding, leadIn: Math.min(10, Math.ceil((clip.target - seek) * 10) / 10) }
+            : { ...padding, release: Math.min(10, Math.ceil((seek - clip.end) * 10) / 10 + .5) }
+          setPadding(next)
+          bounds = clipWindow(item.clip, next)
         }
-        function tick() {
-          if (signal.aborted || source.current !== node || !clip) return
-          const t = clip.start + (ctx.currentTime - start) % (end - clip.start)
-          setPhase(t < clip.target ? 'Lead-in' : t < clip.end ? '● Target chord' : 'Release')
-          requestAnimationFrame(tick)
-        }
-        tick()
+        const end = Math.min(bounds.stop, recording.current.duration)
+        const offset = Math.max(bounds.start, Math.min(seek ?? bounds.start, end - .05))
+        playRecording(ctx, recording.current, bounds, offset, loop)
       } else {
         const notes = voicing(compare ?? target, key, floor)
         if (compare) await piano.current!.play(notes)
@@ -121,26 +169,23 @@ function Prompt({ question, mode, padding, setPadding, onGrade, onNext, last }: 
     {!clip && <p>IV → V7 → I sets the key. Identify the fourth chord.</p>}
     {clip && <p>{item.name} · Bar {item.bar}, slot {item.slot} · {clip.target.toFixed(2)}s</p>}
     <div className="ear-player">
-      <div className="ear-player-row">
-        <button className="ear-play" disabled={loading} onClick={() => play()}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
-        <span>1 = {KEYS[key]} · {phase || (clip ? 'Original' : 'Piano')}</span>
-        <button className="ear-text-button" onClick={stop}>Stop</button>
-      </div>
-      {clip && <>
-        {(['leadIn', 'release'] as const).map(field => (
-          <label className="mistake-duration" key={field}>
-            {field === 'leadIn' ? 'Lead-in' : 'Release'}
-            <input type="range" min="0" max="10" step="0.1" value={padding[field]}
-              aria-valuetext={padding[field].toFixed(1) + ' seconds'}
-              onChange={e => { stop(); setPadding({ ...padding, [field]: e.target.valueAsNumber }) }} />
-            <span>{padding[field].toFixed(1)}s</span>
-          </label>
-        ))}
-        <div className="ear-player-row">
-          <label className="ear-shuffle"><input type="checkbox" checked={loop} onChange={e => { stop(); setLoop(e.target.checked) }} />Loop on play</label>
-          <button className="ear-text-button" onClick={() => { stop(); setPadding(defaultContext) }}>Reset timing</button>
+      {clip && item.clip ? <>
+        <div className="ear-player-row clip-controls">
+          <button className="ear-play" onClick={() => position !== undefined || loading ? stop() : play()}>
+            {loading ? 'Cancel' : position !== undefined ? 'Stop' : heard ? 'Replay' : 'Play'}
+          </button>
+          <span>1 = {KEYS[key]}</span>
+          <button className="ear-text-button" aria-pressed={loop} disabled={loading}
+            onClick={() => adjust(padding, !loop)}>Loop</button>
+          <button className="ear-text-button" disabled={loading} onClick={() => adjust(defaultContext)}>Reset</button>
         </div>
-      </>}
+        <ClipTimeline clip={clip} duration={item.clip.duration} padding={padding} position={position}
+          disabled={loading} change={adjust} seek={time => void play(undefined, time)} />
+      </> : <div className="ear-player-row">
+        <button className="ear-play" disabled={loading} onClick={() => play()}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
+        <span>1 = {KEYS[key]} · Piano</span>
+        <button className="ear-text-button" onClick={stop}>Stop</button>
+      </div>}
     </div>
     {error && <p className="ear-error" role="alert">{error}</p>}
     <div className="ear-answers">{options.map((choice, i) => {
