@@ -743,7 +743,13 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   })
   useLayoutEffect(() => {
     const target = grid.current
-    if (!target || !active || !reviewed) return
+    if (!target || !active) return
+    // Clearing rows between edits briefly collapses the chart and can clamp
+    // the page scroll position before the replacement heights are measured.
+    if (!reviewed) {
+      target.style.gridTemplateRows = ''
+      return
+    }
     const measure = () => {
       const width = target.getBoundingClientRect().width
       if (!width) return
@@ -762,7 +768,6 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       observer?.disconnect()
       window.removeEventListener('resize', measure)
       document.fonts?.removeEventListener('loadingdone', measure)
-      target.style.gridTemplateRows = ''
     }
   }, [active, reviewed, chart, key, mode, sizing])
   return <main className="transcription content" inert={importing}>

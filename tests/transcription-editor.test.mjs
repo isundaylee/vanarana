@@ -1124,6 +1124,30 @@ test('Tab and Shift+Tab select the full adjacent bar and follow automatic chart 
   } finally { await editor.close() }
 })
 
+test('editing a reviewed bar keeps the measured row heights during layout reads', async () => {
+  const chart = createChart('Long chart')
+  chart.bars[3].referenceText = '1maj7 2m7 3m7 4maj7'
+  const editor = await mountAutoGrowthEditor([chart])
+  try {
+    const cell = editor.byLabel('Select bar 4')
+    await editor.click(cell)
+    await editor.press(cell, 'F2')
+    const grid = document.querySelector('.tx-bars')
+    // jsdom has no layout. Simulate the previous measurement and inspect
+    // the grid when the editor forces layout to read its width again.
+    grid.style.gridTemplateRows = '120px'
+    const measured = []
+    grid.getBoundingClientRect = () => {
+      measured.push(grid.style.gridTemplateRows)
+      return { width: 0 }
+    }
+    await editor.enter('1')
+    await editor.enter('1 5')
+    assert.ok(measured.length >= 2)
+    assert.ok(measured.every(rows => rows === '120px'))
+  } finally { await editor.close() }
+})
+
 test('Tab keeps reviewed charts in edit mode and leaves incomplete drafts untouched', async () => {
   const chart = createChart('Review')
   chart.bars[3].originalText = '4'
