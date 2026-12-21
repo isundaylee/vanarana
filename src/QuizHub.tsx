@@ -10,6 +10,17 @@ const quizzes = quizCategories.flatMap(c => c.quizzes)
 const title = (r: QuizResult) => quizzes.find(q => q.id === r.quizId)?.title
 const date = (r: QuizResult) => new Date(r.timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
+function QuizIcon({ id }: { id: string }) {
+  return <div className="quiz-card-art" aria-hidden="true">
+    <svg viewBox="0 0 36 28" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" fill="none">
+      {id === 'my-mistakes' ? <path d="M3 10v8m6-13v18m6-15v12m6-17v22m6-17v12m6-9v6" />
+        : id === 'dominant-colors' ? <>{[9, 18, 27].map(x => <circle key={x} cx={x} cy="14" r="8" />)}</>
+          : <path d="M4 18v6m5-6v6m5-13v6m5-6v6m5-13v6m5-6v6" strokeWidth="3" />}
+    </svg>
+    <span>→</span>
+  </div>
+}
+
 export default function QuizHub() {
   const { history } = useContext(Results)
   const [filter, setFilter] = useState('')
@@ -24,16 +35,17 @@ export default function QuizHub() {
     setReview({ rows: items, mode })
     if (window.scrollY) window.scrollTo(0, 0)
   }
-  if (review) return <main><Review {...review} close={() => setReview(undefined)} /></main>
+  if (review) return <Review {...review} close={() => setReview(undefined)} />
   return <main className="quiz-hub" aria-label="Quizzes">
     <div className="quiz-category-list">{quizCategories.map(category => <section key={category.id} aria-labelledby={`category-${category.id}`}>
-      <h2 id={`category-${category.id}`}>{category.title}</h2>
+      <h1 id={`category-${category.id}`}>{category.title}</h1>
       <div className="quiz-card-grid">{category.quizzes.map(quiz => {
         const attempts = history.results.filter(r => r.quizId === quiz.id)
         return <a className="quiz-card" href={quiz.href} key={quiz.id}>
-          <h3>{quiz.title}<span aria-hidden="true">↗</span></h3>
-          <small>{quiz.detail}</small>
-          {!!attempts.length && <p>{summary(attempts)}</p>}
+          <QuizIcon id={quiz.id} />
+          <h2>{quiz.title}</h2>
+          <p>{quiz.detail}</p>
+          {!!attempts.length && <small>{summary(attempts)}</small>}
         </a>
       })}</div>
     </section>)}
@@ -54,7 +66,8 @@ export default function QuizHub() {
         <div className="history-columns">
           <div><h3>Recent rounds</h3>
             {sessions.slice(0, limit).map(([id, attempts]) => <details key={id}>
-              <summary>{filter ? '' : (attempts.some(r => r.quizId !== attempts[0].quizId) ? 'Mixed review' : title(attempts[0])) + ' · '}{date(attempts[0])}
+              <summary>{attempts.some(r => r.quizId !== attempts[0].quizId) ? 'Mixed review' : title(attempts[0])}
+                <small>{date(attempts[0])}</small>
                 <small>{summary(attempts)}</small></summary>
               {attempts.slice().reverse().map(r => <div className="history-row" key={r.id}>
                 <span>{r.correct ? '✓ ' + labels(r)[0] : labels(r).join(' → ')}
@@ -70,11 +83,12 @@ export default function QuizHub() {
             {!!confusions.length && <>
               <h3>Common confusions</h3><small>Expected → your answer</small>
               {confusions.slice(0, 6).map(([name, attempts]) => <div className="history-row" key={name}>
-                <span>{filter ? name.split(' · ')[1] : name} · {attempts.length}×</span>
+                <span>{!filter && <small>{title(attempts[0])}</small>}
+                  <strong>{labels(attempts[0]).join(' → ')}</strong> · {attempts.length}×</span>
                 <button onClick={() => practice(attempts, 'pair')}>Practice</button>
               </div>)}
             </>}
-            <details><summary>Accuracy by skill</summary>
+            <details open={!confusions.length}><summary>Accuracy by skill</summary>
               {[...tags].sort().map(tag => <div className="history-row" key={tag}>
                 <span>{tag}</span><span>{summary(rows.filter(r => r.tags.includes(tag)))}</span>
               </div>)}

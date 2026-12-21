@@ -1,0 +1,43 @@
+import { useId, useRef, useState, type ReactNode } from 'react'
+
+type PageProps = {
+  title: string
+  controls?: ReactNode
+  setup?: ReactNode
+  shortcut?: ReactNode
+  summary?: string
+  back?: () => void
+  children: ReactNode
+}
+
+export default function QuizPage({ title, controls, setup, summary, shortcut, back, children }: PageProps) {
+  const [expanded, setExpanded] = useState(false)
+  const id = useId()
+  const toggle = useRef<HTMLButtonElement>(null)
+  function closeSetup() {
+    setExpanded(false)
+    toggle.current?.focus()
+  }
+  return <main className={'ear-training' + (setup ? '' : ' quiz-focused')}>
+    <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb">
+      {back ? <button className="ear-text-button" onClick={back}>← Back to history</button>
+        : <a href="#quizzes">← All quizzes</a>}
+    </nav>
+    <header className="quiz-heading"><h1>{title}</h1>{controls}</header>
+    <div className="quiz-layout">
+      {setup && <aside className="quiz-setup" aria-label="Quiz setup">
+        <button ref={toggle} className="setup-toggle" aria-expanded={expanded} aria-controls={id}
+          onClick={() => setExpanded(!expanded)}>
+          <strong>Setup</strong><span>{summary}</span>
+        </button>
+        <div id={id} className="setup-content">
+          <h2>Setup</h2>
+          {setup}
+          <button className="setup-done" onClick={closeSetup}>Done</button>
+        </div>
+        {shortcut}
+      </aside>}
+      <section className="quiz-activity">{children}</section>
+    </div>
+  </main>
+}

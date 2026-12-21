@@ -1,3 +1,5 @@
+import QuizPage from './QuizPage'
+import { ProgressBar } from './PracticeControls'
 import { Results, useRecorder } from './results/useResults'
 import { mistakeAnswer, totals } from './results/answers'
 import { useContext, useEffect, useRef, useState } from 'react'
@@ -281,32 +283,30 @@ export default function MistakeQuiz({ bassSeven = false }: { bassSeven?: boolean
     setResults(next)
   }
 
-  return <>
-    <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb">
-      <a href="#quizzes">← All quizzes</a> / Ear training / <span aria-current="page">My Mistakes</span>
-    </nav>
-    <main className="ear-training piano-quiz mistake-quiz">
-      <div className="ear-heading"><h1>My Mistakes</h1>
-        {!!round.length && <button className="ear-text-button" onClick={() => start([])}>Change practice</button>}
+  const choosing = items && items.length > 0 && !round.length
+  return <QuizPage title="My Mistakes"
+    controls={choosing ? <div className="mistake-modes" role="group" aria-label="Audio source">
+      {(['Piano', 'Recordings'] as const).map(m =>
+        <button key={m} aria-pressed={m === mode} onClick={() => { setMode(m); setFocus('') }}>{m}</button>)}
+    </div> : !!round.length && <button className="ear-text-button" onClick={() => start([])}>Change practice</button>}
+    summary={group}
+    setup={choosing && <>
+      <h3>Listening skill</h3>
+      <div className="mistake-groups" role="group" aria-label="Listening skill">
+        {groups.map(g => <button key={g} aria-pressed={group === g} onClick={() => { setGroup(g); setFocus('') }}>
+          {g} <span>{practicePool(items, mode, g).length}</span>
+        </button>)}
       </div>
+      <p>{items.length} major mistakes across {new Set(items.map(m => m.chart)).size} charts. Unknowns and blanks are excluded.</p>
+    </>}>
       {failed ? <p>Couldn’t load your transcriptions. <button className="ear-text-button" onClick={() => { setFailed(false); setAttempt(attempt + 1) }}>Retry</button></p>
         : !items ? <p>Reading your transcriptions…</p>
         : !items.length ? <p>No comparable major mistakes yet. <a href="#transcription">Open Transcription</a> to practice a chart with a hidden reference.</p>
         : !round.length ? <>
-          <p>{items.length} major mistakes across {new Set(items.map(m => m.chart)).size} charts. Unknowns and blanks are excluded.</p>
-          <div className="mistake-modes">{(['Piano', 'Recordings'] as const).map(m =>
-            <button key={m} aria-pressed={m === mode} onClick={() => { setMode(m); setFocus('') }}>{m}</button>
-          )}</div>
-          <div className="mistake-groups" role="group" aria-label="Listening skill">
-            {groups.map(g => <button key={g} aria-pressed={group === g} onClick={() => { setGroup(g); setFocus('') }}>
-              {g} <span>{practicePool(items, mode, g).length}</span>
-            </button>)}
-          </div>
+          <h2>{group}</h2>
           <p>{descriptions[group]}</p>
           {pool.length ? <>
-            <button className="ear-primary" onClick={newRound}>
-              Start {focus || 'mixed practice'} · {count} {count === 1 ? 'question' : 'questions'}
-            </button>
+            <h3>Choose a focus</h3>
             <div className="mistake-list" key={group + mode}>
               <div><span>Focus</span><span>Misses</span><span>Songs</span><span>Quiz score</span></div>
               <button aria-pressed={!focus} onClick={() => setFocus('')}>All</button>
@@ -317,19 +317,21 @@ export default function MistakeQuiz({ bassSeven = false }: { bassSeven?: boolean
                 </button>
               })}
             </div>
-            <p>Groups overlap. Mixed rounds favor patterns across songs and give you less practice on stronger scores. Scores sync by skill and mode.</p>
-          </> : <p>No matching {mode === 'Recordings' ? 'recordings' : 'mistakes'} for this skill yet.</p>}
+            <button className="ear-primary" onClick={newRound}>
+              Start {focus || 'mixed practice'} · {count} {count === 1 ? 'question' : 'questions'}
+            </button>
+            <p>Mixed practice favors patterns that appear in several songs and gives you fewer questions on skills you’ve mastered.</p>
+          </> : <p>No matching {mode === 'Recordings' ? 'recordings' : 'mistakes'} for this skill yet. Choose another skill in Setup.</p>}
         </> : question ? <>
-          <div className="ear-meta"><span>{mode} · {group} · Question {index + 1} / {round.length}</span><span>{score} correct</span></div>
-          <div className="ear-progress"><div style={{width: (index + Number(results[index] !== undefined)) / round.length * 100 + '%'}} /></div>
+          <ProgressBar index={index} total={round.length} completed={index + Number(results[index] !== undefined)} score={score + ' correct'} />
+          <div className="quiz-caption">{mode} · {group}</div>
           <Prompt key={index} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode} onPlay={recorder.played} onGrade={grade} onNext={() => { recorder.next(); setIndex(index + 1) }} last={index === round.length - 1} />
         </> : <>
           <h2>Round complete</h2>
           <div className="ear-score">{score} / {answered}</div>
           {answered < round.length && <p>{round.length - answered} skipped</p>}
           {!!missed.length && <button className="ear-primary" onClick={() => start(shuffled(missed).map(q => ({ ...q, options: shuffled(q.options) })))}>Retry missed questions ({missed.length})</button>}
-          <button className="ear-primary ear-secondary" onClick={newRound}>New round</button>
+          <button className={missed.length ? 'ear-primary ear-secondary' : 'ear-primary'} onClick={newRound}>New round</button>
         </>}
-    </main>
-  </>
+  </QuizPage>
 }

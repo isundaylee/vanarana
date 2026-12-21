@@ -46,7 +46,7 @@ export default function FeatureApp() {
     </nav>
     <div hidden={feature !== 'chords'}>{visited.has('chords') && <Chords />}</div>
     <Results.Provider value={results}>
-      {inQuizzes && results.status && <p className="quiz-breadcrumb" role="status">{results.status}</p>}
+      {inQuizzes && results.status && <p className="quiz-sync" role="status">{results.status}</p>}
       {feature === 'quizzes' && <QuizHub />}
       {(feature === 'my-mistakes' || feature === 'bass-seven') &&
         <MistakeQuiz key={feature} bassSeven={feature === 'bass-seven'} />}

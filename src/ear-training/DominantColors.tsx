@@ -1,3 +1,4 @@
+import QuizPage from './QuizPage'
 import { colorAnswer } from './results/answers'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
@@ -84,17 +85,13 @@ export default function DominantColors() {
     configure(next, change.pool || change.plain !== undefined ? -1 : lesson)
   }
 
-  return <>
-    <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb">
-      <a href="#quizzes">← All quizzes</a> / Ear training / <span aria-current="page">Dominant Colors</span>
-    </nav>
-    <main className="ear-training piano-quiz dominant">
-      <h1>Dominant Colors</h1>
-      <ModePicker mode={mode} onChange={m => {
+  return <QuizPage title="Dominant Colors"
+    summary={(lessons[lesson]?.name ?? 'Custom colors') + ' · ' + instrument}
+    controls={<ModePicker mode={mode} onChange={m => {
         if (m === 'Practice') remember({ settings, lesson })
         setMode(m)
-      }} />
-      {mode === 'Explore' && lastPractice && <button className="dc-restart" onClick={() => {
+      }} />}
+    shortcut={mode === 'Explore' && lastPractice && <button className="dc-restart" onClick={() => {
         configure(lastPractice.settings, lastPractice.lesson)
         setSelection([lastPractice.settings.pool[0]])
         setRestart(n => n + 1)
@@ -103,6 +100,7 @@ export default function DominantColors() {
         <strong>Restart last practice</strong>
         <span>{lessons[lastPractice.lesson]?.name ?? label(lastPractice.settings.pool)} · {usesHome(lastPractice.settings.context) ? contexts[lastPractice.settings.context] : lastPractice.settings.randomRoot ? 'Random roots' : 'C'}</span>
       </button>}
+    setup={<>
       <div className="dc-fields">
         <label>Lesson<select value={lesson} onChange={e => {
           const index = Number(e.target.value)
@@ -119,7 +117,8 @@ export default function DominantColors() {
         {instrumentSelect}
       </div>
       <details className="dc-options">
-        <summary>Settings · {settings.plain && '7 · '}{settings.pool.join(' · ')}{settings.combine && ' · Mix'}{settings.arpeggio && ' · Arpeggio'}{settings.randomRoot ? byKey ? ' · Random keys' : ' · Random roots' : byKey ? ' · Home C' : ' · Root C'}</summary>
+        <summary>Colors & playback</summary>
+        <h3>Available colors</h3>
         <div className="mistake-groups">
           <button aria-pressed={settings.plain} disabled={settings.pool.length === 1} onClick={() => update({ plain: !settings.plain })}>Plain 7</button>
           {colors.map(c => <button key={c} aria-pressed={settings.pool.includes(c)}
@@ -152,10 +151,10 @@ export default function DominantColors() {
         </>}
         <p>Choose colors from different families to combine them. Changing settings starts a fresh {mode === 'Listen' ? 'mix' : 'round'}.</p>
       </details>
+    </>}>
       {mode === 'Listen' && <DominantListen instrument={instrument} settings={settings} />}
       <Session instrument={instrument} key={JSON.stringify([restart, settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
-    </main>
-  </>
+  </QuizPage>
 }
 
 function Progression({ example }: { example: Question }) {
@@ -248,15 +247,19 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
   return <>
     {error && <p className="ear-error" role="alert">{error}</p>}
     {mode === 'Explore' ? <>
-      <h2>{KEYS[root]}7{selection.length > 0 && ' · ' + label(selection)}</h2>
-      {options.length > 1 && <div className="mistake-groups">
-        {options.map((c, i) => <button key={c} aria-pressed={i === position} disabled={loading} onClick={() => {
-          stop()
-          setPosition(i)
-        }}>{c === 'isolated' ? 'Isolated' : 'V/' + c}</button>)}
-      </div>}
+      <h2>{KEYS[root]}7{selection.length > 0 && <span className="chord-color"> {label(selection)}</span>}</h2>
       {cadence !== 'isolated' && <Progression example={example} />}
-      <p>{multi ? 'Layer one color from each family.' : 'Tap a color to add or remove it.'}</p>
+      {options.length > 1 && <>
+        <h3>Resolution</h3>
+        <div className="mistake-groups">
+          {options.map((c, i) => <button key={c} aria-pressed={i === position} disabled={loading} onClick={() => {
+            stop()
+            setPosition(i)
+          }}>{c === 'isolated' ? 'Isolated' : c === 'I' ? 'Major (V/I)' : c === 'i' ? 'Minor (V/i)' : 'V/' + c}</button>)}
+        </div>
+      </>}
+      <h3>Chord colors</h3>
+      <p>{multi ? 'Layer one color from each family.' : 'Select a color to hear it. Select it again to remove it.'}</p>
       <div className="mistake-groups">
         {pool.map(c => <button key={c} disabled={loading} aria-pressed={selection.includes(c)} onClick={() => {
           const next = toggle(selection, c, multi)
@@ -270,6 +273,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
         </button>
         <span>{full.map(pitchName).join(' · ')}</span>
       </div>
+      <h3>Compare sounds</h3>
       <div className="dc-actions">
         <button disabled={loading} onClick={() => play([base])}>Base only</button>
         <button disabled={loading || !extra.length} onClick={() => play([[...extra].sort((a, b) => a - b)])}>Color only</button>
@@ -289,8 +293,10 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
         setVoicing(next)
         void playTarget(selection, { ...example, voicing: next })
       }}>Change voicing · {voicing + 1} / 4</button>}
-      {selection.map(c => <p key={c}><strong>{c}</strong> · {tones[c].hint}</p>)}
-      {selection.length > 0 && <p>Play the base, sing the color, then check it with “Color only”.</p>}
+      {selection.length > 0 && <div className="listening-tip">
+        {selection.map(c => <p key={c}><strong>{c}</strong> · {tones[c].hint}</p>)}
+        <p>Play the base, sing the color, then check it with “Color only”.</p>
+      </div>}
     </> : target ? <div className="dc-practice" ref={practice}>
       <RoundProgress session={session} loading={loading} restart={() => start()} />
       <h2 aria-live="polite">{correct ? '✓ Correct' : multi ? 'Which colors do you hear?' : 'Which sound do you hear?'}</h2>

@@ -4,21 +4,29 @@ const modes = ['Explore', 'Practice', 'Listen'] as const
 export type Mode = typeof modes[number]
 
 export function ModePicker({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
-  return <div className="mistake-modes">
+  return <div className="mistake-modes" role="group" aria-label="Mode">
     {modes.map(m => <button key={m} aria-pressed={mode === m} onClick={() => onChange(m)}>{m}</button>)}
   </div>
+}
+
+export function ProgressBar({ index, total, completed, score, children }: {
+  index: number; total: number; completed: number; score: string; children?: React.ReactNode
+}) {
+  return <>
+    <div className="ear-meta">
+      <span>Question {index + 1} / {total}</span><span>{score}</span>{children}
+    </div>
+    <div className="ear-progress"><div style={{ width: (completed / total) * 100 + '%' }} /></div>
+  </>
 }
 
 type Progress = { round: unknown[]; index: number; answers: unknown[]; score: number }
 
 export function RoundProgress({ session, loading, restart }: { session: Progress; loading: boolean; restart: () => void }) {
   const { round, index, answers, score } = session
-  return <>
-    <div className="ear-meta"><span>Question {index + 1} / {round.length}</span><span>{score} points</span>
-      <button className="ear-text-button" disabled={loading} onClick={restart}>Restart</button>
-    </div>
-    <div className="ear-progress"><div style={{ width: (answers.length / round.length) * 100 + '%' }} /></div>
-  </>
+  return <ProgressBar index={index} total={round.length} completed={answers.length} score={score + (score === 1 ? ' point' : ' points')}>
+    <button className="ear-text-button" disabled={loading} onClick={restart}>Restart</button>
+  </ProgressBar>
 }
 
 export function RoundResults<Q>({ session, restart, children }: {
@@ -30,6 +38,6 @@ export function RoundResults<Q>({ session, restart, children }: {
     <div className="ear-score">{score} / {round.length}</div>
     {children}
     {missed.length > 0 && <button className="ear-primary" onClick={() => restart(shuffled(missed))}>Practice missed questions ({missed.length})</button>}
-    <button className="ear-primary ear-secondary" onClick={() => restart()}>New round</button>
+    <button className={missed.length ? 'ear-primary ear-secondary' : 'ear-primary'} onClick={() => restart()}>New round</button>
   </>
 }

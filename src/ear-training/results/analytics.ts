@@ -1,9 +1,9 @@
 import { chordLabel, degreeName } from '../../transcription/model'
 import { bass } from '../mistakes'
 import { shuffled } from '../shuffle'
-import type { QuizResult } from './schema'
+import type { Answer, QuizResult } from './schema'
 
-export function labels(r: QuizResult) {
+export function labels(r: Answer) {
   if (r.quizId === 'dominant-colors') {
     return [r.data.expected, r.data.response].map(set => [...set].sort().join(' + ') || 'Plain 7')
   }

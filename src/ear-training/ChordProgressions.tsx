@@ -1,3 +1,4 @@
+import QuizPage from './QuizPage'
 import { progressionAnswer } from './results/answers'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -24,14 +25,10 @@ export default function ChordProgressions() {
     <option value="random">Random keys</option>
   </select></label>
 
-  return <>
-    <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb">
-      <a href="#quizzes">← All quizzes</a> / Ear training / <span aria-current="page">Chord Progressions</span>
-    </nav>
-    <main className="ear-training piano-quiz dominant">
-      <h1>Chord Progressions</h1>
-      <p>01 · Secondary dominants</p>
-      <ModePicker mode={mode} onChange={setMode} />
+  return <QuizPage title="Chord Progressions"
+    summary={approaches[approach] + ' · ' + instrument}
+    controls={<ModePicker mode={mode} onChange={setMode} />}
+    setup={<>
       <div className="dc-fields">
         {mode === 'Explore'
           ? homeSelect
@@ -44,7 +41,7 @@ export default function ChordProgressions() {
         {instrumentSelect}
       </div>
       <details className="dc-options">
-        <summary>Settings · {key === 'random' ? 'Random keys' : KEYS[key] + ' major'} · {pool.join(' · ')}</summary>
+        <summary>Destinations & voicings</summary>
         <div className={mode === 'Explore' ? 'dc-fields' : 'dc-context'}>
           {mode !== 'Explore' && homeSelect}
           <label>Destinations<select value={group ?? ''} onChange={e => update({ pool: groups[e.target.value] })}>
@@ -59,20 +56,21 @@ export default function ChordProgressions() {
         </div>
         <div className="dc-checks"><label><input type="checkbox" checked={vary} onChange={() => update({ vary: !vary })} />Vary voicings</label></div>
       </details>
+    </>}>
       {mode === 'Listen' && <ListeningMix title="Chord Progressions" settings={settings} instrument={instrument}
         build={buildProgressionTrack} label={q => KEYS[q.home] + ' major'} answer={q => q.answer + ' · ' + example(q).names.at(-1)}>
         {predict ? 'Sing the destination root in the three-second gap. Hear the resolution, then the spoken answer.' :
           'Name the final chord in the home key. You have three seconds before the spoken answer.'} The complete progression plays again after each answer.
       </ListeningMix>}
       <Session key={JSON.stringify(settings)} mode={mode} instrument={instrument} settings={settings} />
-    </main>
-  </>
+  </QuizPage>
 }
 
 function Analysis({ question }: { question: Question }) {
   const { names, functions, motion } = example(question)
   return <>
-    <p className="dc-progression">{names.slice(0, -1).join(' → ')} → <strong>{names.at(-1)}</strong> · {functions.join(' → ')}</p>
+    <p className="dc-progression">{names.slice(0, -1).join(' → ')} → <strong>{names.at(-1)}</strong>
+      <span className="dc-functions">{functions.join(' → ')}</span></p>
     <p>Sing the leading tone up a half step · {motion}</p>
   </>
 }
@@ -116,6 +114,7 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
       {alert}
       <h2>Where does the {demo.pair ? 'ii–V' : 'V'} go?</h2>
       <p>First hear {homeNames.join(' → ')} establish {KEYS[demo.home]} major. Choose a destination and listen for its root.</p>
+      <h3>Destination</h3>
       <div className="mistake-groups">
         {pool.map(a => <button key={a} disabled={loading} aria-pressed={demo.answer === a} onClick={() => demonstrate({ answer: a })}>{a}</button>)}
       </div>
@@ -124,12 +123,13 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
         <button className="ear-play" disabled={loading} onClick={() => sound(full)}>{loading ? 'Loading…' : 'Play progression'}</button>
         <button className="ear-text-button" disabled={loading} onClick={() => sound(prompt)}>Stop before resolution</button>
       </div>
+      <h3>Compare sounds</h3>
       <div className="dc-actions">
         <button disabled={loading} onClick={() => sound(bass)}>Bass only</button>
         <button disabled={loading} onClick={() => sound(guide)}>Leading tone</button>
         <button disabled={loading} onClick={() => sound([arrival, ...full.slice(0, 3)])}>Return home</button>
       </div>
-      <p>Stop before the last chord, sing its root, then check with the full progression. {demo.answer === 'I' ? 'I takes you straight home.' : 'Hear how ' + demo.answer + ' briefly sounds like home.'}</p>
+      <p className="listening-tip">Stop before the last chord, sing its root, then check with the full progression. {demo.answer === 'I' ? 'I takes you straight home.' : 'Hear how ' + demo.answer + ' briefly sounds like home.'}</p>
       {settings.key === 'random' && <button className="ear-text-button" disabled={loading}
         onClick={() => demonstrate({ home: shuffled(KEYS.map((_, i) => i).filter(i => i !== demo.home))[0] })}>Change key</button>}
       {approach === 'mixed' && <button className="ear-text-button" disabled={loading}
@@ -148,7 +148,11 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
     })
     return <div ref={practice} className="dc-practice">
       <RoundResults session={session} restart={restart}>
-        {[...confusions].map(([label, count]) => <p key={label}>{label} · {count}×</p>)}
+        {!!confusions.size && <>
+          <h3>Common confusions</h3>
+          <ul className="round-misses">{[...confusions].map(([label, count]) =>
+            <li key={label}>{label}<span>{count}×</span></li>)}</ul>
+        </>}
       </RoundResults>
     </div>
   }

@@ -27,7 +27,9 @@ export default function ListeningMix<S, C extends Timing>(props: Playback<S, C> 
     {settings === settled
       ? <Track key={instrument + mix} {...props} shuffle={() => setMix(mix + 1)} />
       : <div className="ear-player" role="status">Waiting for settings…</div>}
-    <p>Start playback before locking your screen. The mix loops until you pause it. If your browser stops in the background, download the mix and use repeat in your music player.</p>
+    <details className="dc-options"><summary>Listening with the screen locked</summary>
+      <p>Start playback before locking your screen. The mix loops until you pause it. If playback stops, download the mix and use repeat in your music player.</p>
+    </details>
   </div>
 }
 

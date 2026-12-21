@@ -1,3 +1,6 @@
+import QuizPage from '../QuizPage'
+import { ProgressBar } from '../PracticeControls'
+import { quizCategories } from '../quizRegistry'
 import { useState } from 'react'
 import { KEYS } from '../../transcription/model'
 import { isSecondary, phrase, targetIndex, toggle, type Color } from '../dominantVoicings'
@@ -60,7 +63,7 @@ function ListeningQuestion({ row, played, submit, next, last }: Controls & { row
   const { play, loading, error } = usePlayback(settings.instrument, 'Practice')
   const [heard, setHeard] = useState(false)
   const [draft, setDraft] = useState<Color[]>()
-  const [feedback, setFeedback] = useState<string>()
+  const [feedback, setFeedback] = useState<Answer>()
   async function listen() {
     const ok = await play(player => {
       if (row.quizId === 'dominant-colors') {
@@ -73,12 +76,16 @@ function ListeningQuestion({ row, played, submit, next, last }: Controls & { row
   }
   function check(answer: Answer) {
     submit(answer)
-    setFeedback(answer.score === 1 ? '✓ Correct' : 'Answer · ' + labels(row)[0])
+    setFeedback(answer)
     if (row.quizId === 'chord-progressions' && row.data.settings.predict) {
       void play(player => player.playPhrase(question.phrase.slice(-1)))
     }
   }
   const disabled = !heard || loading || !!feedback
+  function state(expected: boolean, selected: boolean) {
+    if (!feedback) return ''
+    return expected ? ' correct' : selected ? ' wrong' : ''
+  }
   return <>
     <h2>{row.quizId === 'dominant-colors' ? 'Which colors do you hear?'
       : row.data.settings.predict ? 'Where will it resolve?' : 'Where did it resolve?'}</h2>
@@ -90,7 +97,8 @@ function ListeningQuestion({ row, played, submit, next, last }: Controls & { row
     {row.quizId === 'dominant-colors' ? <>
       <div className="ear-answers piano-colors">
         {[...(row.data.settings.plain ? [null] : []), ...row.data.settings.pool].map(c =>
-          <button className="ear-answer" key={c ?? 'plain'} disabled={disabled}
+          <button className={'ear-answer' + state(c ? row.data.expected.includes(c) : !row.data.expected.length,
+            c ? !!draft?.includes(c) : draft?.length === 0)} key={c ?? 'plain'} disabled={disabled}
             aria-pressed={c ? !!draft?.includes(c) : draft?.length === 0}
             onClick={() => {
               const choice = c ? toggle(draft ?? [], c, row.data.settings.combine) : []
@@ -100,11 +108,15 @@ function ListeningQuestion({ row, played, submit, next, last }: Controls & { row
       {!feedback && <button className="ear-primary" disabled={disabled || !draft} onClick={() => draft &&
         check(colorAnswer(row.data.settings, settings.instrument, { ...row.data.question, answer: row.data.expected }, draft))}>Check answer</button>}
     </> : <div className="ear-answers piano-colors">
-      {row.data.settings.pool.map(choice => <button className="ear-answer" key={choice} disabled={disabled}
+      {row.data.settings.pool.map(choice => <button key={choice} disabled={disabled}
+        className={'ear-answer' + state(choice === row.data.expected, choice === feedback?.data.response)}
         onClick={() => check(progressionAnswer(row.data.settings, settings.instrument,
           { ...row.data.question, answer: row.data.expected }, choice))}>{choice}</button>)}
     </div>}
-    {feedback && <div role="status" className="ear-feedback">{feedback}</div>}
+    {feedback && <div role="status" className={'ear-feedback' + (feedback.score === 1 ? '' : ' missed')}>
+      <h3>{feedback.score === 1 ? '✓ Correct' : 'Answer · ' + labels(row)[0]}</h3>
+      {feedback.score !== 1 && <p>You chose {labels(feedback)[1]}</p>}
+    </div>}
     {(feedback || error) && <button className="ear-primary" onClick={next}>
       {!feedback ? 'Skip' : last ? 'See results' : 'Next question'}</button>}
   </>
@@ -139,16 +151,19 @@ export default function Review({ rows, mode, close }: ReviewPlan & { close: () =
       setScores([...scores, answer.score])
     },
   }
-  return <section className="ear-training piano-quiz">
-    <button className="ear-text-button" onClick={close}>← Back to history</button>
+  const correct = scores.filter(score => score === 1).length
+  const title = mode === 'adaptive' ? 'Weak spots' : mode === 'pair' ? 'Common confusions' : 'Review'
+  return <QuizPage title={title} back={close}>
     {!row ? <>
       <h2>Review complete</h2>
-      <p>{scores.filter(score => score === 1).length} correct · {scores.length} answered · {round.length - scores.length} skipped</p>
+      <div className="ear-score">{correct} / {scores.length}</div>
+      {scores.length < round.length && <p>{round.length - scores.length} skipped</p>}
       <button className="ear-primary" onClick={close}>Done</button>
     </> : <>
-      <div className="ear-meta">Review · Question {index + 1} / {round.length}</div>
+      <ProgressBar index={index} total={round.length} completed={scores.length} score={correct + ' correct'} />
+      <div className="quiz-caption">{quizCategories.flatMap(c => c.quizzes).find(q => q.id === row.quizId)?.title}</div>
       {row.quizId === 'my-mistakes' ? <Passage key={index} row={row} {...controls} />
         : <ListeningQuestion key={index} row={row} {...controls} />}
     </>}
-  </section>
+  </QuizPage>
 }

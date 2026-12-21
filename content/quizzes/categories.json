@@ -7,19 +7,19 @@
         "id": "my-mistakes",
         "title": "My Mistakes",
         "href": "#quizzes/ear-training/my-mistakes",
-        "detail": "Your transcriptions · Piano pairs & original recordings"
+        "detail": "Revisit chords you missed using piano or the original recording."
       },
       {
         "id": "dominant-colors",
         "title": "Dominant Colors",
         "href": "#quizzes/ear-training/dominant-colors",
-        "detail": "Explore & practice · Single tensions, combinations and ii–V–I"
+        "detail": "Hear how added notes change the sound of a dominant seventh."
       },
       {
         "id": "chord-progressions",
         "title": "Chord Progressions",
         "href": "#quizzes/ear-training/chord-progressions",
-        "detail": "Secondary dominants · Hear where a ii–V resolves"
+        "detail": "Listen to a ii–V and predict which chord comes next."
       }
     ]
   }
