@@ -16,7 +16,7 @@ export const destinations = ['ii', 'iii', 'IV', 'V', 'vi'] as const
 export type Destination = typeof destinations[number]
 export type Cadence = 'isolated' | 'I' | 'i' | Destination
 export const resolutions = { both: 'Major & minor', major: 'Major', minor: 'Minor' }
-const degrees = { I: 0, i: 0, ii: 2, iii: 4, IV: 5, V: 7, vi: 9 }
+export const degrees = { I: 0, i: 0, ii: 2, iii: 4, IV: 5, V: 7, vi: 9 }
 export function isMinor(degree: Cadence) {
   return degree === 'i' || degree === 'ii' || degree === 'iii' || degree === 'vi'
 }
@@ -105,7 +105,7 @@ function atOrAbove(pitch: number, floor: number) {
   return floor + ((pitch - floor) % 12 + 12) % 12
 }
 
-export function notes(selection: Color[], { root, voicing }: Question) {
+export function notes(selection: Color[], { root, voicing }: Pick<Question, 'root' | 'voicing'>) {
   const bass = 36 + root
   // Invert the tritone around middle C. The lower voice is E3–A3,
   // leaving at least a minor seventh between it and the bass.
@@ -145,33 +145,44 @@ function backing(root: number, suffix: keyof typeof qualities) {
   return { pitches: [36 + root, ...upper], suffix, target: false }
 }
 
-export function progression(selection: Color[], question: Question) {
-  const { full, base } = notes(selection, question)
-  const { cadence } = question
+export function homeCadence(home: number) {
+  return [
+    backing((home + 2) % 12, 'm7'),
+    backing((home + 7) % 12, '7'),
+    backing(home, 'maj7'),
+  ]
+}
+
+// A tonicized V can land on a major seventh or carry on as the home dominant.
+export function localCadence(root: number, voicing: number, quality: 'm7' | 'maj7' | '7', selection: Color[] = []) {
+  const { full, base } = notes(selection, { root, voicing })
   const target = { pitches: full, suffix: '7', target: true }
-  if (cadence === 'isolated') return [target]
-  const minor = isMinor(cadence)
+  const minor = quality === 'm7'
   // Connect the guide tones by half step or common tone, independently of the bass.
   const [bass, ...guides] = base
   const third = guides.find(n => (n - bass) % 12 === 4)!
   const seventh = guides.find(n => n !== third)!
   const ii = [atOrAbove(bass + 7, 36), third + 1, seventh, atOrAbove(bass + (minor ? 1 : 2), 60)]
   const arrival = atOrAbove(bass + 5, 36)
-  const upper = [third - (minor || cadence === 'V' ? 1 : 0), seventh - (minor ? 2 : 1), atOrAbove(bass, 60)]
+  const upper = [third - (minor || quality === '7' ? 1 : 0), seventh - (minor ? 2 : 1), atOrAbove(bass, 60)]
   const destination = [arrival, ...upper.map(n => n < Math.max(52, arrival + 10) ? n + 12 : n)]
-  const local = [
+  return [
     { pitches: ii.sort((a, b) => a - b), suffix: minor ? 'ø7' : 'm7', target: false },
     target,
-    { pitches: destination.sort((a, b) => a - b), suffix: minor ? 'm7' : cadence === 'V' ? '7' : 'maj7', target: false },
+    { pitches: destination.sort((a, b) => a - b), suffix: quality, target: false },
   ]
+}
+
+export function progression(selection: Color[], question: Question) {
+  const { root, voicing, cadence } = question
+  if (cadence === 'isolated') return [{ pitches: notes(selection, question).full, suffix: '7', target: true }]
+  const local = localCadence(root, voicing, isMinor(cadence) ? 'm7' : cadence === 'V' ? '7' : 'maj7', selection)
   if (!isSecondary(cadence)) return local
 
   const home = homeKey(question)
   const [step, quality] = connectors[cadence]
   return [
-    backing((home + 2) % 12, 'm7'),
-    backing((home + 7) % 12, '7'),
-    backing(home, 'maj7'),
+    ...homeCadence(home),
     backing((home + step) % 12, quality),
     ...local,
   ]

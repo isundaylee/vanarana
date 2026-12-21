@@ -1,0 +1,1 @@
+The six spoken scale degrees with chord qualities were synthesized with Piper using the same [LJSpeech medium voice and WAV format](../dominant/README.md) as Dominant Colors. The Roman numeral filenames match the destinations in the home major key.
