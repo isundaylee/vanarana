@@ -729,8 +729,8 @@ test('opening the inline editor retains cell content geometry and toolbar withou
       assert.ok(action, 'each main action stays mounted before a bar is selected')
       assert.equal(action.closest('.tx-chart-actions'), actions)
     }
-    const savedStatus = [...actions.querySelectorAll('span')].find(item => item.textContent === 'Saved on server')
-    assert.ok(savedStatus, 'save status shares the top action row')
+    const savedStatus = settings.querySelector('.tx-title [role=status]')
+    assert.equal(savedStatus.textContent, 'Saved on server')
     assert.equal(document.querySelector('.tx-melody-controls'), null, 'there is no second recording-controls row below the chart')
     assert.equal(document.querySelector('.tx-chart').textContent.includes('Select a bar · one-bar count-in'), false, 'the old lower-row helper is removed')
     const assertToolbarStable = () => {
@@ -740,7 +740,7 @@ test('opening the inline editor retains cell content geometry and toolbar withou
       for (const control of controls) assert.equal(editor.byLabel(control.getAttribute('aria-label')), control, 'selection keeps the same labeled control mounted')
       assert.equal(byText('Done editing'), done)
       assert.ok(actions.contains(play), 'the same Play button stays in the action row')
-      assert.ok(actions.contains(savedStatus), 'the same save status stays in the action row')
+      assert.equal(settings.querySelector('.tx-title [role=status]'), savedStatus, 'save status stays beside the title')
       assert.equal(document.querySelector('.tx-melody-controls'), null)
     }
     assert.ok(done, 'the toolbar action reserves space even before editing starts')

@@ -794,7 +794,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     {chart ? <>
       <section className="tx-chart" aria-label="Chord chart">
         <fieldset className={`tx-settings tx-lockable ${chart.timing ? 'has-recording' : ''} ${mode === 'letters' ? 'with-target' : ''}`}>
-        <div className="tx-chart-heading"><label className="tx-title">Title<input aria-label="Transcription title" value={chart.name} maxLength={120} onChange={event => update(current => ({ ...current, name: event.target.value.trim() ? event.target.value : 'Untitled' }))} onBlur={() => { if (!chart.name.trim()) update(current => ({ ...current, name: 'Untitled' })) }} /></label>
+        <div className="tx-chart-heading"><label className="tx-title"><span>Title{saveStatus}</span><input aria-label="Transcription title" value={chart.name} maxLength={120} onChange={event => update(current => ({ ...current, name: event.target.value.trim() ? event.target.value : 'Untitled' }))} onBlur={() => { if (!chart.name.trim()) update(current => ({ ...current, name: 'Untitled' })) }} /></label>
           <label>Notation<select aria-label="Notation" value={mode} onChange={event => { setMode(event.target.value as typeof mode); stopPlayback() }}><option value="degrees">Scale degrees</option><option value="letters">Letter chords</option></select></label>
           {mode === 'letters' && <label className="tx-target-key">{chart.timing ? 'Chord key (audio unchanged)' : 'Render & play in'}<select aria-label="Render and play in" value={key} onChange={event => { setTargetKey(Number(event.target.value)); stopPlayback() }}>{KEYS.map((label, index) => <option value={index} key={label}>{label} major</option>)}</select></label>}
         </div>
@@ -814,7 +814,6 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
             <div className="tx-action-label">
               <span>{barNumber ? `Bar ${barNumber} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
               {bar?.repeatOf && <span>Repeat of bar {bar.repeatOf}</span>}
-              {chart.timing && saveStatus}
             </div>
             {(bar || chart.timing) && <button className="tx-toggle" disabled={!bar} popoverTarget="tx-bar-note" title={noteLabel}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h5" /></svg>
@@ -843,7 +842,6 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               <span className="tx-sr-only">Show corrections</span>
             </button>}
           </div>
-          {!chart.timing && saveStatus}
         </div>
         </fieldset>
         {chart.timing && <RecordingControls ref={mixer} metronome={metronome} key={chart.id} chart={chart} startPosition={startPosition} playback={playback}

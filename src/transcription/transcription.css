@@ -55,7 +55,7 @@
 .tx-text-help { margin: 8px 0 14px; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .tx-text-error { color: #8e3e2c; font-size: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .tx-chart-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tx-save-status { margin-left: auto; text-align: right; color: var(--muted); font-size: 11px; }
+.tx-title > span { display: flex; justify-content: space-between; white-space: nowrap; }
 .tx-grid-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 15px; }
 .tx-grid-heading p, .tx-welcome p { color: var(--muted); font-size: 13px; line-height: 1.6; margin-bottom: 0; }
 .tx-grid-heading > button { flex-shrink: 0; }
