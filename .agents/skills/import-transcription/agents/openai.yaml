@@ -1,4 +1,4 @@
 interface:
   display_name: "Import Transcription"
   short_description: "Map songs and import blank or partial charts with hidden chords"
-  default_prompt: "Use $import-transcription to beat-map this song, preserve any supplied answers or start blank, draft hidden chord references, challenge every chord against the audio in a second pass and import it into my Vanarana transcription library."
+  default_prompt: "Use $import-transcription to beat-map this song, preserve any supplied answers or start blank, draft hidden chord references, challenge every chord against the audio in a second pass with local Tsumugi-Chords and ChordFormer cross-checks and import it into my Vanarana transcription library."
