@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ChordPlayer } from '../transcription/player'
 import { KEYS, noteName } from '../transcription/model'
 import { shuffled } from './shuffle'
@@ -139,6 +139,24 @@ function Session({ settings, mode, selection, setSelection }: {
   const target = round[index]
   const guess = answers[index]
   const result = guess && grade(target.answer, guess)
+  const correct = result?.score === 1
+  const practice = useRef<HTMLDivElement>(null)
+  const review = useRef<HTMLDivElement>(null)
+  const autoAdvance = useEffectEvent(advance)
+  useEffect(() => {
+    if (mode !== 'Practice' || !correct) return
+    const timer = setTimeout(autoAdvance, 750)
+    return () => clearTimeout(timer)
+  }, [mode, correct, index])
+
+  // Keep the controls together when feedback appears or the next question loads.
+  useLayoutEffect(() => {
+    if (mode === 'Practice' && (heard || index > 0) && !correct) {
+      const controls = review.current ?? practice.current
+      controls?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [mode, heard, index, guess, correct])
+
   const scores = answers.map((a, i) => grade(round[i].answer, a).score)
   const score = Number(scores.reduce((sum, n) => sum + n, 0).toFixed(2))
   const missed = round.filter((_, i) => scores[i] < 1)
@@ -236,14 +254,14 @@ function Session({ settings, mode, selection, setSelection }: {
       }}>Change voicing · {voicing + 1} / 4</button>}
       {selection.map(c => <p key={c}><strong>{c}</strong> · {tones[c].hint}</p>)}
       {selection.length > 0 && <p>Play the base, sing the color, then check it with “Color only”.</p>}
-    </> : target ? <>
+    </> : target ? <div className="dc-practice" ref={practice}>
       <div className="ear-meta"><span>Question {index + 1} / {round.length}</span><span>{score} points</span>
         <button className="ear-text-button" disabled={loading} onClick={() => start(questions(settings))}>Restart</button>
       </div>
       <div className="ear-progress"><div style={{ width: (answers.length / round.length) * 100 + '%' }} /></div>
-      <h2>{multi ? 'Which colors do you hear?' : 'Which sound do you hear?'}</h2>
+      <h2 aria-live="polite">{correct ? '✓ Correct' : multi ? 'Which colors do you hear?' : 'Which sound do you hear?'}</h2>
       <div className="ear-player ear-player-row">
-        <button className="ear-play" disabled={loading} onClick={() => play(phrase(target.answer, target, context), 'question')}>
+        <button className="ear-play" disabled={loading || correct} onClick={() => play(phrase(target.answer, target, context), 'question')}>
           {loading ? 'Loading…' : heard ? 'Replay' : 'Play'}
         </button>
         <span>{context ? 'ii–V–I · Middle chord' : 'Root'} {KEYS[target.root]}</span>
@@ -255,7 +273,7 @@ function Session({ settings, mode, selection, setSelection }: {
           const selected = !!draft && includes(draft)
           const state = !guess ? '' : includes(target.answer) ? 'correct' : includes(guess) ? 'wrong' : ''
           const choice = c ? [c] : []
-          return <button key={c ?? 'plain'} className={'ear-answer ' + state} disabled={!heard || loading}
+          return <button key={c ?? 'plain'} className={'ear-answer ' + state} disabled={!heard || loading || correct}
             aria-pressed={multi && !guess ? selected : undefined} onClick={() => {
               if (guess) void play([notes(choice, target).full])
               else if (!multi) submit(choice)
@@ -268,26 +286,26 @@ function Session({ settings, mode, selection, setSelection }: {
         })}
       </div>
       {multi && !guess && <button className="ear-primary" disabled={!draft || loading} onClick={() => draft && submit(draft)}>Check answer</button>}
-      {result && <>
-        <div role="status" className={'ear-feedback' + (result.score === 1 ? '' : ' missed')}>
-          <h3>{result.score === 1 ? 'Correct' : 'Answer · ' + label(target.answer)}</h3>
-          {result.score < 1 && <>
-            <p>{result.heard.length > 0 && 'Heard ' + label(result.heard) + '. '}
-              {result.missed.length > 0 && 'Missed ' + label(result.missed) + '. '}
-              {result.added.length > 0 && 'Extra ' + label(result.added) + '. '}
-              {guess.length === 0 && 'You chose plain 7.'}</p>
-            <button className="ear-text-button" disabled={loading} onClick={() => play([notes(guess, target).full, notes(target.answer, target).full])}>▶ Your answer → target</button>
-          </>}
-          {target.answer.map(c => <p key={c}>{c} · {tones[c].hint}</p>)}
+      {result && !correct && <>
+        <div role="status" className="ear-feedback missed">
+          <h3>Answer · {label(target.answer)}</h3>
+          <p>{result.heard.length > 0 && 'Heard ' + label(result.heard) + '. '}
+            {result.missed.length > 0 && 'Missed ' + label(result.missed) + '. '}
+            {result.added.length > 0 && 'Extra ' + label(result.added) + '. '}
+            {guess.length === 0 && 'You chose plain 7.'}</p>
         </div>
-        <button className="ear-primary" disabled={loading} onClick={advance}>{index + 1 === round.length ? 'See results' : 'Play next'}</button>
+        <div className="dc-review" ref={review}>
+          <button className="ear-text-button" disabled={loading} onClick={() => play([notes(guess, target).full, notes(target.answer, target).full])}>▶ Your answer → target</button>
+          <button className="ear-primary" disabled={loading} onClick={advance}>{index + 1 === round.length ? 'See results' : 'Play next'}</button>
+        </div>
       </>}
-    </> : <>
+    </div> : <div className="dc-practice" ref={practice}>
       <h2>Round complete</h2>
       <div className="ear-score">{score} / {round.length}</div>
       {multi && <p>Partial credit counts the colors you heard divided by all distinct colors in your answer and the target.</p>}
       {missed.length > 0 && <button className="ear-primary" onClick={() => start(shuffled(missed))}>Practice missed questions ({missed.length})</button>}
       <button className="ear-primary ear-secondary" onClick={() => start(questions(settings))}>New round</button>
-    </>}
+    </div>}
+    {mode === 'Practice' && result && !correct && target.answer.map(c => <p key={c}>{c} · {tones[c].hint}</p>)}
   </>
 }

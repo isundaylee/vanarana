@@ -56,7 +56,9 @@ test('feature navigation and quiz DOM interactions preserve the chords feature',
   }
 })
 
-test('piano quizzes grade once, allow comparison, review misses and stop on navigation', async () => {
+test('piano quizzes grade once, allow comparison, review misses and stop on navigation', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const advanceClock = () => act(async () => t.mock.timers.tick(800))
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes' })
   const { window } = dom
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
@@ -82,7 +84,12 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
       const score = document.querySelector('.ear-meta').textContent
       await click('.ear-answer:last-child')
       assert.equal(document.querySelector('.ear-meta').textContent, score)
-      await click('.ear-primary')
+      const miss = document.querySelector('.ear-feedback.missed')
+      await advanceClock()
+      if (miss) {
+        assert.equal(document.querySelector('.ear-meta').textContent, score)
+        await click('.ear-primary')
+      }
     }
     assert.equal(document.querySelector('.ear-score').textContent, '4 / 8')
     await click('.ear-primary')
@@ -104,7 +111,9 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
         const button = document.querySelector(i % 2 ? '.ear-answer:last-child' : '.ear-answer')
         await act(async () => button.click())
         assert.ok(button.classList.contains('correct'))
-        await click('.ear-primary')
+        assert.equal(button.disabled, true)
+        assert.equal(document.querySelector('.ear-primary'), null)
+        await advanceClock()
       }
       assert.equal(document.querySelector('.ear-score').textContent, '8 / 8')
       const lesson = document.querySelector('.dc-fields select')
@@ -119,6 +128,7 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
       await click('.mistake-modes button:last-child')
       assert.equal(document.querySelectorAll('.ear-answer[aria-pressed=true]').length, 2)
       await click('.ear-primary')
+      await advanceClock()
       assert.match(document.querySelector('.ear-meta').textContent, /0.5 points/)
       assert.match(document.querySelector('.ear-feedback').textContent, /Extra 13/)
       assert.deepEqual(audio.sources.slice(-9).map(s => s.starts[0].when), [0,0,0,0,0,0.9,0.9,0.9,0.9])

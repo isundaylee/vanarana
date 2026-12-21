@@ -99,3 +99,18 @@
 .dc-restart { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; width: 100%; margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--green-soft); color: var(--green); font-size: 13px; text-align: left; }
 .dc-restart:hover { border-color: var(--green); }
 .dc-restart span { font-size: 12px; }
+.dc-practice, .dc-review { scroll-margin-block: 10px; }
+.dc-review { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; align-items: center; }
+.dc-review .ear-primary { margin: 0; padding-inline: 8px; }
+.dc-review .ear-text-button { color: var(--green); text-align: left; }
+.dc-practice .ear-answer.correct:disabled { opacity: 1; }
+@media (max-width: 760px) {
+  .dominant:has(.dc-practice) { padding-block: 12px 20px; }
+  .dominant:has(.dc-practice) .mistake-modes { margin: 8px 0; }
+  .dc-practice .ear-progress, .dc-practice h2 { margin: 0 0 8px; }
+  .dc-practice h2 { font-size: 22px; }
+  .dc-practice .ear-player { padding: 6px 10px; margin: 8px 0; gap: 6px; }
+  .dc-practice .ear-play { min-width: 86px; padding-inline: 8px; }
+  .dc-practice .ear-feedback, .dc-practice > .ear-primary { margin-top: 10px; }
+  .dc-practice p { margin: 6px 0; line-height: 1.35; }
+}
