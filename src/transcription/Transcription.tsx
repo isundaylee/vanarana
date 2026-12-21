@@ -238,6 +238,12 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
   const explicitMeter = bar?.timeSignature ?? (selectedIndex === 0 ? chart?.timeSignature : undefined)
   const startIndex = cue?.index ?? selectedIndex
   const startPosition = cue?.seconds ?? chart?.timing?.bars[startIndex]?.start ?? 0
+  let barNumber = selectedIndex + 1
+  if (!bar && chart?.timing) {
+    const position = playback.position ?? startPosition
+    const next = chart.timing.bars.findIndex(item => item.start > position)
+    barNumber = next < 0 ? visibleBars.length : next
+  }
   const auditionKey = keys[Math.max(0, selectedIndex)] ?? key
 
   useEffect(() => { if (!active) { void autosave.flush(); sync.current?.stop(); sequencer.current?.stop(); player.current?.stop() } }, [active, autosave])
@@ -802,7 +808,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
           {!explicitEdit && <button disabled={!bar} onClick={() => chooseBar(null)}>Done editing</button>}
           <div className="tx-chart-info">
             <div className="tx-action-label">
-              <span>{selectedIndex >= 0 ? `Bar ${selectedIndex + 1} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
+              <span>{barNumber ? `Bar ${barNumber} of ${visibleBars.length}` : `${visibleBars.length} bars`}</span>
               {bar?.repeatOf && <span>Repeat of bar {bar.repeatOf}</span>}
               {chart.timing && saveStatus}
             </div>

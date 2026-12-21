@@ -117,7 +117,6 @@
 .tx-recording-info a:hover { text-decoration: underline; }
 .transcription .tx-sync-heading select { flex: none; width: auto; padding: 4px 6px; }
 .tx-seek > span { text-align: right; }
-.tx-seek > span span { color: var(--muted); }
 .tx-seek > span, .tx-mix span { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
 .tx-sync input[type=range] { flex: 1; min-width: 0; padding: 0; accent-color: var(--green); cursor: pointer; }
 .tx-mix { display: grid; gap: 4px; margin-top: 6px; }
@@ -147,7 +146,6 @@
 @media (max-width: 480px) {
   .tx-sync { padding: 10px; }
   .tx-seek { gap: 8px; }
-  .tx-seek > span span { display: block; }
   .tx-seek input[type=range] { margin: 0; }
   .tx-mix { gap: 8px; margin-top: 8px; }
 }

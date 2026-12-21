@@ -29,8 +29,6 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
   const [raised, raise] = useState(false)
   const [scrub, setScrub] = useState<number | null>(null)
   const time = scrub ?? position
-  const next = map.bars.findIndex(bar => bar.start > time)
-  const currentBar = next < 0 ? map.bars.length : next
   function change(index: number, volume: number, muted: boolean) {
     applyMix(levels.map((value, i) => i === index ? { volume, muted } : value))
   }
@@ -59,9 +57,7 @@ export default function RecordingControls({ ref, metronome, chart, startPosition
         }}
         onPointerDown={() => setScrub(position)} onPointerUp={event => commitSeek(Number(event.currentTarget.value))}
         onPointerCancel={() => setScrub(null)} />
-      <span>{clock(time)} / {clock(map.duration)}{' '}
-        <span>({currentBar ? `Bar ${currentBar} of ${map.bars.length}` : `${map.bars.length} bars`})</span>
-      </span>
+      <span>{clock(time)} / {clock(map.duration)}</span>
     </div>
     <div className="tx-recording-info">
       <strong>{map.url ? <a href={map.url} target="_blank" rel="noreferrer">{map.title} ↗</a> : map.title}</strong>
