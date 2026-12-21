@@ -114,3 +114,9 @@
   .dc-practice .ear-feedback, .dc-practice > .ear-primary { margin-top: 10px; }
   .dc-practice p { margin: 6px 0; line-height: 1.35; }
 }
+.dc-listen .ear-player { padding: 16px 12px 10px; margin-bottom: 0; }
+.dc-listen audio { display: block; width: 100%; margin-top: 14px; }
+.dc-cue, .dc-tools { display: flex; align-items: center; justify-content: space-between; color: var(--green); font-size: 13px; }
+.dc-cue { padding-inline: 6px; }
+.dc-cue strong { font: 20px Georgia, serif; }
+.dc-tools a, .dc-tools button { font-size: 13px; color: var(--green); }

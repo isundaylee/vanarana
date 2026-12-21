@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import DominantListen from './DominantListen'
 import { ChordPlayer } from '../transcription/player'
 import { KEYS, noteName } from '../transcription/model'
 import { shuffled } from './shuffle'
 import { colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
 
 const defaults: Settings = { pool: ['9'], plain: true, combine: false, root: 0, randomRoot: false, vary: false, context: false }
-const modes = ['Explore', 'Practice'] as const
+const modes = ['Explore', 'Practice', 'Listen'] as const
 type Mode = typeof modes[number]
 
 const practiceKey = 'vanarana.dominantColors.practice.v1'
@@ -55,7 +56,7 @@ export default function DominantColors() {
     if (mode === 'Practice') remember({ settings: next, lesson: index })
   }
 
-  const randomPractice = settings.randomRoot && mode === 'Practice'
+  const randomPractice = settings.randomRoot && mode !== 'Explore'
   function update(change: Partial<Settings>) {
     const next = { ...settings, ...change }
     if (next.pool.length === 1) next.plain = true
@@ -115,8 +116,9 @@ export default function DominantColors() {
             .map(([key, title]) => <label key={key}><input type="checkbox" checked={settings[key]}
               onChange={() => update({ [key]: !settings[key] })} />{title}</label>)}
         </div>
-        <p>Choose colors from different families to combine them. Changing settings starts a fresh round.</p>
+        <p>Choose colors from different families to combine them. Changing settings starts a fresh {mode === 'Listen' ? 'mix' : 'round'}.</p>
       </details>
+      {mode === 'Listen' && <DominantListen key={JSON.stringify(settings)} settings={settings} />}
       <Session key={JSON.stringify([restart, settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
     </main>
   </>
@@ -173,6 +175,7 @@ function Session({ settings, mode, selection, setSelection }: {
   }
 
   useEffect(() => {
+    if (mode === 'Listen') return
     const piano = new ChordPlayer()
     player.current = piano
     return () => { piano.dispose(); player.current = null }
@@ -220,6 +223,7 @@ function Session({ settings, mode, selection, setSelection }: {
     if (credit < 1) void play([notes(choice, target).full, notes(target.answer, target).full])
   }
 
+  if (mode === 'Listen') return null
   return <>
     {error && <p className="ear-error" role="alert">{error}</p>}
     {mode === 'Explore' ? <>

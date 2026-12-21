@@ -75,7 +75,7 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
     await open('dominant-colors')
     await click('.dc-actions button:last-child')
     assert.deepEqual(audio.sources.map(s => s.starts[0].when), [0, 0, 0, 0.9])
-    await click('.mistake-modes button:last-child')
+    await click('.mistake-modes button:nth-child(2)')
     assert.equal(document.querySelector('.ear-answer').disabled, true)
     await click('.ear-play')
     assert.ok(audio.sources.length >= 4)
@@ -105,7 +105,7 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
     try {
       Math.random = () => 0.999
       await open('dominant-colors')
-      await click('.mistake-modes button:last-child')
+      await click('.mistake-modes button:nth-child(2)')
       await click('.ear-play')
       for (let i = 0; i < 8; i++) {
         const button = document.querySelector(i % 2 ? '.ear-answer:last-child' : '.ear-answer')
@@ -125,7 +125,7 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
       await click('.ear-answer:first-child')
       await click('.ear-answer:last-child')
       await click('.mistake-modes button:first-child')
-      await click('.mistake-modes button:last-child')
+      await click('.mistake-modes button:nth-child(2)')
       assert.equal(document.querySelectorAll('.ear-answer[aria-pressed=true]').length, 2)
       await click('.ear-primary')
       await advanceClock()
@@ -160,7 +160,7 @@ test('Restart last practice restores saved settings and clears answers even on t
     assert.equal(find('.dc-restart'), null)
     await select('.dc-fields select', '8')
     await select('.dc-fields label:last-child select', '7')
-    await click('.mistake-modes button:last-child')
+    await click('.mistake-modes button:nth-child(2)')
     await click('.dc-checks label:nth-child(2) input')
     await click('.dc-checks label:last-child input')
     await click('.ear-play')
@@ -186,7 +186,7 @@ test('Restart last practice restores saved settings and clears answers even on t
     const expected = ['♭9', '♯9', '♭13']
     assert.deepEqual(choices(), expected)
     await render(3)
-    await click('.mistake-modes button:last-child')
+    await click('.mistake-modes button:nth-child(2)')
     assert.deepEqual(choices(), expected)
     assert.equal(find('.dc-fields select').value, '-1')
     assert.equal(find('.dc-fields label:last-child select').value, '7')
