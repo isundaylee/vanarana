@@ -806,17 +806,11 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
               {bar?.repeatOf && <span>Repeat of bar {bar.repeatOf}</span>}
               {chart.timing && saveStatus}
             </div>
-            {explicitEdit && <button className="tx-edit-chart"
-              title={editing ? 'Finish editing' : 'Use arrows to move and Enter to edit. Prefix with ^ for a new row, T=3/4 for meter or 1=Eb for key.'}
-              onClick={() => editing ? chooseBar(null) : chooseBar(selectedBar ?? playback.barId ?? visibleBars[0].id, true)}>
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d={editing ? 'M4 12l5 5L20 6' : 'M4 16L16 4l4 4L8 20H4zM13 7l4 4'} /></svg>
-              <span>{editing ? 'Done' : 'Edit bar'}</span>
+            {(bar || chart.timing) && <button className="tx-toggle" disabled={!bar} popoverTarget="tx-bar-note" title="Bar notes">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h5" /></svg>
+              <span>{bar?.note ? 'Edit note' : selectedReviews || bar?.referenceNote ? 'Notes' : 'Add note'}</span>
             </button>}
-            {bar && <>
-              <button className="tx-toggle" popoverTarget="tx-bar-note" title="Bar notes">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h5" /></svg>
-                <span>{bar.note ? 'Edit note' : selectedReviews || bar.referenceNote ? 'Notes' : 'Add note'}</span>
-              </button>
+            {bar && (
               <div key={bar.id} id="tx-bar-note" popover="auto">
                 {selectedReviews?.map(text => <p key={text} className="tx-reviewed-note">{text}</p>)}
                 {showCorrections && bar.referenceNote && <p><strong>Analysis</strong> · {bar.referenceNote}</p>}
@@ -832,7 +826,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
                   <button popoverTarget="tx-bar-note" popoverTargetAction="hide">Done</button>
                 </div>
               </div>
-            </>}
+            )}
             {(reviewed || hasAnalysis) && <button className="tx-toggle tx-review" aria-keyshortcuts="A" title="Show corrections (A)" aria-pressed={showCorrections} disabled={!!draftError}
               onClick={toggleCorrections}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>

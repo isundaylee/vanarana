@@ -284,6 +284,9 @@ async function mountAutoGrowthEditor(charts) {
     window,
     writes,
     byLabel,
+    press: (element, key) => act(async () => {
+      element.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    }),
     saved: () => parseCharts(library.read()),
     click: async element => { assert.ok(element); await act(async () => element.click()) },
     enter: async (text, cursor = text.length) => act(async () => {
@@ -1013,7 +1016,7 @@ test('double-click edits just one revised bar without revealing other correction
     assert.equal(byLabel('Bar chord text').value, '57')
     assert.equal(byLabel('Select bar 3').textContent, '1')
     await editor.enter('4m')
-    await click(document.querySelector('.tx-edit-chart'))
+    await editor.press(byLabel('Bar chord text'), 'Enter')
     assert.equal(byLabel('Select bar 2').textContent, '1')
     assert.equal(saved()[0].bars[1].originalText, '1')
     assert.equal(saved()[0].bars[1].chords[0].quality, 'minor')
@@ -1135,7 +1138,7 @@ test('Tab keeps reviewed charts in edit mode and leaves incomplete drafts untouc
   }
   try {
     await click(byLabel('Select bar 3'))
-    await click(document.querySelector('.tx-edit-chart'))
+    await editor.press(byLabel('Select bar 3'), 'F2')
     await enter('5/')
     assert.equal(await tab(), false)
     assert.equal(byLabel('Bar chord text').value, '5/')
@@ -1217,13 +1220,12 @@ test('empty practice bars hide the answer, grade as typed and retain the attempt
   const editor = await mountAutoGrowthEditor([chart])
   const { byLabel, click, enter, saved } = editor
   const field = () => byLabel('Bar chord text')
-  const edit = () => click(document.querySelector('.tx-edit-chart'))
   const reveal = () => click(document.querySelector('.tx-review'))
   try {
     assert.equal(document.querySelectorAll('.tx-bars .tx-blank').length, 4)
     assert.equal(document.querySelectorAll('.tx-bars .tx-major').length, 0)
     assert.doesNotMatch(document.querySelector('.tx-bars').textContent, /4maj7|5\/7/)
-    await edit()
+    await editor.press(byLabel('Select bar 1'), 'Enter')
     assert.equal(field().value, '')
     await enter('1')
     assert.equal(field().dataset.grade, 'major')
@@ -1231,12 +1233,12 @@ test('empty practice bars hide the answer, grade as typed and retain the attempt
     assert.equal(field().dataset.grade, 'minor')
     await enter('4maj7')
     assert.equal(field().dataset.grade, 'correct')
-    await edit()
+    await editor.press(field(), 'Enter')
     assert.ok(byLabel('Select bar 1').querySelector('.tx-correct'))
     await click(byLabel('Select bar 2'))
-    await edit()
+    await editor.press(byLabel('Select bar 2'), 'Enter')
     await enter('5')
-    await edit()
+    await editor.press(field(), 'Enter')
     await reveal()
     assert.equal(byLabel('Select bar 2').querySelector('.tx-minor').textContent, '5/7')
     assert.equal(byLabel('Select bar 3').textContent, '1')
@@ -1248,10 +1250,10 @@ test('empty practice bars hide the answer, grade as typed and retain the attempt
     assert.equal(document.querySelectorAll('.tx-bars .tx-ungraded').length, 1)
     assert.ok(byLabel('Select bar 4').querySelector('.tx-ungraded'))
     await click(byLabel('Select bar 4'))
-    await edit()
+    await editor.press(byLabel('Select bar 4'), 'Enter')
     await enter('2m')
     assert.equal(field().dataset.grade, 'ungraded')
-    await edit()
+    await editor.press(field(), 'Enter')
     await reveal()
     assert.equal(byLabel('Select bar 4').querySelector('.tx-ungraded').textContent, '2m')
     assert.equal(byLabel('Select bar 4').textContent, '2m')
@@ -1323,13 +1325,12 @@ test('explicit unknowns stay red across reload and reveal, even without a refere
   const editor = await mountAutoGrowthEditor([chart])
   const { click, byLabel, enter, reload } = editor
   const bar = n => byLabel('Select bar ' + n)
-  const edit = () => click(document.querySelector('.tx-edit-chart'))
   try {
     for (const [n, text] of [[1, '1 ?'], [2, '?']]) {
       await click(bar(n))
-      await edit()
+      await editor.press(bar(n), 'Enter')
       await enter(text)
-      await edit()
+      await editor.press(byLabel('Bar chord text'), 'Enter')
     }
     await reload()
     assert.equal(bar(1).querySelector('.tx-correct').textContent, '1')

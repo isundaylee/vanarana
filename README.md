@@ -15,7 +15,7 @@ A personal music practice space for exploring chord voicings and training your e
 
 Open **Library** to create, import, export or delete a chart. Choose a song from the dropdown to switch charts.
 
-On a plain chart, click a bar to edit its scale-degree chords. On a synchronized or reviewed chart, click to select a bar, then use **Edit bar**, double-click the cell or press F2 while the cell has focus. Press **Tab** to edit the next bar or **Shift+Tab** for the previous bar. The entire destination bar is selected for replacement. Enter or Escape closes a valid edit. Incomplete text stays in the editor until you fix or discard it. The last valid chart stays saved.
+On a plain chart, click a bar to edit its scale-degree chords. On a synchronized or reviewed chart, double-click a bar to edit it, or select it and press Enter or F2. Press **Tab** to edit the next bar or **Shift+Tab** for the previous bar. The entire destination bar is selected for replacement. Enter or Escape closes a valid edit. Incomplete text stays in the editor until you fix or discard it. The last valid chart stays saved.
 
 Enter chords such as `1 . 5/7 6m`. A dot holds a chord across slots or bars. Type `?` for a chord you tried but could not identify, as in `1 ? 6m`. It marks that slot red and leaves it silent until you reveal a reference or replace it. Build a chord from a degree, optional quality and extension, then modifiers and a slash bass.
 
