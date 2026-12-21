@@ -1,5 +1,6 @@
 import instruments from '../../content/instruments/manifest.json' with { type: 'json' }
-import type { SampleManifest } from '../ear-training/player'
+
+export type SampleManifest = Readonly<Record<string, string>>
 
 export const samples: SampleManifest = Object.fromEntries(
   Object.entries(instruments).flatMap(([program, pitches]) => pitches.map(midi => [

@@ -1,5 +1,4 @@
-import { samples } from '../data/samples'
-import type { SampleManifest } from '../ear-training/player'
+import { samples, type SampleManifest } from '../data/samples'
 import { MAX_BPM, MIN_BPM } from './model'
 
 type PianoSample = { midi: number; path: string }

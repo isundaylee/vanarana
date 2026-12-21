@@ -4,28 +4,16 @@
     "title": "Ear training",
     "quizzes": [
       {
-        "id": "picardy-thirds",
-        "title": "Picardy Thirds",
-        "href": "#quizzes/ear-training/picardy-thirds",
-        "detail": "8 examples · About 8 seconds each"
-      },
-      {
-        "id": "5-over-7-vs-7m7b5",
-        "title": "5/7 vs 7m7♭5 vs 7m7",
-        "href": "#quizzes/ear-training/5-over-7-vs-7m7b5",
-        "detail": "37 → 6m · 20 questions · All 12 keys"
+        "id": "my-mistakes",
+        "title": "My Mistakes",
+        "href": "#quizzes/ear-training/my-mistakes",
+        "detail": "Your transcriptions · Piano pairs & original recordings"
       },
       {
         "id": "dominant-colors",
         "title": "Dominant Colors",
         "href": "#quizzes/ear-training/dominant-colors",
         "detail": "8 colors · 8 roots · Varied voicings"
-      },
-      {
-        "id": "my-mistakes",
-        "title": "My Mistakes",
-        "href": "#quizzes/ear-training/my-mistakes",
-        "detail": "Your transcriptions · Piano pairs & original recordings"
       }
     ]
   }

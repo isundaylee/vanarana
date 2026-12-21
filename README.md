@@ -52,13 +52,12 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 
 ## Quizzes
 
-The quiz hub groups practice exercises by category. Start with **[Picardy Thirds](https://vanarana.ljh.me/#quizzes/ear-training/picardy-thirds)** under Ear training: listen to eight short piano and orchestral examples and distinguish a minor-tonic ending from a Picardy third.
-
-Replay or seek within an example, review explanations for missed answers, check your score, and practice just the questions you missed. Correct answers advance immediately; missed answers stay open for review. Enable **Autoplay next** to play each next example automatically (off by default). New rounds are shuffled by default. Keyboard shortcuts support playback, answers, and advancing through the quiz.
+- **[My Mistakes](https://vanarana.ljh.me/#quizzes/ear-training/my-mistakes)** builds two-choice questions from major mistakes in saved transcriptions. Practice with original recordings when available or use Piano to hear new keys. Choose a root pair, shared bass, different bass, chord quality or shared notes. For chords over degree 7, select **Same bass → Bass 7**.
+- **[Dominant Colors](https://vanarana.ljh.me/#quizzes/ear-training/dominant-colors)** trains eight dominant chords across different roots and voicings. Compare answers on piano and retry missed questions.
 
 ## Your data and audio
 
-Chord edits are stored locally in your browser and do not sync between devices; quiz scores reset when you refresh. Quiz and transcription audio use self-hosted instrument samples; transcription uses the bundled piano. Held chords sustain without a new attack and decay naturally. No third-party audio service is used.
+Chord edits and My Mistakes scores are stored in this browser. Scores are separate from transcription grades. Dominant Colors scores last for the round. Piano playback uses bundled samples. Held chords sustain without a new attack and decay naturally. No third-party audio service is used.
 
 Instrument samples are derived from CC0 libraries by Versilian Studios and contributors. See [sample credits and provenance](public/audio/instruments/ATTRIBUTION.md).
 

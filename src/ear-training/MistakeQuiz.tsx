@@ -4,7 +4,7 @@ import { chordLabel, degreeName, KEYS, noteName, type Chord } from '../transcrip
 import { ChordPlayer } from '../transcription/player'
 import { cadence, clipWindow, defaultContext, bass, groups, makeRound, mistakes, practicePool, rankedTags, scoreKey, voicing, type Group, type History, type Mistake, type Mode, type Question } from './mistakes'
 import ClipTimeline from './ClipTimeline'
-import { shuffledStudies } from './round'
+import { shuffled } from './shuffle'
 
 const storageKey = 'vanarana.mistakes.v1'
 function loadHistory(): History {
@@ -229,7 +229,7 @@ function Prompt({ question, mode, group, padding, setPadding, onGrade, onNext, l
   </>
 }
 
-export default function MistakeQuiz() {
+export default function MistakeQuiz({ bassSeven = false }: { bassSeven?: boolean }) {
   const [items, setItems] = useState<Mistake[]>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -246,10 +246,20 @@ export default function MistakeQuiz() {
   useEffect(() => {
     const controller = new AbortController()
     loadLibrary(controller.signal).then(({ charts }) => {
-      if (!controller.signal.aborted) setItems(mistakes(charts))
+      if (controller.signal.aborted) return
+      const loaded = mistakes(charts)
+      if (bassSeven) {
+        const matches = loaded.filter(item => item.tags['Same bass'].includes('Bass 7'))
+        if (matches.length) {
+          setGroup('Same bass')
+          setFocus('Bass 7')
+          if (!matches.some(item => item.clip)) setMode('Piano')
+        }
+      }
+      setItems(loaded)
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, bassSeven])
 
   const available = practicePool(items ?? [], mode, group)
   const pool = focus ? practicePool(available, mode, group, focus) : available
@@ -327,7 +337,7 @@ export default function MistakeQuiz() {
           <h2>Round complete</h2>
           <div className="ear-score">{score} / {answered}</div>
           {answered < round.length && <p>{round.length - answered} skipped</p>}
-          {!!missed.length && <button className="ear-primary" onClick={() => start(shuffledStudies(missed).map(q => ({ ...q, options: shuffledStudies(q.options) })))}>Retry missed questions ({missed.length})</button>}
+          {!!missed.length && <button className="ear-primary" onClick={() => start(shuffled(missed).map(q => ({ ...q, options: shuffled(q.options) })))}>Retry missed questions ({missed.length})</button>}
           <button className="ear-primary ear-secondary" onClick={newRound}>New round</button>
         </>}
     </main>

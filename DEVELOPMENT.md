@@ -65,7 +65,7 @@ Vite bundles the JSON in [content/](content/) at build time. Run the checks abov
 
 - `chords/voicings.json` holds the catalog. Keep IDs stable so local edits still match. **Export edits** copies a JSON object. Merge its `shapes` into the array by ID and remove rows in `deletedIds`. The last degree in the final stack determines the top note.
 - `chords/families.json` supplies labels and descriptions. Family inference and supported IDs live in `src/data/chords.ts`.
-- `quizzes/categories.json` lists quizzes. Keep links aligned with `src/FeatureApp.tsx`. In `quizzes/picardy-thirds/`, each question ID matches a key in `sequences.json`. Timing is in seconds.
+- `quizzes/categories.json` lists quizzes. Keep links aligned with `src/FeatureApp.tsx`.
 - `instruments/manifest.json` maps each zero-based MIDI program to available pitches. Each pair needs a file at `public/audio/instruments/<program>-<pitch>.wav`. Quizzes and transcription share this bank.
 
 ## Compatibility and content constraints
@@ -73,7 +73,6 @@ Vite bundles the JSON in [content/](content/) at build time. Run the checks abov
 - Keep the existing `chord-atlas.local-shapes.v1` and `chord-atlas.last-voicing-type` storage keys. The Vanarana rebrand must not discard saved edits or preferences; any future format change needs a migration.
 - Preserve the legacy `#ear-training` deep link alongside the current quiz route.
 - Chord catalog edits can be prepared in the UI and copied with **Export edits**. Commit exported changes before clearing local overrides; clearing unmatched edits discards them.
-- Ear-training arrangements are fixed, committed MIDI note, timing, velocity, and instrument data. Preserve their original keys and answer identities. Do not replace them with runtime-generated music or third-party audio services.
 - Self-hosted instrument samples derive from CC0 VSCO 2 Community Edition and VCSL recordings. Preserve the bundled license texts, [attribution](public/audio/instruments/ATTRIBUTION.md), and [per-sample provenance](public/audio/instruments/provenance.json) when changing assets. The provenance records source commits, pitches, and offline transformations. VSCO orchestral filenames use an octave convention one lower than scientific pitch notation; verify actual pitches rather than trusting names.
 
 ## Synchronized packages

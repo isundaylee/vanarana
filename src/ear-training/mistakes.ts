@@ -1,5 +1,5 @@
 import { barKeys, barTime, chartVersions, degreeName, qualityDefinition, type Chart, type Chord } from '../transcription/model'
-import { shuffledStudies } from './round'
+import { shuffled } from './shuffle'
 
 export type Mode = 'Piano' | 'Recordings'
 export type History = Record<string, { correct: number; attempts: number }>
@@ -160,7 +160,7 @@ export function makeRound(items: Mistake[], mode: Mode, history: History, group:
     const mastery = score ? score.correct / (score.attempts + 3) : 0
     return [tag, Math.sqrt(songs) * (1 - .85 * mastery)]
   }))
-  const keys = shuffledStudies(Array.from({ length: 12 }, (_, i) => i))
+  const keys = shuffled(Array.from({ length: 12 }, (_, i) => i))
   const round: Question[] = []
   let remaining = pool.slice()
   for (const key of keys) {
@@ -178,7 +178,7 @@ export function makeRound(items: Mistake[], mode: Mode, history: History, group:
     const piano = mode === 'Piano'
     round.push({ item, key: piano ? key : item.key, floor: 55 + Math.floor(Math.random() * 8),
       target: piano && Math.random() < .5 ? item.entry : item.reference,
-      options: shuffledStudies([item.entry, item.reference]) })
+      options: shuffled([item.entry, item.reference]) })
   }
   return round
 }
