@@ -104,6 +104,23 @@ export class ChordPlayer {
     })
   }
 
+  /** Let a color enter and leave without striking the underlying chord again. */
+  async playOverChord(base: number[], colors: number[]): Promise<void> {
+    if (this.disposed) return
+    this.stop()
+    const notes = [...base, ...colors]
+    const samples = notes.map(note => this.nearestSample(note))
+    await this.activate(this.request, [...new Set(samples)], context => {
+      const start = context.currentTime
+      notes.forEach((note, i) => {
+        const sample = samples[i]
+        const held = i < base.length
+        this.schedulePiano(context, this.buffers.get(sample.midi)!, 2 ** ((note - sample.midi) / 12),
+          start + (held ? 0 : 0.9), 0.65 / notes.length, held ? 2.9 : 1.1, true)
+      })
+    })
+  }
+
   /** Load all pitches together so the gaps between chords stay exact. */
   async playPhrase(chords: number[][]): Promise<void> {
     if (this.disposed) return

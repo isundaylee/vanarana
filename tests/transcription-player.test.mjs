@@ -723,3 +723,10 @@ test('metronome schedules mixed quarter and eighth clicks from the chart pattern
   assert.deepEqual(sources.map(s => s.starts[0].when), [0, .5, 1, 1.5, 1.75, 2, 2.25, 2.5, 2.75])
   assert.deepEqual(sources.map(s => s.frequency.events[0][1]), [1320, 880, 880, 1320, 880, 880, 1320, 880, 880])
 })
+
+test('a color enters and releases while the original shell sustains', async t => {
+  const { player, sources } = setup(t)
+  await player.playOverChord([48, 52, 58], [61, 68])
+  assert.deepEqual(sources.map(s => s.starts[0].when), [0, 0, 0, 0.9, 0.9])
+  assert.ok(sources[3].stops[0] < sources[0].stops[0])
+})
