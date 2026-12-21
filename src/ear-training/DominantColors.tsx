@@ -3,9 +3,9 @@ import DominantListen from './DominantListen'
 import { ChordPlayer } from '../transcription/player'
 import { KEYS, noteName } from '../transcription/model'
 import { shuffled } from './shuffle'
-import { cadences, contexts, destinations, homeKey, progression, isMinor, isSecondary, resolutions, targetRoot, usesHome, colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
+import { cadences, contexts, destinations, homeKey, progression, isMinor, isSecondary, resolutions, targetIndex, targetRoot, usesHome, colors, grade, lessons, notes, phrase, questions, resolution, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
 
-const defaults: Settings = { pool: ['9'], plain: true, combine: false, randomRoot: false, vary: false, context: 'isolated', quality: 'both', destinations: [...destinations] }
+const defaults: Settings = { pool: ['9'], plain: true, combine: false, randomRoot: false, vary: false, arpeggio: false, context: 'isolated', quality: 'both', destinations: [...destinations] }
 const modes = ['Explore', 'Practice', 'Listen'] as const
 type Mode = typeof modes[number]
 
@@ -24,15 +24,15 @@ function loadPractice(): PracticeSetup | null {
       settings.quality = enabled ? 'major' : 'both'
       settings.destinations = [...destinations]
     }
-    const { pool, plain, combine, randomRoot, vary, context, quality } = settings
+    const { pool, plain, combine, randomRoot, vary, arpeggio = false, context, quality } = settings
     if (!Number.isInteger(lesson) || lesson < -1 || lesson >= lessons.length ||
         !Array.isArray(pool) || !pool.length || new Set(pool).size !== pool.length ||
         !pool.every(c => colors.includes(c)) || (pool.length === 1 && !plain) ||
         !Object.hasOwn(contexts, context) || !Object.hasOwn(resolutions, quality) ||
         !Array.isArray(settings.destinations) ||
         !settings.destinations.length || !settings.destinations.every(d => destinations.includes(d)) ||
-        !cadences(settings).length || ![plain, combine, randomRoot, vary].every(flag => typeof flag === 'boolean')) return null
-    return { lesson, settings: { pool, plain, combine, randomRoot, vary, context, quality, destinations: settings.destinations } }
+        !cadences(settings).length || ![plain, combine, randomRoot, vary, arpeggio].every(flag => typeof flag === 'boolean')) return null
+    return { lesson, settings: { pool, plain, combine, randomRoot, vary, arpeggio, context, quality, destinations: settings.destinations } }
   } catch {
     return null
   }
@@ -117,7 +117,7 @@ export default function DominantColors() {
           </select></label>
       </div>
       <details className="dc-options">
-        <summary>Settings · {settings.plain && '7 · '}{settings.pool.join(' · ')}{settings.combine && ' · Mix'}{settings.randomRoot ? byKey ? ' · Random keys' : ' · Random roots' : byKey ? ' · Home C' : ' · Root C'}</summary>
+        <summary>Settings · {settings.plain && '7 · '}{settings.pool.join(' · ')}{settings.combine && ' · Mix'}{settings.arpeggio && ' · Arpeggio'}{settings.randomRoot ? byKey ? ' · Random keys' : ' · Random roots' : byKey ? ' · Home C' : ' · Root C'}</summary>
         <div className="mistake-groups">
           <button aria-pressed={settings.plain} disabled={settings.pool.length === 1} onClick={() => update({ plain: !settings.plain })}>Plain 7</button>
           {colors.map(c => <button key={c} aria-pressed={settings.pool.includes(c)}
@@ -129,11 +129,15 @@ export default function DominantColors() {
             .map(([key, title]) => <label key={key}><input type="checkbox" checked={settings[key]}
               onChange={() => update({ [key]: !settings[key] })} />{title}</label>)}
         </div>
-        {settings.context !== 'isolated' && <div className="dc-context">
-          <label>Resolution<select value={settings.quality} onChange={e => update({ quality: e.target.value as Settings['quality'] })}>
-            {Object.entries(resolutions).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+        <div className="dc-context">
+          <label>Playback<select value={settings.arpeggio ? 'arpeggio' : 'block'} onChange={e => update({ arpeggio: e.target.value === 'arpeggio' })}>
+            <option value="block">Block</option>
+            <option value="arpeggio">Arpeggio</option>
           </select></label>
-        </div>}
+          {settings.context !== 'isolated' && <label>Resolution<select value={settings.quality} onChange={e => update({ quality: e.target.value as Settings['quality'] })}>
+            {Object.entries(resolutions).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+          </select></label>}
+        </div>
         {byKey && <>
           <p>Secondary destinations in the home major key</p>
           <div className="mistake-groups">
@@ -223,14 +227,18 @@ function Session({ settings, mode, selection, setSelection }: {
     return () => { piano.dispose(); player.current = null }
   }, [mode])
 
-  async function play(chords: number[][], action: 'listen' | 'question' | 'layer' = 'listen') {
+  function playTarget(choice: Color[], q: Question, action: 'listen' | 'question' = 'listen') {
+    return play(phrase(choice, q), action, [targetIndex(q.cadence)])
+  }
+
+  async function play(chords: number[][], action: 'listen' | 'question' | 'layer' = 'listen', targets = chords.map((_, i) => i)) {
     const piano = player.current
     if (!piano) return
     setError('')
     setLoading(true)
     try {
       if (action === 'layer') await piano.playOverChord(base, extra)
-      else await piano.playPhrase(chords)
+      else await piano.playPhrase(chords, settings.arpeggio ? targets : [])
       if (action === 'question' && piano === player.current) setHeard(true)
     } catch (e) {
       if (piano === player.current) setError(e instanceof Error ? e.message : 'Could not play the piano.')
@@ -255,7 +263,7 @@ function Session({ settings, mode, selection, setSelection }: {
     setDraft(null)
     setHeard(false)
     setError('')
-    if (next) void play(phrase(next.answer, next), 'question')
+    if (next) void playTarget(next.answer, next, 'question')
     else player.current?.stop()
   }
 
@@ -282,18 +290,18 @@ function Session({ settings, mode, selection, setSelection }: {
         {pool.map(c => <button key={c} disabled={loading} aria-pressed={selection.includes(c)} onClick={() => {
           const next = toggle(selection, c, multi)
           setSelection(next)
-          void play(phrase(next, example))
+          void playTarget(next, example)
         }}>{c} <span>{noteName(tones[c].step, root, tones[c].family - 8)}</span></button>)}
       </div>
       <div className="ear-player ear-player-row">
-        <button className="ear-play" disabled={loading} onClick={() => play(phrase(selection, example))}>
+        <button className="ear-play" disabled={loading} onClick={() => playTarget(selection, example)}>
           {loading ? 'Loading…' : cadence === 'isolated' ? 'Play chord' : 'Play progression'}
         </button>
         <span>{full.map(pitchName).join(' · ')}</span>
       </div>
       <div className="dc-actions">
         <button disabled={loading} onClick={() => play([base])}>Base only</button>
-        <button disabled={loading || !extra.length} onClick={() => play([extra])}>Color only</button>
+        <button disabled={loading || !extra.length} onClick={() => play([[...extra].sort((a, b) => a - b)])}>Color only</button>
         <button disabled={loading || !extra.length} onClick={() => play([], 'layer')}>Add & remove</button>
       </div>
       {single && landing !== null && <button className="ear-text-button" disabled={loading}
@@ -303,12 +311,12 @@ function Session({ settings, mode, selection, setSelection }: {
       {settings.randomRoot && <button className="ear-text-button" disabled={loading} onClick={() => {
         const next = shuffled(KEYS.map((_, i) => i).filter(i => i !== key))[0]
         setKey(next)
-        void play(phrase(selection, { ...example, root: targetRoot(settings, cadence, next) }))
+        void playTarget(selection, { ...example, root: targetRoot(settings, cadence, next) })
       }}>{usesHome(context) ? 'Change key' : 'Change root'}</button>}
       {vary && <button className="ear-text-button" disabled={loading} onClick={() => {
         const next = (voicing + 1) % 4
         setVoicing(next)
-        void play(phrase(selection, { ...example, voicing: next }))
+        void playTarget(selection, { ...example, voicing: next })
       }}>Change voicing · {voicing + 1} / 4</button>}
       {selection.map(c => <p key={c}><strong>{c}</strong> · {tones[c].hint}</p>)}
       {selection.length > 0 && <p>Play the base, sing the color, then check it with “Color only”.</p>}
@@ -319,7 +327,7 @@ function Session({ settings, mode, selection, setSelection }: {
       <div className="ear-progress"><div style={{ width: (answers.length / round.length) * 100 + '%' }} /></div>
       <h2 aria-live="polite">{correct ? '✓ Correct' : multi ? 'Which colors do you hear?' : 'Which sound do you hear?'}</h2>
       <div className="ear-player ear-player-row">
-        <button className="ear-play" disabled={loading || correct} onClick={() => play(phrase(target.answer, target), 'question')}>
+        <button className="ear-play" disabled={loading || correct} onClick={() => playTarget(target.answer, target, 'question')}>
           {loading ? 'Loading…' : heard ? 'Replay' : 'Play'}
         </button>
         <span>{target.cadence === 'isolated' ? 'Root' : isSecondary(target.cadence) ? 'Third chord' : 'Middle chord'} {KEYS[target.root]}</span>

@@ -27,6 +27,7 @@ export type Settings = {
   combine: boolean
   randomRoot: boolean
   vary: boolean
+  arpeggio: boolean
   context: keyof typeof contexts
   quality: keyof typeof resolutions
   destinations: Destination[]
@@ -56,6 +57,10 @@ export function homeKey({ root, cadence }: Question) {
 
 export function isSecondary(c: Cadence): c is Destination {
   return c !== 'isolated' && c !== 'I' && c !== 'i'
+}
+
+export function targetIndex(cadence: Cadence) {
+  return cadence === 'isolated' ? 0 : isSecondary(cadence) ? 2 : 1
 }
 
 export const lessons: { name: string; pool: Color[]; plain: boolean; combine?: boolean; context?: boolean }[] = [

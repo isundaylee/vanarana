@@ -730,3 +730,12 @@ test('a color enters and releases while the original shell sustains', async t =>
   assert.deepEqual(sources.map(s => s.starts[0].when), [0, 0, 0, 0.9, 0.9])
   assert.ok(sources[3].stops[0] < sources[0].stops[0])
 })
+
+test('arpeggios stagger just the target, hold it and delay the resolving chord', async t => {
+  const { player, sources } = setup(t)
+  await player.playPhrase([[43, 53, 58], [36, 52, 58, 61], [41, 57, 60]], [1])
+  const starts = sources.map(s => Math.round(1000 * s.starts[0].when))
+  assert.deepEqual(starts, [0, 0, 0, 900, 1120, 1340, 1560, 2460, 2460, 2460])
+  const ends = sources.slice(3, 7).map(s => Math.round(1000 * s.stops[0]))
+  assert.equal(new Set(ends).size, 1)
+})

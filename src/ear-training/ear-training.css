@@ -120,7 +120,12 @@
 .dc-cue { padding-inline: 6px; }
 .dc-cue strong { font: 20px Georgia, serif; }
 .dc-tools a, .dc-tools button { font-size: 13px; color: var(--green); }
-.dc-context { margin-top: 6px; }
+.dc-context { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .dc-context select { display: block; width: 100%; min-height: 44px; margin-top: 5px; color: var(--green); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
 .dc-progression span { display: inline-block; white-space: pre; }
 .dc-progression strong { color: var(--green); background: var(--green-soft); padding: 2px 4px; border-radius: 4px; }
+@media (max-width: 420px) {
+  .dc-fields { grid-template-columns: 1fr; gap: 4px; }
+  .dc-fields label { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; }
+  .dc-fields select { margin: 0; }
+}

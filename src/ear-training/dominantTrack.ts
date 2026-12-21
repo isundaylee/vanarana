@@ -1,5 +1,6 @@
 import { samples } from '../data/samples'
-import { phrase, questions, type Cadence, type Color, type Settings } from './dominantVoicings'
+import { phraseTiming } from '../transcription/player'
+import { phrase, questions, targetIndex, type Cadence, type Color, type Settings } from './dominantVoicings'
 
 const rate = 22050
 const piano = Object.keys(samples).filter(key => key.startsWith('0:')).map(key => Number(key.slice(2)))
@@ -23,17 +24,18 @@ async function load(path: string, signal: AbortSignal) {
   return new Int16Array(data, 44)
 }
 
-function renderChord(notes: number[], seconds: number, bank: Map<number, Int16Array>) {
+function renderChord(notes: number[], seconds: number, spacing: number, bank: Map<number, Int16Array>) {
   const output = new Int16Array(Math.round(rate * seconds))
-  const voices = notes.map(note => {
+  const voices = notes.map((note, i) => {
     const source = nearest(note)
-    return { wave: bank.get(source)!, speed: 2 ** ((note - source) / 12) }
+    return { offset: Math.round(i * spacing * rate), wave: bank.get(source)!, speed: 2 ** ((note - source) / 12) }
   })
   const gain = 0.88 / Math.sqrt(notes.length)
   for (let i = 0; i < output.length; i++) {
     let sum = 0
-    for (const { wave, speed } of voices) {
-      const pos = i * speed
+    for (const { wave, speed, offset } of voices) {
+      if (i < offset) continue
+      const pos = (i - offset) * speed
       const k = Math.floor(pos)
       if (k + 1 < wave.length) sum += wave[k] + (wave[k + 1] - wave[k]) * (pos - k)
     }
@@ -72,7 +74,10 @@ export async function buildTrack(settings: Settings, signal: AbortSignal) {
   const betweenWords = new Int16Array(Math.round(0.14 * rate))
   for (const item of items) {
     const start = frames / rate
-    item.chords.forEach((chord, i) => append(renderChord(chord, i === item.chords.length - 1 ? 1.4 : 0.9, bank)))
+    const arpeggiate = settings.arpeggio ? [targetIndex(item.cadence)] : []
+    for (const { notes, duration, spacing } of phraseTiming(item.chords, arpeggiate)) {
+      append(renderChord(notes, duration, spacing, bank))
+    }
     append(silence)
     cues.push({ start, reveal: frames / rate, root: item.root, cadence: item.cadence, answer: item.answer })
     item.words.forEach((word, i) => {

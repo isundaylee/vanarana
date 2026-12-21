@@ -12,7 +12,7 @@ test('hands-free WAV leaves three seconds after each question and speaks the sel
   t.mock.method(globalThis, 'fetch', async path => new Response(read(path)))
   const options = { context: 'isolated', quality: 'major', pool: colors, plain: true, combine: false, randomRoot: true, vary: true }
   for (const context of ['isolated', 'tonic', 'secondary']) {
-    const settings = context !== 'isolated' ? { ...options, context, destinations: ['vi'], quality: 'minor', combine: true, pool: ['♭9', '13'], plain: false } : options
+    const settings = context !== 'isolated' ? { ...options, context, arpeggio: context === 'secondary', destinations: ['vi'], quality: 'minor', combine: true, pool: ['♭9', '13'], plain: false } : options
     const { audio, cues } = await buildTrack(settings, new AbortController().signal)
     assert.equal(audio.type, 'audio/wav')
     assert.equal(cues.length, 120)
@@ -25,7 +25,7 @@ test('hands-free WAV leaves three seconds after each question and speaks the sel
     for (const cue of cues.slice(0, 8)) {
       const reveal = offset(cue.reveal)
       const duration = { isolated: 4.4, tonic: 6.2, secondary: 9.8 }[context]
-      assert.equal(reveal - offset(cue.start), 2 * Math.round(rate * duration))
+      assert.equal(reveal - offset(cue.start), 2 * Math.round(rate * (duration + (settings.arpeggio ? 0.22 * (2 + cue.answer.length) : 0))))
       if (context === 'secondary') assert.equal(cue.cadence, 'vi')
       const gap = reveal - 3 * rate * 2
       const chord = Buffer.from(await audio.slice(offset(cue.start), gap).arrayBuffer())
