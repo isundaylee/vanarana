@@ -1,0 +1,70 @@
+import { z } from 'zod'
+import { validQuality, type Quality } from '../../transcription/qualities.ts'
+
+const id = z.string().regex(/^[a-f0-9]{32}$/)
+const count = z.int().nonnegative()
+const key = count.max(11)
+const instrument = z.enum(['Piano', 'Strings'])
+const phrase = z.array(z.array(count.max(127)).min(1).max(24)).min(1).max(16)
+const strings = z.array(z.string().max(256)).max(64)
+const colors = z.array(z.enum(['♭9', '9', '♯9', '♯11', '♭13', '13'])).max(6)
+const destination = z.enum(['ii', 'iii', 'IV', 'V', 'vi'])
+const resolution = z.union([destination, z.literal('I')])
+const chord = z.object({
+  id: z.string(), root: key, quality: z.custom<Quality>(validQuality), bass: key.optional(),
+  rootSpelling: z.string().optional(), bassSpelling: z.string().optional(),
+})
+const seconds = z.number().nonnegative()
+const group = z.enum(['Root pairs', 'Same bass', 'Different bass', 'Chord quality', 'Shared notes'])
+const source = z.object({
+  chart: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/), name: z.string(), bar: count.positive(),
+  slot: count.positive(), key, entry: chord, reference: chord, tags: z.record(group, strings),
+  clip: z.object({ target: seconds, end: seconds, duration: seconds }).optional(),
+})
+const common = {
+  version: z.literal(1), id, sessionId: id, timestamp: z.iso.datetime(), questionIndex: count,
+  score: z.number().min(0).max(1), correct: z.boolean(), tags: strings,
+  replayCount: count, responseTimeMs: count, retryOf: id.optional(),
+}
+const substitution = <T extends z.ZodType>(value: T) => z.object({
+  expected: value, response: value,
+  errors: z.array(z.object({ type: z.literal('substitution'), expected: value, response: value })).max(1),
+})
+export const resultSchema = z.discriminatedUnion('quizId', [
+  z.object({ ...common, quizId: z.literal('dominant-colors'), data: z.object({
+    settings: z.object({
+      instrument, pool: colors.min(1), plain: z.boolean(), combine: z.boolean(), randomRoot: z.boolean(),
+      vary: z.boolean(), arpeggio: z.boolean(), context: z.enum(['isolated', 'tonic', 'secondary', 'mixed']),
+      quality: z.enum(['both', 'major', 'minor']), destinations: z.array(destination),
+    }),
+    question: z.object({ root: key, cadence: z.union([resolution, z.literal('i'), z.literal('isolated')]), voicing: count.max(3), phrase }),
+    expected: colors, response: colors, errors: z.object({ missed: colors, added: colors }),
+  }) }),
+  z.object({ ...common, quizId: z.literal('chord-progressions'), data: substitution(resolution).extend({
+    settings: z.object({
+      instrument, pool: z.array(resolution).min(2), approach: z.enum(['pair', 'dominant', 'mixed']),
+      key: z.union([key, z.literal('random')]), predict: z.boolean(), vary: z.boolean(),
+    }),
+    question: z.object({ home: key, pair: z.boolean(), voicing: count.max(3), phrase }),
+  }) }),
+  z.object({ ...common, quizId: z.literal('my-mistakes'), data: substitution(chord).extend({
+    settings: z.object({
+      mode: z.enum(['Piano', 'Recordings']), group, focus: z.string(),
+      padding: z.object({ leadIn: seconds, release: seconds }),
+    }),
+    question: z.object({
+      source, key, floor: count.max(127), options: z.array(chord).length(2), phrase,
+      clip: z.object({ start: seconds, target: seconds, end: seconds, stop: seconds }).optional(),
+    }),
+  }) }),
+]).refine(r => r.correct === (r.score === 1))
+
+export type QuizResult = z.infer<typeof resultSchema>
+export type Answer = Pick<QuizResult, 'score' | 'tags'> & (
+  { [K in QuizResult['quizId']]: Pick<Extract<QuizResult, { quizId: K }>, 'quizId' | 'data'> }[QuizResult['quizId']]
+)
+
+export const legacySchema = z.object({
+  id, history: z.record(z.string().max(256), z.object({ attempts: count, correct: count }).refine(s => s.correct <= s.attempts)),
+})
+export type Legacy = z.infer<typeof legacySchema>

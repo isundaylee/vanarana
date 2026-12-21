@@ -133,3 +133,17 @@ RecordingDialog owns a body portal, background inert state, focus trapping, and 
 Recording must not clear in-flow notices or add a background transport-status row before the dialog captures scroll. Keep existing notices stable; announce recording results in the existing out-of-flow live region so closing cannot shift the chart by inserting a banner.
 
 Keep chart editing/recording actions in the top settings grid. Done and Undo stay mounted (disabled when unavailable), preventing selection or a completed take from adding/removing toolbar rows above the chart. Recording speed is a normal aligned settings field; avoid recreating a lower recording panel.
+
+## Quiz results
+
+Run one server process per private results directory. Set `VANARANA_QUIZ_DIR` to override
+`~/.vanarana/quiz-results`. Back up this directory alongside the transcription library.
+Include `quiz-results.mjs`, `src/ear-training/results/schema.ts`, and
+`src/transcription/qualities.ts` in production. All visitors share the same results.
+Keep this API on a trusted network. Session files include answers and transcription
+reference excerpts. Recording replay depends on the original chart audio remaining available.
+
+POST a versioned graded answer as JSON to `/api/quiz-results`. Reuse its ID, session ID
+and question index on retry. GET the same path (optionally with `?quizId=...`) for
+`{ results, imports }`. Each quiz directory holds one JSON array per round. The
+`legacy` directory holds separate browser imports of My Mistakes tag totals.
