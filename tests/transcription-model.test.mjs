@@ -486,6 +486,21 @@ test('grading compares musical identity independently of spelling and compact pi
   assert.equal(grade('513','57add13'), 'minor')
 })
 
+test('full credit follows the complete pitch set and bass across different chord roots', () => {
+  const grade = (answer, referenceText) => barVersions({ chords: parseBarText(answer), referenceText }).automatic
+  for (const [a, b] of [
+    ['57sus4b9', '4m6/5'], ['6m7', '16/6'], ['2m7', '46/2'], ['5sus4', '1sus2/5'],
+    ['1/2', '1add9/2'],
+  ]) {
+    assert.deepEqual(grade(a, b), ['correct'])
+    assert.deepEqual(grade(b, a), ['correct'])
+  }
+  assert.deepEqual(grade('57sus4b9 .', '4m6/5'), ['correct', 'correct'])
+  assert.deepEqual(grade('57sus4b9', '4m6/5 4m6/5'), ['correct', 'missing'])
+  assert.deepEqual(grade('6m7 37/#5 3m7 513', '16 #5dim7 1maj9/3 57add13'),
+    ['major', 'major', 'major', 'minor'])
+})
+
 test('the grammar rejects incomplete, contradictory and malformed combinations on entry and import', () => {
   for (const text of ['1mM','1mMaj7','1maj','1maj6','1m7sus4','17b9#9','17#5no5','17no3no3',
     '17add','1sus4no3','16/9/','16/9/9','17b13b13','1add9b9','17add9garbage']) {

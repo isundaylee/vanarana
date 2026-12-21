@@ -261,19 +261,29 @@ function bassPitch(chord: Chord) {
   return chord.bass ?? chord.root
 }
 
+// One bit per pitch class in the chart key. Include the bass and every written
+// tone, even when the compact playback voicing omits a fifth or ninth.
+function pitchClassMask(chord: Chord, intervals: readonly number[]) {
+  let mask = 1 << bassPitch(chord)
+  for (const interval of intervals) mask |= 1 << ((chord.root + interval) % 12)
+  return mask
+}
+
 /** Compare the learner answer first and the reference second. */
 export function correctionLevel(original: Chord | undefined, current: Chord | undefined) {
   if (!original || !current || original.unknown || current.unknown || original.hold !== current.hold) return 'major'
   if (current.hold) return
   const a = qualityDefinition(original.quality)
   const b = qualityDefinition(current.quality)
+  if (bassPitch(original) === bassPitch(current) &&
+      pitchClassMask(original, a.intervals) === pitchClassMask(current, b.intervals)) return
   // Suspensions occupy the third slot, but only a minor vs major third changes the grade to major.
   const thirdConflict = (a.third === 3 && b.third === 4) || (a.third === 4 && b.third === 3)
   const addedDominantSeventh = a.dominant && b.seventh === undefined
   if (original.root !== current.root || thirdConflict || addedDominantSeventh ||
       (a.fifth !== undefined && b.fifth !== undefined && a.fifth !== b.fifth) ||
       (a.seventh !== undefined && b.seventh !== undefined && a.seventh !== b.seventh)) return 'major'
-  if (a.identity !== b.identity || bassPitch(original) !== bassPitch(current)) return 'minor'
+  return 'minor'
 }
 
 function offsetChord(chord: Chord, offset: number): Chord {
