@@ -1,4 +1,4 @@
-import { colors, notes, questions } from '../src/ear-training/dominantVoicings.ts'
+import { colors, grade, lessons, notes, phrase, questions, toggle, tones } from '../src/ear-training/dominantVoicings.ts'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import test from 'node:test'
@@ -22,30 +22,55 @@ test('instrument manifest matches the bundled recordings', () => {
   assert.deepEqual(Object.values(samples).sort(), paths.sort())
 })
 
-test('dominant rounds use all eight colors and varied roots and voicings', () => {
-  const round = questions()
-  assert.equal(round.length, 8)
-  assert.equal(new Set(round.map(q => q.shift)).size, 8)
-  assert.deepEqual(round.map(q => q.label).sort(), colors.map(c => c.label).sort())
+test('dominant lessons isolate contrasts and randomize difficulty independently', () => {
+  const fixed = { root: 7, randomRoot: false, vary: false }
+  for (const lesson of lessons) {
+    const round = questions({ ...lesson, ...fixed })
+    assert.equal(round.length, 8)
+    for (const q of round) {
+      assert.equal(q.root, 7)
+      assert.equal(q.voicing, 0)
+      assert.ok(lesson.plain || q.answer.length)
+      assert.ok(lesson.combine || q.answer.length <= 1)
+      assert.ok(q.answer.every(c => lesson.pool.includes(c)))
+      assert.equal(new Set(q.answer.map(c => tones[c].family)).size, q.answer.length)
+    }
+  }
+  const round = questions({ ...lessons[0], randomRoot: true, vary: true })
+  assert.equal(new Set(round.map(q => q.root)).size, 8)
   assert.deepEqual(round.map(q => q.voicing).sort(), [0,0,1,1,2,2,3,3])
+  assert.equal(round.filter(q => !q.answer.length).length, 4)
 })
 
-test('dominant comparisons preserve bass and chord tones in every context', () => {
-  const pitchClasses = [
-    [0, 4, 7, 10], [0, 2, 4, 7, 10], [0, 1, 4, 7, 10], [0, 3, 4, 7, 10],
-    [0, 4, 6, 7, 10], [0, 4, 7, 8, 10], [0, 1, 4, 8, 10], [0, 3, 4, 8, 10],
-  ]
-  for (let shift = -6; shift <= 5; shift++) {
-    colors.forEach((choice, i) => {
-      const variants = new Set()
-      for (let voicing = 0; voicing < 4; voicing++) {
-        const chord = notes(choice, { shift, voicing })
-        variants.add(chord.join())
-        assert.equal((Math.min(...chord) - shift) % 12, 0)
-        const classes = [...new Set(chord.map(note => (note - shift) % 12))].sort((a, b) => a - b)
-        assert.deepEqual(classes, pitchClasses[i], choice.label)
-      }
-      assert.equal(variants.size, 4)
-    })
+test('dominant comparisons retain guide tones and cadence across roots and voicings', () => {
+  for (let root = 0; root < 12; root++) {
+    const variants = new Set()
+    for (let voicing = 0; voicing < 4; voicing++) {
+      const q = { root, voicing }
+      const { base } = notes([], q)
+      variants.add(base.join())
+      const intervals = ns => ns.map(n => (n - root) % 12).sort((a, b) => a - b)
+      assert.deepEqual(intervals(base), [0, 4, 10])
+      colors.forEach((color, i) => {
+        const { full, extra } = notes([color], q)
+        assert.deepEqual(intervals(extra), [[1],[2],[3],[6],[8],[9]][i])
+        assert.deepEqual(full.filter(n => !extra.includes(n)), base)
+        const [ii, v, tonic] = phrase([color], q, true)
+        assert.deepEqual(intervals(ii), [2, 5, 7, 10])
+        assert.deepEqual(v, full)
+        assert.deepEqual(intervals(tonic), [0, 4, 5, 9])
+      })
+    }
+    assert.equal(variants.size, 4)
   }
+})
+
+test('combination answers replace siblings and give partial credit without rewarding extra guesses', () => {
+  assert.deepEqual(toggle(['♭9', '13'], '♯9', true), ['13', '♯9'])
+  assert.deepEqual(toggle(['13'], '13', true), [])
+  assert.equal(grade([], []).score, 1)
+  assert.equal(grade([], ['9']).score, 0)
+  assert.equal(grade(['♭9', '♭13'], ['♭9']).score, 0.5)
+  assert.equal(grade(['9'], ['9', '13']).score, 0.5)
+  assert.equal(grade(['13', '9'], ['9', '13']).score, 1)
 })

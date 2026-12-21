@@ -5,7 +5,6 @@ import { JSDOM } from 'jsdom'
 import { installAudioMock } from './audio-mock.mjs'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { colors } from '../src/ear-training/dominantVoicings.ts'
 import FeatureApp from '../src/FeatureApp.tsx'
 
 test('feature navigation and quiz DOM interactions preserve the chords feature', async () => {
@@ -72,6 +71,9 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
     await open('dominant-colors')
+    await click('.dc-actions button:last-child')
+    assert.deepEqual(audio.sources.map(s => s.starts[0].when), [0, 0, 0, 0.9])
+    await click('.mistake-modes button:last-child')
     assert.equal(document.querySelector('.ear-answer').disabled, true)
     await click('.ear-play')
     assert.ok(audio.sources.length >= 4)
@@ -82,9 +84,9 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
       assert.equal(document.querySelector('.ear-meta').textContent, score)
       await click('.ear-primary')
     }
-    assert.equal(document.querySelector('.ear-score').textContent, '1 / 8')
+    assert.equal(document.querySelector('.ear-score').textContent, '4 / 8')
     await click('.ear-primary')
-    assert.equal(document.querySelector('.ear-meta span').textContent, 'Question 1 / 7')
+    assert.equal(document.querySelector('.ear-meta span').textContent, 'Question 1 / 4')
     await click('.ear-play')
     await act(async () => {
       window.location.hash = '#quizzes'
@@ -96,14 +98,30 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
     try {
       Math.random = () => 0.999
       await open('dominant-colors')
+      await click('.mistake-modes button:last-child')
       await click('.ear-play')
-      for (const choice of colors) {
-        const button = [...document.querySelectorAll('.ear-answer')].find(item => item.textContent === choice.label)
+      for (let i = 0; i < 8; i++) {
+        const button = document.querySelector(i % 2 ? '.ear-answer:last-child' : '.ear-answer')
         await act(async () => button.click())
-        assert.ok(button.classList.contains('correct'), choice.label)
+        assert.ok(button.classList.contains('correct'))
         await click('.ear-primary')
       }
       assert.equal(document.querySelector('.ear-score').textContent, '8 / 8')
+      const lesson = document.querySelector('.dc-fields select')
+      await act(async () => {
+        lesson.value = '8'
+        lesson.dispatchEvent(new window.Event('change', { bubbles: true }))
+      })
+      await click('.ear-play')
+      await click('.ear-answer:first-child')
+      await click('.ear-answer:last-child')
+      await click('.mistake-modes button:first-child')
+      await click('.mistake-modes button:last-child')
+      assert.equal(document.querySelectorAll('.ear-answer[aria-pressed=true]').length, 2)
+      await click('.ear-primary')
+      assert.match(document.querySelector('.ear-meta').textContent, /0.5 points/)
+      assert.match(document.querySelector('.ear-feedback').textContent, /Extra 13/)
+      assert.deepEqual(audio.sources.slice(-9).map(s => s.starts[0].when), [0,0,0,0,0,0.9,0.9,0.9,0.9])
     } finally {
       Math.random = originalRandom
     }

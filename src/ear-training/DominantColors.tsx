@@ -1,102 +1,245 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChordPlayer } from '../transcription/player'
+import { KEYS, noteName } from '../transcription/model'
 import { shuffled } from './shuffle'
-import { KEYS } from '../transcription/model'
-import { colors, notes, questions, type Choice } from './dominantVoicings'
+import { colors, grade, lessons, notes, phrase, questions, toggle, tones, type Color, type Question, type Settings } from './dominantVoicings'
+
+const defaults: Settings = { pool: ['9'], plain: true, combine: false, root: 0, randomRoot: false, vary: false, context: false }
+const modes = ['Explore', 'Practice'] as const
+type Mode = typeof modes[number]
+
+function label(selection: Color[]) {
+  return selection.length ? selection.join(' + ') : 'Plain 7'
+}
 
 export default function DominantColors() {
-  const [order, setOrder] = useState(questions)
-  const [index, setIndex] = useState(0)
-  const [answers, setAnswers] = useState<Choice[]>([])
-  const [heard, setHeard] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const player = useRef<ChordPlayer | null>(null)
-  const target = order[index]
-  const answer = answers[index]
-  const correct = answer && answer.label === target.label
-  const missed = order.filter((choice, i) => answers[i] && answers[i].label !== choice.label)
-
-  useEffect(() => {
-    const piano = new ChordPlayer()
-    player.current = piano
-    return () => { piano.dispose(); player.current = null }
-  }, [])
-
-  async function play(choice: Choice, context = target) {
-    const piano = player.current
-    if (!piano) return
-    setError('')
-    setLoading(true)
-    try {
-      await piano.play(notes(choice, context))
-      setHeard(true)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not play the piano. Try again.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  function start(next: typeof order) {
-    player.current?.stop()
-    setOrder(next)
-    setIndex(0)
-    setAnswers([])
-    setError('')
-    setHeard(false)
-  }
-
-  function advance() {
-    const next = order[index + 1]
-    setIndex(index + 1)
-    setHeard(false)
-    setError('')
-    if (next) void play(next, next)
-    else player.current?.stop()
+  const [mode, setMode] = useState<Mode>('Explore')
+  const [selection, setSelection] = useState<Color[]>(['9'])
+  const [lesson, setLesson] = useState(0)
+  const [settings, setSettings] = useState(defaults)
+  const randomPractice = settings.randomRoot && mode === 'Practice'
+  function update(change: Partial<Settings>) {
+    const next = { ...settings, ...change }
+    if (next.pool.length === 1) next.plain = true
+    const kept = selection.filter(c => next.pool.includes(c))
+    if (!kept.length && selection.length) kept.push(next.pool[0])
+    setSelection(next.combine ? kept : kept.slice(0, 1))
+    setSettings(next)
+    if (change.pool || change.plain !== undefined) setLesson(-1)
   }
 
   return <>
     <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb">
       <a href="#quizzes">← All quizzes</a> / Ear training / <span aria-current="page">Dominant Colors</span>
     </nav>
-    <main className="ear-training piano-quiz">
-      <div className="ear-heading">
-        <h1>Dominant Colors</h1>
-        {target && <button className="ear-text-button" disabled={loading} onClick={() => start(questions())}>Restart</button>}
+    <main className="ear-training piano-quiz dominant">
+      <h1>Dominant Colors</h1>
+      <div className="mistake-modes">
+        {modes.map(m => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m}</button>)}
       </div>
-      {target ? <>
-        <div className="ear-meta"><span>Question {index + 1} / {order.length}</span><span>{answers.length - missed.length} correct</span></div>
-        <div className="ear-progress"><div style={{ width: (answers.length / order.length) * 100 + '%' }} /></div>
-        <h2>Which dominant chord did you hear?</h2>
-        <div className="ear-player ear-player-row">
-          <button className="ear-play" disabled={loading} onClick={() => play(target)}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
-          <span>Root {KEYS[(12 + target.shift) % 12]} · Piano</span>
+      <div className="dc-fields">
+        <label>Lesson<select value={lesson} onChange={e => {
+          const index = Number(e.target.value)
+          const { pool, plain, combine, context } = lessons[index]
+          setSettings({ ...settings, pool, plain, combine: !!combine, context: !!context })
+          setSelection([pool[0]])
+          setLesson(index)
+        }}>
+          {lesson === -1 && <option value={-1} disabled>Custom colors</option>}
+          {lessons.map((l, i) => <option key={l.name} value={i}>{i + 1}. {l.name}</option>)}
+        </select></label>
+        <label>Root<select value={randomPractice ? 'random' : settings.root} disabled={randomPractice}
+          onChange={e => update({ root: Number(e.target.value) })}>
+          {randomPractice && <option value="random">Random</option>}
+          {KEYS.map((key, i) => <option value={i} key={key}>{key}</option>)}
+        </select></label>
+      </div>
+      <details className="dc-options">
+        <summary>Settings · {settings.plain && '7 · '}{settings.pool.join(' · ')}{settings.combine && ' · Mix'}{settings.context && ' · ii–V–I'}</summary>
+        <div className="mistake-groups">
+          <button aria-pressed={settings.plain} disabled={settings.pool.length === 1} onClick={() => update({ plain: !settings.plain })}>Plain 7</button>
+          {colors.map(c => <button key={c} aria-pressed={settings.pool.includes(c)}
+            disabled={settings.pool.length === 1 && settings.pool.includes(c)}
+            onClick={() => update({ pool: colors.filter(t => t === c ? !settings.pool.includes(t) : settings.pool.includes(t)) })}>{c}</button>)}
         </div>
-        {error && <p className="ear-error" role="alert">{error}</p>}
-        <div className="ear-answers piano-colors">
-          {colors.map(choice => {
-            const result = !answer ? '' : choice.label === target.label ? 'correct' : choice.label === answer.label ? 'wrong' : ''
-            return <button key={choice.label} className={'ear-answer ' + result} disabled={!heard || loading}
-              onClick={() => answer ? play(choice) : setAnswers([...answers, choice])}>
-              <strong>{choice.label}</strong>
-              {answer && <span>{result === 'correct' ? '✓ ' : result === 'wrong' ? '✗ ' : ''}▶</span>}
-            </button>
-          })}
+        <div className="dc-checks">
+          {([['randomRoot', 'Random roots'], ['vary', 'Vary voicings'], ['combine', 'Combine colors'], ['context', 'Play ii–V–I']] as const)
+            .map(([key, title]) => <label key={key}><input type="checkbox" checked={settings[key]}
+              onChange={() => update({ [key]: !settings[key] })} />{title}</label>)}
         </div>
-        {answer && <>
-          <div role="status" className={'ear-feedback' + (correct ? '' : ' missed')}>
-            <h3>{correct ? 'Correct' : 'The answer was ' + target.label}</h3>
-            <p>{target.hint} Tap any answer to compare.</p>
-          </div>
-          <button className="ear-primary" disabled={loading} onClick={advance}>{index + 1 === order.length ? 'See results' : 'Play next'}</button>
-        </>}
-      </> : <>
-        <h2>Round complete</h2>
-        <div className="ear-score">{order.length - missed.length} / {order.length}</div>
-        {missed.length > 0 && <button className="ear-primary" onClick={() => start(shuffled(missed))}>Practice missed questions ({missed.length})</button>}
-        <button className="ear-primary ear-secondary" onClick={() => start(questions())}>New round</button>
-      </>}
+        <p>Choose colors from different families to combine them. Changing settings starts a fresh round.</p>
+      </details>
+      <Session key={JSON.stringify(settings)} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
     </main>
+  </>
+}
+
+function Session({ settings, mode, selection, setSelection }: {
+  settings: Settings; mode: Mode; selection: Color[]; setSelection: (value: Color[]) => void
+}) {
+  const { pool, root, context, plain, combine, vary } = settings
+  const multi = combine && new Set(pool.map(c => tones[c].family)).size > 1
+  const [voicing, setVoicing] = useState(0)
+  const [round, setRound] = useState(() => questions(settings))
+  const [index, setIndex] = useState(0)
+  const [answers, setAnswers] = useState<Color[][]>([])
+  const [draft, setDraft] = useState<Color[] | null>(null)
+  const [heard, setHeard] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const player = useRef<ChordPlayer | null>(null)
+  const target = round[index]
+  const guess = answers[index]
+  const result = guess && grade(target.answer, guess)
+  const scores = answers.map((a, i) => grade(round[i].answer, a).score)
+  const score = Number(scores.reduce((sum, n) => sum + n, 0).toFixed(2))
+  const missed = round.filter((_, i) => scores[i] < 1)
+  const example = { root, voicing, answer: selection }
+  const { base, extra, full } = notes(selection, example)
+  const single = selection.length === 1 ? selection[0] : null
+  const landing = single && tones[single].landing
+
+  function pitchName(n: number) {
+    const color = selection[extra.indexOf(n)]
+    if (color) return noteName(tones[color].step, root, tones[color].family - 8)
+    const interval = (n - base[0]) % 12
+    return noteName(interval, root, interval === 10 ? 6 : interval === 4 ? 2 : 0)
+  }
+
+  useEffect(() => {
+    const piano = new ChordPlayer()
+    player.current = piano
+    return () => { piano.dispose(); player.current = null }
+  }, [mode])
+
+  async function play(chords: number[][], action: 'listen' | 'question' | 'layer' = 'listen') {
+    const piano = player.current
+    if (!piano) return
+    setError('')
+    setLoading(true)
+    try {
+      if (action === 'layer') await piano.playOverChord(base, extra)
+      else await piano.playPhrase(chords)
+      if (action === 'question' && piano === player.current) setHeard(true)
+    } catch (e) {
+      if (piano === player.current) setError(e instanceof Error ? e.message : 'Could not play the piano.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function start(order: Question[]) {
+    player.current?.stop()
+    setRound(order)
+    setIndex(0)
+    setAnswers([])
+    setDraft(null)
+    setHeard(false)
+    setError('')
+  }
+
+  function advance() {
+    const next = round[index + 1]
+    setIndex(index + 1)
+    setDraft(null)
+    setHeard(false)
+    setError('')
+    if (next) void play(phrase(next.answer, next, context), 'question')
+    else player.current?.stop()
+  }
+
+  function submit(choice: Color[]) {
+    const { score: credit } = grade(target.answer, choice)
+    setAnswers([...answers, choice])
+    if (credit < 1) void play([notes(choice, target).full, notes(target.answer, target).full])
+  }
+
+  return <>
+    {error && <p className="ear-error" role="alert">{error}</p>}
+    {mode === 'Explore' ? <>
+      <h2>{KEYS[root]}7{selection.length > 0 && ' · ' + label(selection)}</h2>
+      <p>{multi ? 'Layer one color from each family.' : 'Tap a color to add or remove it.'}</p>
+      <div className="mistake-groups">
+        {pool.map(c => <button key={c} disabled={loading} aria-pressed={selection.includes(c)} onClick={() => {
+          const next = toggle(selection, c, multi)
+          setSelection(next)
+          void play(phrase(next, example, context))
+        }}>{c} <span>{noteName(tones[c].step, root, tones[c].family - 8)}</span></button>)}
+      </div>
+      <div className="ear-player ear-player-row">
+        <button className="ear-play" disabled={loading} onClick={() => play(phrase(selection, example, context))}>
+          {loading ? 'Loading…' : context ? 'Play ii–V–I' : 'Play chord'}
+        </button>
+        <span>{full.map(pitchName).join(' · ')}</span>
+      </div>
+      <div className="dc-actions">
+        <button disabled={loading} onClick={() => play([base])}>Base only</button>
+        <button disabled={loading || !extra.length} onClick={() => play([extra])}>Color only</button>
+        <button disabled={loading || !extra.length} onClick={() => play([], 'layer')}>Add & remove</button>
+      </div>
+      {single && landing !== null && <button className="ear-text-button" disabled={loading}
+        onClick={() => play([extra, [base[0] + 12 + landing]])}>
+        ▶ Hear {pitchName(extra[0])} resolve to {noteName(landing, root)}
+      </button>}
+      {vary && <button className="ear-text-button" disabled={loading} onClick={() => {
+        const next = (voicing + 1) % 4
+        setVoicing(next)
+        void play(phrase(selection, { ...example, voicing: next }, context))
+      }}>Change voicing · {voicing + 1} / 4</button>}
+      {selection.map(c => <p key={c}><strong>{c}</strong> · {tones[c].hint}</p>)}
+      {selection.length > 0 && <p>Play the base, sing the color, then check it with “Color only”.</p>}
+    </> : target ? <>
+      <div className="ear-meta"><span>Question {index + 1} / {round.length}</span><span>{score} points</span>
+        <button className="ear-text-button" disabled={loading} onClick={() => start(questions(settings))}>Restart</button>
+      </div>
+      <div className="ear-progress"><div style={{ width: (answers.length / round.length) * 100 + '%' }} /></div>
+      <h2>{multi ? 'Which colors do you hear?' : 'Which sound do you hear?'}</h2>
+      <div className="ear-player ear-player-row">
+        <button className="ear-play" disabled={loading} onClick={() => play(phrase(target.answer, target, context), 'question')}>
+          {loading ? 'Loading…' : heard ? 'Replay' : 'Play'}
+        </button>
+        <span>{context ? 'ii–V–I · Middle chord' : 'Root'} {KEYS[target.root]}</span>
+      </div>
+      {multi && <p>Choose one or more colors, up to one per family.</p>}
+      <div className="ear-answers piano-colors">
+        {[...(plain ? [null] : []), ...pool].map(c => {
+          const includes = (set: Color[]) => c ? set.includes(c) : !set.length
+          const selected = !!draft && includes(draft)
+          const state = !guess ? '' : includes(target.answer) ? 'correct' : includes(guess) ? 'wrong' : ''
+          const choice = c ? [c] : []
+          return <button key={c ?? 'plain'} className={'ear-answer ' + state} disabled={!heard || loading}
+            aria-pressed={multi && !guess ? selected : undefined} onClick={() => {
+              if (guess) void play([notes(choice, target).full])
+              else if (!multi) submit(choice)
+              else if (!c) setDraft([])
+              else {
+                const next = toggle(draft ?? [], c, true)
+                setDraft(next.length ? next : null)
+              }
+            }}><strong>{label(choice)}</strong>{guess && <span>{state === 'correct' ? '✓ ' : state === 'wrong' ? '✗ ' : ''}▶</span>}</button>
+        })}
+      </div>
+      {multi && !guess && <button className="ear-primary" disabled={!draft || loading} onClick={() => draft && submit(draft)}>Check answer</button>}
+      {result && <>
+        <div role="status" className={'ear-feedback' + (result.score === 1 ? '' : ' missed')}>
+          <h3>{result.score === 1 ? 'Correct' : 'Answer · ' + label(target.answer)}</h3>
+          {result.score < 1 && <>
+            <p>{result.heard.length > 0 && 'Heard ' + label(result.heard) + '. '}
+              {result.missed.length > 0 && 'Missed ' + label(result.missed) + '. '}
+              {result.added.length > 0 && 'Extra ' + label(result.added) + '. '}
+              {guess.length === 0 && 'You chose plain 7.'}</p>
+            <button className="ear-text-button" disabled={loading} onClick={() => play([notes(guess, target).full, notes(target.answer, target).full])}>▶ Your answer → target</button>
+          </>}
+          {target.answer.map(c => <p key={c}>{c} · {tones[c].hint}</p>)}
+        </div>
+        <button className="ear-primary" disabled={loading} onClick={advance}>{index + 1 === round.length ? 'See results' : 'Play next'}</button>
+      </>}
+    </> : <>
+      <h2>Round complete</h2>
+      <div className="ear-score">{score} / {round.length}</div>
+      {multi && <p>Partial credit counts the colors you heard divided by all distinct colors in your answer and the target.</p>}
+      {missed.length > 0 && <button className="ear-primary" onClick={() => start(shuffled(missed))}>Practice missed questions ({missed.length})</button>}
+      <button className="ear-primary ear-secondary" onClick={() => start(questions(settings))}>New round</button>
+    </>}
   </>
 }

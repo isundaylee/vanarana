@@ -78,3 +78,21 @@
 .mistake-groups button[aria-pressed=true] { color: var(--green); background: var(--green-soft); border-color: var(--green); }
 .mistake-groups span { margin-left: 4px; font-variant-numeric: tabular-nums; font-size: 11px; }
 .mistake-quiz .mistake-list { margin-top: 16px; }
+
+.dominant p { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 12px 0; }
+.dominant .ear-meta { align-items: center; }
+.dominant .ear-progress { margin: 0 0 16px; }
+.dominant .ear-player { margin: 16px 0; flex-wrap: wrap; }
+.dominant .ear-answer[aria-pressed=true] { border-color: var(--green); background: var(--green-soft); }
+.dominant button:disabled { opacity: .6; }
+.dc-fields { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; }
+.dc-fields label, .dc-options { font-size: 13px; color: var(--muted); }
+.dc-fields select, .dc-actions button { width: 100%; margin-top: 5px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 6px; color: var(--green); font-size: 14px; }
+.dc-options { margin: 6px 0; border-bottom: 1px solid var(--line); }
+.dc-options summary { cursor: pointer; padding: 14px 0; color: var(--green); }
+.dc-checks, .dc-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.dc-checks label { display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
+.dc-checks input { accent-color: var(--green); }
+.dc-actions { grid-template-columns: 1fr 1fr 1.3fr; }
+.dc-actions button:hover { border-color: var(--green); }
+.dominant .ear-text-button + .ear-text-button { margin-left: 14px; }
