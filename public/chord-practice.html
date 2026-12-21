@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hearing the root · Vanarana practice book</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4eb;color:#183b38;font:16px/1.55 system-ui,sans-serif}main{max-width:990px;margin:auto;padding:32px 20px 80px}header,nav,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #bccac0;padding-bottom:14px}small,header,b.tag{font: bold 12px/1.5 monospace;text-transform:uppercase;letter-spacing:1.2px}h1,h2,h3{font:normal 36px/1.08 Georgia,serif;margin:16px 0}h1{font-size:clamp(44px,7vw,76px);letter-spacing:-2px;margin-top:35px}h3{font-size:26px}p{max-width:74ch;margin:10px 0 18px}a{color:inherit}section{margin-top:38px}button,input,select{font:inherit;color:inherit;border:1px solid #9aafa5;border-radius:9px;padding:9px 14px;background:transparent;max-width:100%}button,summary,select{cursor:pointer}button:hover,button.active{background:#d5e9c8;color:#123c38}button:disabled{opacity:.65;cursor:default}nav button{flex:1;white-space:nowrap;font-size:14px;padding:10px}nav button.active{background:#153e39;color:white}.panel{margin-top:12px;background:#153e39;color:#fffef5;padding:clamp(16px,4vw,36px);border-radius:16px}.panel small,.panel b.tag{color:#ddf5aa}.panel p{margin:8px 0 16px}.primary{background:#ddf5aa;color:#153e39;border-color:transparent;font-weight:650}.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}.choices button{font:24px Georgia;padding:18px 5px}.choices small{display:block;margin-top:6px;color:inherit}.panel hr{border:0;border-top:1px solid #63857d;margin:22px 0}.row span:last-child{margin-left:auto}#feedback{color:#ddf5aa;font-weight:bold}progress{width:100%;accent-color:#d8f49e;height:9px;margin-top:13px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:10px 9px;text-align:left;border-bottom:1px solid #cdd4c9}thead{background:#e3e9dc}meter{width:75px;accent-color:#327466}summary{font-weight:650;padding:12px 0}details{border-top:1px solid #b9c8bd;margin-top:20px}#ledger{max-height:420px}#ledger td:first-child{white-space:normal;min-width:200px}#ledger thead{position:sticky;top:0}footer{margin-top:30px;font-size:14px}#song{font-size:18px}button:focus-visible{outline:3px solid #f3a563}li{margin:7px 0}
+</style>
+<main>
+<header><span>Vanarana / Ear training</span><span>21 Dec 2026 · 50 charts</span></header>
+<h1>Hearing the root</h1>
+<p><strong>Start with 2 and 4.</strong> You swapped them 25 times across 15 songs. In 16 of those, you chose 4 over a reference rooted on 2. Try singing a D under F–A–C. That single note turns F major into D minor seven.</p>
+<p>Of 207 comparable major mistakes, <b>180 changed the root</b>. In 129 of those the bass changed too. For the other 51, keep the bass steady and test an upper note.</p>
+<section>
+<h2>Seven days of listening</h2>
+<p>Spend eight minutes a day. Listen once without help, sing the lowest note, then choose. Compare the synthesized chords after answering and finish by singing over the original. Each day uses two real passages.</p>
+<nav id="days" aria-label="Practice day"></nav>
+<div class="panel">
+<div class="row"><b class="tag" id="day"></b><span id="score"></span></div>
+<h2 id="topic"></h2>
+<p id="task"></p>
+<hr>
+<small id="pos"></small>
+<h3 id="song"></h3>
+<p id="where"></p>
+<div class="row"><button class="primary" id="play">▶ Original</button><button id="loop" aria-pressed="false">Loop</button><button id="stop">Stop</button></div>
+<progress id="progress" value="0" max="1" aria-label="Clip position"></progress>
+<div id="status" role="status">The target starts after 1.5 seconds.</div>
+<p>Which chord fits the target?</p>
+<div class="choices" id="answers"></div>
+<div id="feedback" role="status"></div>
+<div id="review" hidden><p id="cue"></p>
+<div class="row"><button id="mine">♪ Your entry</button><button id="theirs">♪ Reference</button><span>Synthesized guides</span></div>
+<p>Sing the reference before the change, then replay the original without a guide.</p></div>
+<hr>
+<div class="row"><button id="prev">← Back</button><button id="next" class="primary">Next →</button><span><button id="reset">Restart day</button></span></div>
+</div>
+<p>On day 7, aim for 10/12 first tries with no guides. Repeat missed pairs tomorrow and three days later. Scores last until you reload. For a fresh test, find another bar in the log below.</p>
+</section>
+<section>
+<h2>Where the roots diverged</h2>
+<p>Four pairs a third apart account for <b>76 of 180</b> wrong roots. In 28 of those 76 the bass matched. The strongest direction was 6 → 4, with 14 of 17 going that way.</p>
+<div class="scroll"><table><thead><tr><th>Roots</th><th>Misses</th><th colspan="2">Your root → reference · count</th><th>Same bass</th><th>Songs</th></tr></thead>
+<tbody><tr><th>2 ↔ 4</th><td><meter min="0" max="25" value="25"></meter> 25</td><td>2 → 4 · 9</td><td>4 → 2 · 16</td><td>5</td><td>15</td></tr>
+<tr><th>1 ↔ 3</th><td><meter min="0" max="25" value="18"></meter> 18</td><td>1 → 3 · 7</td><td>3 → 1 · 11</td><td>8</td><td>12</td></tr>
+<tr><th>4 ↔ 6</th><td><meter min="0" max="25" value="17"></meter> 17</td><td>4 → 6 · 3</td><td>6 → 4 · 14</td><td>6</td><td>9</td></tr>
+<tr><th>3 ↔ 5</th><td><meter min="0" max="25" value="16"></meter> 16</td><td>3 → 5 · 4</td><td>5 → 3 · 12</td><td>9</td><td>11</td></tr>
+<tr><th>1 ↔ 5</th><td><meter min="0" max="25" value="16"></meter> 16</td><td>1 → 5 · 7</td><td>5 → 1 · 9</td><td>4</td><td>9</td></tr>
+<tr><th>3 ↔ 6</th><td><meter min="0" max="25" value="13"></meter> 13</td><td>3 → 6 · 8</td><td>6 → 3 · 5</td><td>6</td><td>9</td></tr>
+<tr><th>4 ↔ 5</th><td><meter min="0" max="25" value="12"></meter> 12</td><td>4 → 5 · 3</td><td>5 → 4 · 9</td><td>0</td><td>11</td></tr>
+<tr><th>1 ↔ 6</th><td><meter min="0" max="25" value="9"></meter> 9</td><td>1 → 6 · 7</td><td>6 → 1 · 2</td><td>2</td><td>6</td></tr>
+</tbody></table></div>
+<p>These numbers group chord qualities and inversions by local scale degree. In 11 cases you wrote plain 4 where the reference was 2m7 (5), 2m9 (3) or 2m11 (3). <b>2m7 ↔ 4</b> and <b>1 ↔ 3m7</b> each occurred five times across four songs. All four <b>3m/7 ↔ 5/7</b> cases came from one song.</p>
+<h3>Watch degree 7</h3>
+<p>By frequency, reference root 4 led with 39 major misses in 317 comparable slots (12%). By proportion, 7 stands out with 14 in 32 (44%), a smaller sample across eight songs with misses. Five of those 14 kept root 7 but changed quality. Test the third and fifth separately on day 6.</p>
+<details><summary>Review all 207 comparisons</summary>
+<p>Search by song, chord or root pair. Locations use bar.slot. The two chord columns show degrees and original-key names.</p>
+<div class="row"><input type="search" id="find" placeholder="Song or chord" aria-label="Song or chord"><select id="filter" aria-label="Root pair"><option value="">All pairs</option></select><span id="total"></span></div>
+<div class="scroll" id="ledger"><table><thead><tr><th>Song</th><th>Bar.slot</th><th>Key</th><th>Your entry</th><th>Reference</th><th>Bass</th></tr></thead><tbody id="log"></tbody></table></div></details>
+<details><summary>How the sweep was counted</summary>
+<p>Vanarana graded 1,614 attempted bars across 50 charts. Of 239 major flags, 10 came from bars with extra answer slots, 9 had unknown or unresolved harmony and 13 sustained both sides. That leaves 207 comparisons across 42 songs, including 27 same-root changes. Blank bars, 174 missing slots and minor grades do not count as major mistakes.</p>
+<p>Counts include marked repeats. Excluding those, the first three pairs still have 23, 17 and 15 misses. Rates use 1,981 comparable slots across all grades. References are chart readings, not independent audio verdicts. Guides use the written pitches in compact voicings. The original clips follow chart timing and include a short lead-in and release.</p></details>
+</section>
+<footer>Vanarana · Private practice book · No changes to saved transcriptions</footer>
+</main>
+<script>
+const exercises = [{"h":198,"cue":"Sing D–F♯–A. Does a lower B turn that D triad into Bm7?","id":"e377a9ab-88e0-4cda-b2a5-000aca39c476","name":"韩红、林俊杰 - 飞云之下","i":33,"j":1,"key":"A","time":135.748,"end":137.9295,"opts":[["D","4",[50,62,66,69]],["Bm7","2m7",[47,59,62,66,69]]]},{"h":48,"cue":"Both chords contain D♭ and F. Listen below them for B♭ or D♭, then check for E♭ above.","id":"9858e29f-a97c-4e97-990d-e219efa17771","name":"陈奕迅 – 不来也不去","i":13,"j":1,"key":"Ab","time":37.747,"end":38.558,"opts":[["Bbm","2m",[46,58,61,65]],["Dbadd9","4add9",[49,61,63,65,68]]]},{"h":44,"cue":"Keep B in the bass and D above it. Sing F♯, then G. Which fits?","id":"88dc419d-c60a-41c7-8e8d-c14b2d2117e5","name":"陳健安 – 好好掛住","i":38,"j":1,"key":"G","time":189.0274,"end":190.76655,"opts":[["Bm","3m",[47,59,62,66]],["G/B","1/3",[47,59,62,67]]]},{"h":73,"cue":"Hold B and D in mind. Test G against F♯ and A.","id":"1a5817e0-61e5-4161-8219-6bd2561c9c9c","name":"Genshin - Fontaine - La Vaguelette","i":43,"j":1,"key":"G","time":92.46,"end":94.66,"opts":[["G","1",[43,59,62,67]],["Bm7","3m7",[47,59,62,66,69]]]},{"h":80,"cue":"B–D–F♯ fits both. Listen for a G below that triad.","id":"7d5ebd11-e7de-475c-a7ce-bd1583cd21f4","name":"Genshin - Natlan - Night's Crown of Flowers","i":17,"j":1,"key":"D","time":39.433,"end":40.6015,"opts":[["Bm","6m",[47,59,62,66]],["Gmaj7","4maj7",[43,59,62,66,67]]]},{"h":95,"cue":"Keep C in the bass. Sing C–E♭–G and test whether A♭ belongs above it.","id":"0f13d062-95af-4557-9273-bc41247d13ca","name":"Genshin - Snezhnaya - Teplo Oasis Night","i":22,"j":1,"key":"Eb","time":63.45,"end":66.45,"opts":[["Cm","6m",[48,60,63,67]],["Abmaj7/C","4maj7/6",[48,60,63,67,68]]]},{"h":9,"cue":"Keep A in the bass and C♯–E above it. Test the extra F♯.","id":"eebc76f3-21ec-48d3-84c7-1762504fcbf9","name":"Genshin - Nod-Krai - Gladsome Ramble","i":18,"j":1,"key":"D","time":40.13,"end":42.29,"opts":[["A","5",[45,61,64,69]],["F#m7/A","3m7/5",[45,61,64,66,69]]]},{"h":169,"cue":"Both have D♯ below B. Compare F♯ with G♯ in the top voice.","id":"0a433930-2af0-4ff8-a4f2-6d10d52db90c","name":"Satoru Kosaki - Fluorite Eye's Song - Prototype","i":1,"j":2,"key":"E","time":1.6835,"end":3.222,"opts":[["B/D#","5/7",[39,59,63,66]],["G#m/D#","3m/7",[39,59,63,68]]]},{"h":148,"cue":"Hum B♭ through the change. Test E♭–G against D–F.","id":"4ef8625a-f157-421c-b8fc-49666cf96221","name":"周杰伦 - 七里香","i":32,"j":1,"key":"Eb","time":53.4718,"end":54.3157,"opts":[["Eb","1",[39,58,63,67]],["Bb","5",[46,58,62,65]]]},{"h":31,"cue":"Track the low B♭ across the bar line. Does it stay or land on E♭?","id":"557fd64c-51b2-4d26-98d8-dfb9eed0ddc2","name":"陈柏宇 - 本能寺","i":24,"j":1,"key":"Eb","time":66.452,"end":69.344,"opts":[["Bb","5",[46,58,62,65]],["Eb","1",[39,58,63,67]]]},{"h":38,"cue":"A–C–E fits both readings. Sing F♯ below it and check the resulting F♯–C tritone.","id":"88dc419d-c60a-41c7-8e8d-c14b2d2117e5","name":"陳健安 – 好好掛住","i":9,"j":1,"key":"G","time":85.2109,"end":87.0291,"opts":[["Am","2m",[45,60,64,69]],["F#m7b5","7m7b5",[42,60,64,66,69]]]},{"h":29,"cue":"Keep F–A♭–E♭. Sing C♭ and then C natural against the recording.","id":"bbb8c09f-b2bb-41b8-8169-ec93eb062187","name":"Watercolor palette","i":35,"j":1,"key":"Gb","time":68.3,"end":69.3,"opts":[["Fm7b5","7m7b5",[41,59,63,65,68]],["Fm7","7m7",[41,60,63,65,68]]]}]
+const clips = {}
+const records = [["Genshin - Snezhnaya - Vodyanitsa: Tonight, We Sink as One","3.4","Ab","3m7/5","1maj9/5","Cm7/Eb","Abmaj9/Eb","1 ↔ 3",true],["Genshin - Snezhnaya - Vodyanitsa: Tonight, We Sink as One","4.1","Ab","2m","4maj13","Bbm","Dbmaj13","2 ↔ 4",false],["Genshin - Snezhnaya - Vodyanitsa: Tonight, We Sink as One","5.1","Ab","6m","4maj9/6","Fm","Dbmaj9/F","4 ↔ 6",true],["Genshin - Snezhnaya - Vodyanitsa: Tonight, We Sink as One","6.2","Ab","3m7","1add9/3","Cm7","Abadd9/C","1 ↔ 3",true],["Genshin - Snezhnaya - Vodyanitsa: Tonight, We Sink as One","16.1","Ab","6m7","4maj7/6","Fm7","Dbmaj7/F","4 ↔ 6",true],["Genshin - Snezhnaya - Vodyanitsa: Tonight, We Sink as One","16.2","Ab","4m7","b66","Dbm7","Fb6","4 ↔ b6",false],["Genshin - Snezhnaya - Vodyanitsa: Tonight, We Sink as One","21.1","Ab","4maj7/1","6m7/1","Dbmaj7/Ab","Fm7/Ab","4 ↔ 6",true],["Genshin - Snezhnaya - Vodyanitsa: Tonight, We Sink as One","24.1","B","2m/4","4maj7#11","C#m/E","Emaj7#11","2 ↔ 4",true],["Genshin - Snezhnaya - Vodyanitsa: Tonight, We Sink as One","35.4","B","b6dim7","b79","Gdim7","A9","b6 ↔ b7",false],["Genshin - Nod-Krai - Gladsome Ramble","18.1","D","5","3m7/5","A","F#m7/A","3 ↔ 5",true],["Genshin - Nod-Krai - Gladsome Ramble","24.3","D","3","6m7/3","F#","Bm7/F#","3 ↔ 6",true],["Genshin - Fontaine - Tout est bien qui finit bien","6.1","Bb","6m","37sus4","Gm","D7sus4","3 ↔ 6",false],["Genshin - Fontaine - Tout est bien qui finit bien","9.2","Bb","1/5","57/6","Bb/F","F7/G","1 ↔ 5",false],["Genshin - Fontaine - Tout est bien qui finit bien","10.1","Bb","6m","4maj7#11/6","Gm","Ebmaj7#11/G","4 ↔ 6",true],["Genshin - Fontaine - Tout est bien qui finit bien","21.2","Bb","7m","7","Am","A","7 ↔ 7",true],["Genshin - Fontaine - Tout est bien qui finit bien","22.2","Bb","6m","6","Gm","G","6 ↔ 6",true],["Genshin - Fontaine - Tout est bien qui finit bien","23.1","Bb","2m","7m7","Cm","Am7","2 ↔ 7",false],["Genshin - Fontaine - Tout est bien qui finit bien","24.1","Bb","6m","37","Gm","D7","3 ↔ 6",false],["Genshin - Fontaine - Tout est bien qui finit bien","35.1","Bb","7dim7","4maj7","Adim7","Ebmaj7","4 ↔ 7",false],["Genshin - Fontaine - Tout est bien qui finit bien","36.2","Bb","6","6m9","G","Gm9","6 ↔ 6",true],["Genshin - Fontaine - Tout est bien qui finit bien","38.1","Bb","2","b7","C","Ab","2 ↔ b7",false],["Genshin - Fontaine - Tout est bien qui finit bien","39.1","Bb","7","7m7","A","Am7","7 ↔ 7",true],["Genshin - Sumeru - Chasing Starlight With You","16.1","G","5","469#11","D","C69#11","4 ↔ 5",false],["Genshin - Sumeru - Chasing Starlight With You","35.1","G","2m","2","Am","A","2 ↔ 2",true],["Genshin - Sumeru - Chasing Starlight With You","38.1","G","#4m7b5","#4m7/6","C#m7b5","C#m7/E","b5 ↔ b5",false],["Genshin - Sumeru - Chasing Starlight With You","39.1","G","2m","2","Am","A","2 ↔ 2",true],["Genshin - Sumeru - Chasing Starlight With You","46.1","G","6m","4maj9/1","Em","Cmaj9/G","4 ↔ 6",false],["Watercolor palette","8.1","Gb","7m7b5","5/7","Fm7b5","Db/F","5 ↔ 7",true],["Watercolor palette","33.1","Gb","2m7","2m7b5","Abm7","Abm7b5","2 ↔ 2",true],["Watercolor palette","35.1","Gb","7m7b5","7m7","Fm7b5","Fm7","7 ↔ 7",true],["陈柏宇 - 本能寺","23.1","Eb","4","57sus4","Ab","Bb7sus4","4 ↔ 5",false],["陈柏宇 - 本能寺","24.1","Eb","5","1","Bb","Eb","1 ↔ 5",false],["陈柏宇 - 本能寺","31.1","Eb","4","5","Ab","Bb","4 ↔ 5",false],["陈柏宇 - 本能寺","33.1","Eb","4","6m7","Ab","Cm7","4 ↔ 6",false],["陈柏宇 - 本能寺","34.2","Eb","5","2m9","Bb","Fm9","2 ↔ 5",false],["林俊杰 – 那些你很冒险的梦","12.1","D","57b9","4m6/b6","A7b9","Gm6/Bb","4 ↔ 5",false],["林俊杰 – 那些你很冒险的梦","20.2","D","#4m7b5","1sus4","G#m7b5","Dsus4","1 ↔ b5",false],["陳健安 – 好好掛住","7.1","G","2m","4sus2add13","Am","Csus2add13","2 ↔ 4",false],["陳健安 – 好好掛住","9.1","G","2m","7m7b5","Am","F#m7b5","2 ↔ 7",false],["陳健安 – 好好掛住","17.1","G","2m","7m7b5","Am","F#m7b5","2 ↔ 7",false],["陳健安 – 好好掛住","26.1","G","6m","5/7","Em","D/F#","5 ↔ 6",false],["陳健安 – 好好掛住","27.1","G","5m","19/b7","Dm","G9/F","1 ↔ 5",false],["陳健安 – 好好掛住","34.1","G","6m","5/7","Em","D/F#","5 ↔ 6",false],["陳健安 – 好好掛住","35.1","G","5m","17/b7","Dm","G7/F","1 ↔ 5",false],["陳健安 – 好好掛住","38.1","G","3m","1/3","Bm","G/B","1 ↔ 3",true],["手嶌葵 - Asu E No Tegami","7.1","A","27","2/#4","B7","B/D#","2 ↔ 2",false],["手嶌葵 - Asu E No Tegami","29.2","A","3m","5","C#m","E","3 ↔ 5",false],["陈奕迅 – 不来也不去","12.2","Ab","1/5","3m/5","Ab/Eb","Cm/Eb","1 ↔ 3",true],["陈奕迅 – 不来也不去","13.1","Ab","2m","4add9","Bbm","Dbadd9","2 ↔ 4",false],["陈奕迅 – 不来也不去","17.1","B","37","6madd9/3","D#7","G#madd9/D#","3 ↔ 6",true],["陈奕迅 – 不来也不去","19.2","Ab","5/7","3m7/7","Eb/G","Cm7/G","3 ↔ 5",true],["陈奕迅 – 不来也不去","20.3","Ab","1/5","6m7/5","Ab/Eb","Fm7/Eb","1 ↔ 6",true],["陈奕迅 – 不来也不去","24.3","Ab","1/5","6m7/5","Ab/Eb","Fm7/Eb","1 ↔ 6",true],["陈奕迅 – 不来也不去","60.4","B","1/5","5","B/F#","F#","1 ↔ 5",true],["陈奕迅 – 不来也不去","62.2","B","#4m7b5","29","E#m7b5","C#9","2 ↔ b5",false],["Genshin - Fontaine - Lustrous Stars","31.1","C","4","59sus4","F","G9sus4","4 ↔ 5",false],["Genshin - Fontaine - Nocturnal Illumination (Unofficial guitar cover by Jesson)","23.1","B","1","2m7/1","B","C#m7/B","1 ↔ 2",true],["Genshin - Liyue - The Fading Stories (Qingce Night)","18.1","G","47add13","4maj7add13","C7add13","Cmaj7add13","4 ↔ 4",true],["Genshin - Liyue - The Fading Stories (Qingce Night)","19.1","G","47add13","4maj7add13","C7add13","Cmaj7add13","4 ↔ 4",true],["Genshin - Liyue - The Fading Stories (Qingce Night)","26.1","G","#4m7b5b13","2add9/#4","C#m7b5b13","Aadd9/C#","2 ↔ b5",true],["Genshin - Fontaine - Whisper of Domus Aurea","35.1","Eb","2m","4maj9","Fm","Abmaj9","2 ↔ 4",false],["Genshin - Fontaine - Whisper of Domus Aurea","35.3","Eb","1","6m7","Eb","Cm7","1 ↔ 6",false],["Genshin - Fontaine - Whisper of Domus Aurea","36.1","Eb","2m","4maj7","Fm","Abmaj7","2 ↔ 4",false],["Genshin - Fontaine - Whisper of Domus Aurea","36.2","Eb","3m","2m7","Gm","Fm7","2 ↔ 3",false],["Genshin - Fontaine - Whisper of Domus Aurea","37.4","Eb","1","3m7","Eb","Gm7","1 ↔ 3",false],["Genshin - Fontaine - Que le vent soit doux","12.2","A","#1dim","69/#1","A#dim","F#9/A#","6 ↔ b2",true],["Genshin - Fontaine - Que le vent soit doux","30.1","A","2m","4/1","Bm","D/A","2 ↔ 4",false],["Genshin - Fontaine - La Vaguelette","16.1","Eb","3","6m/3","G","Cm/G","3 ↔ 6",true],["Genshin - Fontaine - La Vaguelette","30.1","Eb","6m/5","3m7/5","Cm/Bb","Gm7/Bb","3 ↔ 6",true],["Genshin - Fontaine - La Vaguelette","38.1","Eb","b6","37","Cb","G7","3 ↔ b6",false],["Genshin - Fontaine - La Vaguelette","40.1","G","1/5","56","G/D","D6","1 ↔ 5",true],["Genshin - Fontaine - La Vaguelette","41.1","G","5","4maj9","D","Cmaj9","4 ↔ 5",false],["Genshin - Fontaine - La Vaguelette","42.1","G","3m","46#11","Bm","C6#11","3 ↔ 4",false],["Genshin - Fontaine - La Vaguelette","43.1","G","1","3m7","G","Bm7","1 ↔ 3",false],["Genshin - Fontaine - La Vaguelette","50.1","G","3m","1maj7","Bm","Gmaj7","1 ↔ 3",false],["Genshin - Fontaine - La Vaguelette","51.1","G","6m","46#11","Em","C6#11","4 ↔ 6",false],["Genshin - Fontaine - La Vaguelette","53.1","G","6m","37/6","Em","B7/E","3 ↔ 6",true],["Genshin - Natlan - Night's Crown of Flowers","7.1","D","5","4maj9","A","Gmaj9","4 ↔ 5",false],["Genshin - Natlan - Night's Crown of Flowers","13.1","D","6m","4maj9","Bm","Gmaj9","4 ↔ 6",false],["Genshin - Natlan - Night's Crown of Flowers","15.1","D","6m","4maj9","Bm","Gmaj9","4 ↔ 6",false],["Genshin - Natlan - Night's Crown of Flowers","17.1","D","6m","4maj7","Bm","Gmaj7","4 ↔ 6",false],["Genshin - Natlan - Night's Crown of Flowers","21.1","D","6m","4maj9#11","Bm","Gmaj9#11","4 ↔ 6",false],["Genshin - Natlan - Night's Crown of Flowers","23.1","D","6m","4maj9#11","Bm","Gmaj9#11","4 ↔ 6",false],["Genshin - Natlan - Night's Crown of Flowers","25.1","D","6m","4maj9#11","Bm","Gmaj9#11","4 ↔ 6",false],["Genshin - Natlan - Night's Crown of Flowers","27.1","D","2m","29","Em","E9","2 ↔ 2",true],["Genshin - Snezhnaya - Odette Snowman","4.1","F","7m7b5","59sus4","Em7b5","C9sus4","5 ↔ 7",false],["Genshin - Snezhnaya - Odette Snowman","4.2","F","37","#5dim7","A7","C#dim7","3 ↔ b6",false],["Genshin - Snezhnaya - Odette Snowman","10.1","F","2m7b5","b77#11","Gm7b5","Eb7#11","2 ↔ b7",false],["Genshin - Snezhnaya - Odette Snowman","12.1","F","#4m7b5","213","Bm7b5","G13","2 ↔ b5",false],["Genshin - Snezhnaya - Odette Snowman","24.1","F","3m/5","5add9","Am/C","Cadd9","3 ↔ 5",true],["Genshin - Snezhnaya - Odette Snowman","28.1","F","57","5add9","C7","Cadd9","5 ↔ 5",true],["Genshin - Snezhnaya - Odette Snowman","29.1","F","27","2sus2","G7","Gsus2","2 ↔ 2",true],["Genshin - Snezhnaya - Odette Snowman","35.1","F","67","6add9","D7","Dadd9","6 ↔ 6",true],["Genshin - Snezhnaya - Teplo Oasis Night","15.1","Eb","4","2m/4","Ab","Fm/Ab","2 ↔ 4",true],["Genshin - Snezhnaya - Teplo Oasis Night","16.1","Eb","2m","59sus4","Fm","Bb9sus4","2 ↔ 5",false],["Genshin - Snezhnaya - Teplo Oasis Night","22.1","Eb","6m","4maj7/6","Cm","Abmaj7/C","4 ↔ 6",true],["Genshin - Snezhnaya - Teplo Oasis Night","23.1","Eb","6m","4maj7/6","Cm","Abmaj7/C","4 ↔ 6",true],["Genshin - Snezhnaya - 7.1 逐月节 CG","27.1","Eb","6m","4maj7add13","Cm","Abmaj7add13","4 ↔ 6",false],["Genshin - Snezhnaya - 7.1 逐月节 CG","29.1","Eb","3m/5","56sus2","Gm/Bb","Bb6sus2","3 ↔ 5",true],["Genshin - Snezhnaya - 7.1 逐月节 CG","41.1","Eb","3m/5","6m7add11","Gm/Bb","Cm7add11","3 ↔ 6",false],["Genshin - Snezhnaya - 至冬野外夜晚5","8.2","A","5m","17","Em","A7","1 ↔ 5",false],["Genshin - Snezhnaya - 至冬野外夜晚5","8.3","A","b57#11","5m7","Eb7#11","Em7","5 ↔ b5",false],["Genshin - Snezhnaya - 至冬野外夜晚5","10.1","A","4dim7","7m7b5/4","Ddim7","G#m7b5/D","4 ↔ 7",true],["Genshin - Snezhnaya - 至冬野外夜晚5","11.1","A","3m","1maj7/3","C#m","Amaj7/C#","1 ↔ 3",true],["Genshin - Snezhnaya - 至冬野外夜晚5","24.1","Bb","17","5m7","Bb7","Fm7","1 ↔ 5",false],["Genshin - Snezhnaya - 至冬野外夜晚5","24.3","Bb","57#11","1","F7#11","Bb","1 ↔ 5",false],["Genshin - Snezhnaya - 至冬野外夜晚5","26.1","Bb","4dim7","7m7b5/4","Ebdim7","Am7b5/Eb","4 ↔ 7",true],["Genshin - Fontaine - Ann's Quiescent Residence","36.1","E","3m","6m7","G#m","C#m7","3 ↔ 6",false],["Genshin - Fontaine - Submerged Trumpet","11.1","Gb","17","4sus4","Gb7","Cbsus4","1 ↔ 4",false],["Genshin - Fontaine - Submerged Trumpet","18.1","Gb","1","6m7add11","Gb","Ebm7add11","1 ↔ 6",false],["Genshin - Fontaine - Submerged Trumpet","20.1","Gb","1","3m7b13","Gb","Bbm7b13","1 ↔ 3",false],["Genshin - Fontaine - Submerged Trumpet","21.1","Gb","4m","b6maj7#11","Cbm","Ebbmaj7#11","4 ↔ b6",false],["Genshin - Fontaine - Submerged Trumpet","27.1","Gb","6m","1add9/5","Ebm","Gbadd9/Db","1 ↔ 6",false],["Genshin - Fontaine - Submerged Trumpet","35.1","Gb","4","1sus4add9","Cb","Gbsus4add9","1 ↔ 4",false],["Genshin - Fontaine - Submerged Trumpet","36.1","Gb","17","1maj9","Gb7","Gbmaj9","1 ↔ 1",true],["Honkai Star Rail - If I Can Stop One Heart From Breaking","15.1","B","2m","b7maj9","C#m","Amaj9","2 ↔ b7",false],["Genshin - Fontaine - Fontaine","1.1","G","6m","2m","Em","Am","2 ↔ 6",false],["Genshin - Fontaine - Fontaine","14.1","G","4m7b5","b39#11","Cm7b5","Bb9#11","4 ↔ b3",false],["Genshin - Fontaine - Fontaine","29.1","G","7dim","7m7","F#dim","F#m7","7 ↔ 7",true],["Genshin - Fontaine - Fontaine","46.1","G","1","1maj7#5","G","Gmaj7#5","1 ↔ 1",true],["Genshin - Fontaine - Fontaine","59.1","D","3","6m6/3","F#","Bm6/F#","3 ↔ 6",true],["Genshin - Fontaine - Fontaine","61.2","D","#47b5","#4m7b5","G#7b5","G#m7b5","b5 ↔ b5",true],["Genshin - Fontaine - Fontaine","68.2","D","7m","7m7b5","C#m","C#m7b5","7 ↔ 7",true],["Genshin - Fontaine - The Road Not Taken","2.1","A","1","3m7","A","C#m7","1 ↔ 3",false],["Genshin - Fontaine - The Road Not Taken","6.2","A","6m","1/3","F#m","A/C#","1 ↔ 6",false],["Genshin - Fontaine - The Road Not Taken","11.1","A","1","3m7","A","C#m7","1 ↔ 3",false],["Genshin - Fontaine - The Road Not Taken","12.1","A","4","2m11","D","Bm11","2 ↔ 4",false],["Genshin - Fontaine - The Road Not Taken","13.2","A","17","6m11","A7","F#m11","1 ↔ 6",false],["Genshin - Fontaine - The Road Not Taken","15.1","A","3m","37#9","C#m","C#7#9","3 ↔ 3",true],["Genshin - Fontaine - The Road Not Taken","22.1","A","3m","1add9","C#m","Aadd9","1 ↔ 3",false],["Genshin - Fontaine - The Road Not Taken","25.1","A","5","1maj9/3","E","Amaj9/C#","1 ↔ 5",false],["Genshin - Fontaine - The Road Not Taken","26.1","A","1","4maj9","A","Dmaj9","1 ↔ 4",false],["Genshin - Fontaine - The Road Not Taken","27.1","A","17","513sus4","A7","E13sus4","1 ↔ 5",false],["Genshin - Fontaine - The Road Not Taken","38.1","A","5","4maj9#11","E","Dmaj9#11","4 ↔ 5",false],["Genshin - Fontaine - The Road Not Taken","41.1","A","4","2m11","D","Bm11","2 ↔ 4",false],["Genshin - Fontaine - The Road Not Taken","43.1","A","5","37","E","C#7","3 ↔ 5",false],["Genshin - Fontaine - 下一个远方 (Fansong)","71.1","Eb","#4m7b5","29/#4","Am7b5","F9/A","2 ↔ b5",true],["银临、Aki阿杰 - 牵丝戏","13.1","F","4","2m9","Bb","Gm9","2 ↔ 4",false],["银临、Aki阿杰 - 牵丝戏","14.1","F","5","3m7add11","C","Am7add11","3 ↔ 5",false],["银临、Aki阿杰 - 牵丝戏","28.2","F","3m","6madd11","Am","Dmadd11","3 ↔ 6",false],["银临、Aki阿杰 - 牵丝戏","44.2","F","3m","6madd11","Am","Dmadd11","3 ↔ 6",false],["陈奕迅 - 孤独患者","17.1","Ab","37","3","C7","C","3 ↔ 3",true],["陈奕迅 - 孤独患者","19.2","Ab","b67","b669#11","Fb7","Fb69#11","b6 ↔ b6",true],["林俊杰 - 她說","14.1","C","4","2m9","F","Dm9","2 ↔ 4",false],["张敬轩 - 好时辰","23.1","B","4","2m7","E","C#m7","2 ↔ 4",false],["张敬轩 - 好时辰","27.1","B","4","2m9","E","C#m9","2 ↔ 4",false],["张敬轩 - 好时辰","29.1","B","4","2m11","E","C#m11","2 ↔ 4",false],["张敬轩 - 好时辰","35.2","B","5","4m6","F#","Em6","4 ↔ 5",false],["周杰伦 - 七里香","32.1","Eb","1","5","Eb","Bb","1 ↔ 5",false],["周杰伦 - 七里香","40.2","Eb","5/7","37/#5","Bb/D","G7/B","3 ↔ 5",false],["周杰伦 - 七里香","48.1","Eb","1","5","Eb","Bb","1 ↔ 5",false],["周杰伦 - 七里香","52.2","Eb","5/7","1maj7/7","Bb/D","Ebmaj7/D","1 ↔ 5",true],["周杰伦 - 七里香","56.2","Eb","5/7","37/#5","Bb/D","G7/B","3 ↔ 5",false],["周杰伦 - 七里香","61.1","Eb","4","2m7","Ab","Fm7","2 ↔ 4",false],["周杰伦 - 七里香","64.1","Eb","3/#5","1sus4","G/B","Ebsus4","1 ↔ 3",false],["周杰伦 - 七里香","68.2","Eb","5/7","1maj7/7","Bb/D","Ebmaj7/D","1 ↔ 5",true],["周杰伦 - 七里香","72.2","Eb","5/7","3/#5","Bb/D","G/B","3 ↔ 5",false],["周杰伦 - 七里香","77.1","Eb","4","2m7","Ab","Fm7","2 ↔ 4",false],["周杰伦 - 七里香","92.1","Eb","3/#5","29/#4","G/B","F9/A","2 ↔ 3",false],["周杰伦 - 七里香","96.1","Eb","3/#5","29/#4","G/B","F9/A","2 ↔ 3",false],["Genshin - Fontaine - Furina Demo","44.1","Bb","4","2m","Eb","Cm","2 ↔ 4",false],["Genshin - Fontaine - Furina Demo","46.1","Bb","4","7m7b5","Eb","Am7b5","4 ↔ 7",false],["Genshin - Fontaine - Furina Demo","46.2","Bb","5","37b9","F","D7b9","3 ↔ 5",false],["Genshin - Fontaine - Furina Demo","47.1","Bb","1","6m","Bb","Gm","1 ↔ 6",false],["Genshin - Fontaine - Furina Demo","48.1","F","6m","37sus4/7","Dm","A7sus4/E","3 ↔ 6",false],["Genshin - Liyue - Liyue","84.1","E","3m7/2","37#9","G#m7/F#","G#7#9","3 ↔ 3",false],["Genshin - Liyue - Liyue","86.1","E","3m7","1/3","G#m7","E/G#","1 ↔ 3",true],["Genshin - Liyue - Liyue","86.2","E","b3dim7","b3m6","Gdim7","Gm6","b3 ↔ b3",true],["Satoru Kosaki - Fluorite Eye's Song - Prototype","1.1","E","1","469/1","E","A69/E","1 ↔ 4",true],["Satoru Kosaki - Fluorite Eye's Song - Prototype","1.2","E","5/7","3m/7","B/D#","G#m/D#","3 ↔ 5",true],["Satoru Kosaki - Fluorite Eye's Song - Prototype","7.2","E","5/4","7dim/4","B/A","D#dim/A","5 ↔ 7",true],["Satoru Kosaki - Fluorite Eye's Song - Prototype","24.1","E","2mM7","4aug/#1","F#mM7","Aaug/E#","2 ↔ 4",false],["Satoru Kosaki - Fluorite Eye's Song - Prototype","26.1","E","2m7b5","4m/1","F#m7b5","Am/E","2 ↔ 4",false],["Satoru Kosaki - Fluorite Eye's Song - Prototype","28.2","E","5/7","3m/7","B/D#","G#m/D#","3 ↔ 5",true],["Satoru Kosaki - Fluorite Eye's Song - Prototype","29.1","E","4/6","2m7/6","A/C#","F#m7/C#","2 ↔ 4",true],["Satoru Kosaki - Fluorite Eye's Song - Prototype","30.2","E","5/7","3m/7","B/D#","G#m/D#","3 ↔ 5",true],["Satoru Kosaki - Fluorite Eye's Song - Prototype","31.1","E","4/6","2m7/6","A/C#","F#m7/C#","2 ↔ 4",true],["Satoru Kosaki - Fluorite Eye's Song - Prototype","32.2","E","5/7","3m/7","B/D#","G#m/D#","3 ↔ 5",true],["Satoru Kosaki - Fluorite Eye's Song - Prototype","33.1","E","4/6","2m7/6","A/C#","F#m7/C#","2 ↔ 4",true],["FFX - Yuna's Decision","3.2","B","4","1","E","B","1 ↔ 4",false],["FFX - Yuna's Decision","5.1","B","17","3m7b5","B7","D#m7b5","1 ↔ 3",false],["FFX - Yuna's Decision","11.2","B","3m7","1","D#m7","B","1 ↔ 3",false],["FFX - Yuna's Decision","13.1","B","2","#4dim","C#","E#dim","2 ↔ b5",false],["Luxid - White Lighthouse","56.2","Eb","17","1sus2","Eb7","Ebsus2","1 ↔ 1",true],["Yupeng Chen - Reminiscence","3.1","G","3","7m7b5add11","B","F#m7b5add11","3 ↔ 7",false],["Yupeng Chen - Reminiscence","4.1","G","2m","37sus4","Am","B7sus4","2 ↔ 3",false],["Yupeng Chen - Reminiscence","8.1","G","2dim7","b7add9","Adim7","Fadd9","2 ↔ b7",false],["Yupeng Chen - Reminiscence","8.2","G","5","4m7/b6","D","Cm7/Eb","4 ↔ 5",false],["Yupeng Chen - Reminiscence","11.1","G","3","77sus4","B","F#7sus4","3 ↔ 7",false],["Yupeng Chen - Reminiscence","13.2","G","1","6madd9","G","Emadd9","1 ↔ 6",false],["Yupeng Chen - Reminiscence","16.1","G","#1m7b5","b7mM7/6","G#m7b5","FmM7/E","b2 ↔ b7",false],["Yupeng Chen - Reminiscence","16.2","G","4","67b13","C","E7b13","4 ↔ 6",false],["Yupeng Chen - Reminiscence","20.2","G","5","b713sus4","D","F13sus4","5 ↔ b7",false],["FFVII - Aerith's Theme","7.1","D","4m","b6maj9#11","Gm","Bbmaj9#11","4 ↔ b6",false],["FFVII - Tifa's Theme","13.2","F","4","1add9","Bb","Fadd9","1 ↔ 4",false],["FFVII - Tifa's Theme","13.3","F","5","4maj9/6","C","Bbmaj9/D","4 ↔ 5",false],["FFVII - Tifa's Theme","23.2","F","b3dim7","6m7","Abdim7","Dm7","6 ↔ b3",false],["韩红、林俊杰 - 飞云之下","31.4","A","3m/5","59","C#m/E","E9","3 ↔ 5",true],["韩红、林俊杰 - 飞云之下","33.1","A","4","2m7","D","Bm7","2 ↔ 4",false],["阿信 - 一半人生","3.1","F","5/2","1maj9","C/G","Fmaj9","1 ↔ 5",false],["阿信 - 一半人生","5.1","F","5sus4","4/1","Csus4","Bb/F","4 ↔ 5",false],["阿信 - 一半人生","28.4","F","27/#4","1m6/b3","G7/B","Fm6/Ab","1 ↔ 2",false],["阿信 - 一半人生","29.1","F","4","2m7","Bb","Gm7","2 ↔ 4",false],["阿信 - 一半人生","64.1","F","3m","1maj9/3","Am","Fmaj9/A","1 ↔ 3",true],["阿信 - 一半人生","65.1","F","b7dim","3m7b5/b7","Ebdim","Am7b5/Eb","3 ↔ b7",true],["阿信 - 一半人生","67.1","F","3m","1maj9/3","Am","Fmaj9/A","1 ↔ 3",true],["阿信 - 一半人生","76.4","F","37/#5","#5dim7","A7/C#","C#dim7","3 ↔ b6",true]]
+const $ = id => document.getElementById(id)
+const plan = [
+ ['2 ↔ 4','Find the bass under the triad','Sing the upper triad first. Try adding a bass note a third below its root.'],
+ ['1 ↔ 3','Listen above the bass','Sing the tonic. Does it belong inside this chord? Test its lower neighbor too.'],
+ ['4 ↔ 6','Check for a hidden fourth','Sing degree 6, then add 4 underneath. Try 4 above the bass as well.'],
+ ['3 ↔ 5','Keep the bass still','Both options share a bass. Sing the one upper note that would settle the choice.'],
+ ['1 ↔ 5','Hear the landing','Sing the tonic before the target. Does the bass land there or on degree 5?'],
+ ['7','Test the fifth','Sing a perfect fifth above degree 7. Lower it one semitone and compare.'],
+ ['Mix','Twelve blind returns','Use only the original and your voice. Save the guides for after the last choice.']
+]
+const button = (label,action) => {
+ const b=document.createElement('button')
+ b.textContent=label
+ b.onclick=action
+ return b
+}
+const shuffle = a => {
+ for(let i=a.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[a[i],a[j]]=[a[j],a[i]]
+ }
+ return a
+}
+const sessions=plan.map((_,i)=>({
+ list:i===6?shuffle([...exercises]):exercises.slice(i*2,i*2+2),scores:[],index:0
+}))
+let day=0,session,item,audio,ctx,voices=[],frame,repeat=false
+const stamp=t=>Math.floor(t/60)+'∶'+(t%60).toFixed(2).padStart(5,'0')
+function stop(){
+ cancelAnimationFrame(frame)
+ if(audio){
+  audio.pause()
+  if(audio.src.startsWith('blob:'))URL.revokeObjectURL(audio.src)
+  audio=null
+ }
+ voices.forEach(o=>o.stop())
+ voices=[]
+ $('progress').value=0
+ $('status').textContent='The target starts after 1.5 seconds.'
+}
+function play(){
+ stop()
+ const local=clips[item.h]
+ const start=local?0:item.time-1.5
+ const length=item.end-item.time+2.4
+ const a=new Audio()
+ audio=a
+ const fail=()=>{if(audio===a)$('status').textContent='Recording unavailable. Open the offline copy or use the Vanarana server.'}
+ a.onerror=fail
+ $('status').textContent='Loading recording…'
+ const tick=()=>{
+  if(audio!==a)return
+  const t=a.currentTime-start
+  if(t>=length-.025||a.ended){
+   if(!repeat){stop();return}
+   a.currentTime=start
+   a.play().catch(fail)
+  }
+  $('progress').value=Math.max(0,t/length)
+  $('status').textContent=t<1.5?'Lead-in':t<length-.9?'● Target chord':'Release'
+  frame=requestAnimationFrame(tick)
+ }
+ // The library endpoint serves complete files without byte-range seeking.
+ if(local)a.src='data:audio/mpeg;base64,'+local
+ else fetch('/api/transcriptions/'+item.id+'/audio').then(r=>{
+  if(!r.ok)throw Error()
+  return r.blob()
+ }).then(blob=>{
+  if(audio===a)a.src=URL.createObjectURL(blob)
+ }).catch(fail)
+ a.onloadedmetadata=()=>{
+  if(audio!==a)return
+  a.currentTime=start
+  a.play().then(tick).catch(fail)
+ }
+}
+function guide(i){
+ stop()
+ ctx??=new AudioContext()
+ ctx.resume()
+ const notes=item.opts[i][2]
+ const t=ctx.currentTime+.02
+ voices=notes.map(n=>{
+  const o=ctx.createOscillator(),g=ctx.createGain()
+  o.type='triangle'
+  o.frequency.value=440*2**((n-69)/12)
+  g.gain.setValueAtTime(0,t)
+  g.gain.linearRampToValueAtTime(.32/Math.sqrt(notes.length),t+.025)
+  g.gain.exponentialRampToValueAtTime(.001,t+1.85)
+  o.connect(g).connect(ctx.destination)
+  o.start(t)
+  o.stop(t+1.9)
+  return o
+ })
+}
+function render(){
+ stop()
+ session=sessions[day]
+ const {index,list,scores}=session
+ item=list[index]
+ const [label,title,task]=plan[day]
+ Array.from($('days').children).forEach((b,i)=>b.classList.toggle('active',i===day))
+ $('day').textContent='Day '+(day+1)+' / '+label
+ $('topic').textContent=title
+ $('task').textContent=task
+ $('pos').textContent='Passage '+(index+1)+' of '+list.length
+ $('song').textContent=item.name
+ $('where').textContent='Bar '+item.i+' · slot '+item.j+' · '+stamp(item.time)+' · 1 = '+item.key
+ $('prev').disabled=!index&&!day
+ $('next').textContent=index<list.length-1?'Next passage →':day<6?'Next day →':'Review scores'
+ $('answers').replaceChildren()
+ const update=()=>{
+  const done=scores.filter(v=>v!==undefined).length
+  $('score').textContent=scores.filter(Boolean).length+' / '+done+' correct'
+  const rated=scores[index]!==undefined
+  $('review').hidden=!rated
+  $('feedback').textContent=rated?((scores[index]?'Correct. ':'Try again by ear. ')+'Reference '+item.opts[1][0]+' · Your saved entry '+item.opts[0][0]):''
+  $('cue').textContent=item.cue
+  for(const b of $('answers').children)b.disabled=rated
+ }
+ for(const i of shuffle([0,1])){
+  const opt=item.opts[i]
+  const b=button(opt[0],()=>{stop();scores[index]=i===1;update()})
+  const small=document.createElement('small')
+  small.textContent=opt[1]
+  b.append(small)
+  $('answers').append(b)
+ }
+ update()
+}
+plan.forEach(([label],i)=>$('days').append(button((i+1)+' · '+label,()=>{day=i;render()})))
+$('play').onclick=play
+$('loop').onclick=()=>{
+ repeat=!repeat
+ $('loop').classList.toggle('active',repeat)
+ $('loop').setAttribute('aria-pressed',String(repeat))
+ if(repeat&&!audio)play()
+}
+$('stop').onclick=stop
+$('mine').onclick=()=>guide(0)
+$('theirs').onclick=()=>guide(1)
+$('next').onclick=()=>{
+ if(session.index<session.list.length-1)session.index++
+ else if(day<6)day++
+ else{
+  stop()
+  const missed=session.list.filter((x,i)=>!session.scores[i])
+  $('status').textContent=missed.length?'Missed or skipped passages · '+missed.map(x=>session.list.indexOf(x)+1).join(', '):'12/12 · Try a new bar from the log.'
+  return
+ }
+ render()
+}
+$('prev').onclick=()=>{if(session.index)session.index--;else day--;render()}
+$('reset').onclick=()=>{
+ session.index=0
+ session.scores=[]
+ if(day===6)shuffle(session.list)
+ render()
+}
+for(const p of [...new Set(records.map(r=>r[7]))].sort())$('filter').add(new Option(p,p))
+function search(){
+ const q=$('find').value.toLowerCase(),p=$('filter').value
+ const rows=records.filter(r=>(!p||r[7]===p)&&r.slice(0,7).join(' ').toLowerCase().includes(q))
+ $('total').textContent=rows.length+' results'
+ $('log').replaceChildren()
+ for(const [name,bar,key,a,b,c,d,,same] of rows){
+  const tr=$('log').insertRow()
+  for(const v of [name,bar,key,a+' · '+c,b+' · '+d,same?'Same':'Changed'])tr.insertCell().textContent=v
+ }
+}
+$('find').oninput=$('filter').onchange=search
+search()
+render()
+</script>
+</html>
