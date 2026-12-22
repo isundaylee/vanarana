@@ -5,17 +5,19 @@ description: Continue the learner’s Vanarana ear-training progression across s
 
 # Coach Vanarana ear practice
 
-Read `~/.vanarana/ear-practice.md` first. It holds the learner's current focus, agreed plan, learning cues, and last reviewed timestamp. A new session can start from this file alone. If it is missing, recover what you can from practice data and the learner's request. Label any reconstructed plan as tentative.
+At the start of a session, read `~/.vanarana/ear-practice.md`. It holds the learner's current focus, agreed plan, learning cues, and last reviewed timestamp. A new session can start from this file alone. If it is missing, recover what you can from practice data and the learner's request. Label any reconstructed plan as tentative.
 
 ## Check the evidence
 
-Run the bundled read-only helper from the skill directory. Substitute the journal's actual timestamp for the argument.
+For a quick “check”, use the active drill and last reviewed UTC timestamp from the conversation or journal. Run the bundled read-only helper once from the skill directory. Use the latest checkpoint for that specific quiz, including its date.
 
 ```sh
-python3 scripts/practice.py --after "$last_reviewed"
+python3 scripts/practice.py --quiz chord-quality --after "$last_reviewed"
 ```
 
-Omit the flag for the full baseline. Use `--through` for a reproducible inclusive cutoff. Timestamps are UTC. The helper reads Dominant Colors files under `~/.vanarana/quiz-results`, respecting `VANARANA_QUIZ_DIR` or `--directory` pointing to a quiz results root. No running server is required. If the data seems stale, check the configured directory or use a running Vanarana server's read-only `GET /api/quiz-results`. Offline uploads can arrive late. Recheck the full recent day when totals disagree. If history is unavailable, work from the journal and say so.
+Choose `dominant-colors` (default), `chord-quality`, or `bass-inversions`. Use `--quiz all` for a shared time window across those three. Omit `--after` for a full baseline. Use `--through` for an inclusive cutoff. The helper reads `~/.vanarana/quiz-results` or the root specified by `VANARANA_QUIZ_DIR` or `--directory`. Offline uploads can arrive late. Investigate discrepancies only when needed.
+
+Keep routine replies short. Lead with the score, one useful observation and the next drill link. If there are no new answers, say so and stop. Reuse session context and batch local reads. Avoid unrelated history checks and repeated explanations.
 
 For other quizzes, use the corresponding results folder or API. Preserve all quiz records, favorites, and transcriptions. Keep personal results in the journal, outside the code repository.
 
@@ -27,9 +29,9 @@ For other quizzes, use the corresponding results folder or API. Preserve all qui
 
 Whenever recommending a next exercise, especially when the learner is ready to move on, include a clickable Markdown link that opens the exact setup at question one. Include it in the response even if the journal already has the link. Keep the next block's link current in the journal.
 
-Use the learner's active Vanarana instance. Verify that the chosen origin supports practice parameters before relying on it. The public site at `https://vanarana.ljh.me` can lag behind the workspace. Check for a running development server and use its reachable network address when necessary. Verify the actual quiz, choices and settings in the browser without grading answers. If no instance is reachable, give the intended URL and explain the limitation.
+Build links from the most recent Vanarana address in the conversation or journal. Skip browser checks, server probes and link validation for every coaching recommendation, including new setups. Only troubleshoot links if the learner asks.
 
-Append the query **after** the hash route. Examples below are paths to join to the verified origin. The parser and serializer are in `src/ear-training/practiceLinks.ts`.
+Append the query **after** the hash route. Examples below are paths to join to the saved origin. The parser and serializer are in `src/ear-training/practiceLinks.ts`.
 
 - `/#quizzes/ear-training/dominant-colors?practice=7,b9,9&randomRoot=1&vary=1` opens plain 7, ♭9 and 9. List at least two unique choices in button order from `7,b9,9,s9,s11,b13,13`. Use `s` for sharp. Omit 7 to exclude plain. Defaults are isolated, block, fixed C, fixed voicing, single colors, piano, both qualities and all destinations. Add `context=tonic&quality=minor` for minor ii–V–i. Other options include `context=secondary`, `context=mixed`, `quality=major`, `destinations=ii,iii,vi`, `arpeggio=1`, `combine=1` and `instrument=Strings`.
 - `/#quizzes/ear-training/chord-quality?practice=maj7,7,m7&randomRoot=1` opens common sevenths. Choose two to eight distinct tokens from `qualities` in `src/ear-training/chordQuality.ts`. Omit `randomRoot` for C. Use `inversions=1` for mixed bass positions.

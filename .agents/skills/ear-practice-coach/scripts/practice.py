@@ -1,4 +1,4 @@
-"""Read Vanarana's local Dominant Colors results without starting a server."""
+"""Read Vanarana's local ear practice results without starting a server."""
 import argparse
 import json
 import os
@@ -6,6 +6,9 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
+
+
+QUIZZES = ("dominant-colors", "chord-quality", "bass-inversions")
 
 
 def instant(value):
@@ -17,6 +20,16 @@ def instant(value):
 
 def setup(row):
     settings = row["data"]["settings"]
+    if row["quizId"] in ("chord-quality", "bass-inversions"):
+        if row["quizId"] == "chord-quality":
+            parts = ["/".join(sorted(settings["pool"])),
+                     "random roots" if settings["randomRoot"] else "C root",
+                     "mixed inversions" if settings["inversions"] else "root position"]
+        else:
+            parts = [settings["task"], "sevenths" if settings["sevenths"] else "triads",
+                     "random keys" if settings["randomKey"] else "C major"]
+        parts.extend([settings["instrument"], "varied voicings" if settings["vary"] else "fixed spacing"])
+        return " · ".join(parts)
     choices = (["7"] if settings["plain"] else []) + sorted(settings["pool"], key=("♭9", "9", "♯9", "♯11", "♭13", "13").index)
     parts = ["/".join(choices), settings["context"], settings["instrument"],
              "random roots" if settings["randomRoot"] else "fixed root",
@@ -47,23 +60,29 @@ def report(rows):
         print(f"\n{day} UTC · {name}")
         print(stats(group))
         sessions = defaultdict(list)
-        resolutions = defaultdict(list)
-        colors = defaultdict(list)
+        contexts = defaultdict(list)
+        targets = defaultdict(list)
         errors = Counter()
         for row in group:
             sessions[row["sessionId"]].append(row)
             data = row["data"]
-            cadence = data["question"]["cadence"]
-            if cadence != "isolated":
-                resolutions["minor" if cadence in ("i", "ii", "iii", "vi") else "major"].append(row)
-            expected = "+".join(sorted(data["expected"])) or "7"
-            response = "+".join(sorted(data["response"])) or "7"
-            colors[expected].append(row)
+            question = data["question"]
+            expected, response = data["expected"], data["response"]
+            if row["quizId"] == "dominant-colors":
+                cadence = question["cadence"]
+                if cadence != "isolated":
+                    contexts["minor" if cadence in ("i", "ii", "iii", "vi") else "major"].append(row)
+                expected = "+".join(sorted(expected)) or "7"
+                response = "+".join(sorted(response)) or "7"
+            elif row["quizId"] == "chord-quality" and data["settings"]["inversions"]:
+                role = ("root", "third", "fifth", "seventh", "ninth")[question["inversion"]]
+                contexts[role + " in bass"].append(row)
+            targets[expected].append(row)
             if not row["correct"]:
                 errors[expected, response] += 1
         print("Session scores in order:", " ".join(
             f'{sum(r["correct"] for r in batch)}/{len(batch)}' for batch in sessions.values()))
-        for label, batch in [*resolutions.items(), *colors.items()]:
+        for label, batch in [*contexts.items(), *targets.items()]:
             print(f"  {label}: {stats(batch)}")
         for (expected, response), count in errors.most_common(5):
             print(f"  {expected} → {response} × {count}")
@@ -71,30 +90,41 @@ def report(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--quiz", choices=(*QUIZZES, "all"), default="dominant-colors")
     parser.add_argument("--after", type=instant, help="Exclusive ISO timestamp with timezone")
     parser.add_argument("--through", type=instant, help="Inclusive ISO timestamp with timezone")
     parser.add_argument("--directory", type=Path, default=Path(os.environ.get("VANARANA_QUIZ_DIR")
                         or Path.home() / ".vanarana/quiz-results"), help="Quiz results root")
     args = parser.parse_args()
-    folder = args.directory / "dominant-colors"
-    if not folder.is_dir():
-        parser.error(f"Missing results folder {folder}")
+    quizzes = QUIZZES if args.quiz == "all" else [args.quiz]
+    found = False
+    for quiz in quizzes:
+        folder = args.directory / quiz
+        if not folder.is_dir():
+            if args.quiz == "all":
+                continue
+            parser.error(f"Missing results folder {folder}")
+        rows = read_answers(folder, args.after, args.through)
+        if rows:
+            found = True
+            print(quiz, "through", rows[-1]["timestamp"], "UTC")
+            print("Exact answers, excluding linked retries:", stats(rows))
+            report(rows)
+    if not found:
+        print("No matching graded answers.")
+
+
+def read_answers(folder, after, through):
     answers = {}
     for path in folder.glob("*.json"):
         for row in json.loads(path.read_text(encoding="utf-8")):
-            if row["quizId"] != "dominant-colors" or row.get("retryOf"):
+            if row["quizId"] != folder.name or row.get("retryOf"):
                 continue
             stamp = instant(row["timestamp"])
-            if (args.after and stamp <= args.after) or (args.through and stamp > args.through):
+            if (after and stamp <= after) or (through and stamp > through):
                 continue
             answers[row["id"]] = row
-    rows = sorted(answers.values(), key=lambda row: instant(row["timestamp"]))
-    if not rows:
-        print("No matching graded answers.")
-        return
-    print("Latest included answer:", rows[-1]["timestamp"])
-    print("Exact answers, excluding linked retries:", stats(rows))
-    report(rows)
+    return sorted(answers.values(), key=lambda row: instant(row["timestamp"]))
 
 
 if __name__ == "__main__":
