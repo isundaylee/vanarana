@@ -24,7 +24,7 @@ export function progressionAnswer(settings: Setup, instrument: Instrument, q: Pr
   const { answer: expected, ...question } = q
   return {
     quizId: 'chord-progressions', score: Number(expected === response),
-    tags: [isMinor(expected) ? 'Minor' : 'Major', q.pair ? 'ii–V' : 'V only', expected],
+    tags: [isMinor(expected) ? 'Minor' : 'Major', q.direct ? 'From tonic triad' : q.pair ? 'ii–V' : 'V only', expected],
     data: { settings: { ...settings, instrument }, question: { ...question, phrase: example(q).full },
       ...substitution(expected, response) },
   }

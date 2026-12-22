@@ -19,7 +19,7 @@
         "id": "chord-progressions",
         "title": "Chord Progressions",
         "href": "#quizzes/ear-training/chord-progressions",
-        "detail": "Listen to a ii–V and predict which chord comes next."
+        "detail": "Identify chords from the tonic, then predict where a V or ii–V will resolve."
       },
       {
         "id": "chord-quality",
@@ -37,7 +37,7 @@
         "id": "voice-separation",
         "title": "Voice Separation",
         "href": "#quizzes/ear-training/voice-separation",
-        "detail": "Pick out neighboring notes and track one voice moving inside a chord."
+        "detail": "Find the lowest, middle or highest note and follow individual voices in chords."
       }
     ]
   }

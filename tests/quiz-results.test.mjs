@@ -197,7 +197,7 @@ test('harmony settings round-trip through links, variation, grading and persiste
   for (const invalid of ['degree&boost=13', 'degree&stage=unknown', 'inversion&stage=line', 'degree&stage=pair&sevenths=1']) {
     assert.equal(readPractice('bass-inversions', '?practice=' + invalid), undefined)
   }
-  for (const invalid of ['unknown', 'major&balance=13', 'change&balance=-13']) {
+  for (const invalid of ['unknown', 'order&balance=1', 'major&balance=13', 'change&balance=-13']) {
     assert.equal(readPractice('voice-separation', '?practice=' + invalid), undefined)
   }
   const configs = [
@@ -206,6 +206,7 @@ test('harmony settings round-trip through links, variation, grading and persiste
     ['bass-inversions', '?practice=degree&stage=pair&boost=6'],
     ['bass-inversions', '?practice=degree&stage=line&boost=12'],
     ['bass-inversions', '?practice=degree&stage=octave'],
+    ['voice-separation', '?practice=order&randomKey=1'],
     ['voice-separation', '?practice=wide'],
     ['voice-separation', '?practice=major&balance=6'],
     ['voice-separation', '?practice=minor&balance=-6'],

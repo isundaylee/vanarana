@@ -505,6 +505,20 @@ test('Chord Progressions withholds the arrival, reveals once, reviews misses and
   }
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
+    const lesson = 'select[aria-label="Lesson"]'
+    assert.equal(find(lesson).value, 'primary')
+    await press('p')
+    assert.equal(document.querySelectorAll('.ear-answer').length, 3)
+    assert.equal(await playCount('.ear-play'), 2)
+    await press('2')
+    const saved = JSON.parse(audio.fetches.find(f => f.url === '/api/quiz-results' && f.init.method === 'POST').init.body)
+    assert.equal(saved.data.response, 'IV')
+    assert.equal(saved.data.question.direct, true)
+    assert.deepEqual(saved.data.question.phrase.map(c => c.length), [3, 3])
+    assert.ok(saved.tags.includes('From tonic triad'))
+    checkVoicing(saved.data.question.phrase[1])
+    await press('e')
+    await select(lesson, 'predict-pair')
     assert.match(find('.dc-progression').textContent, /Bø7 → E7 → Am7/)
     assert.equal(await playCount('.dc-actions button:nth-child(2)'), 2)
     await click('.mistake-modes button:nth-child(2)')
@@ -533,17 +547,17 @@ test('Chord Progressions withholds the arrival, reveals once, reviews misses and
     assert.ok(find('.ear-score'))
     await press('Enter')
     assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
-    await select('.dc-fields select', 'identify')
+    await select('select[aria-label="Exercise"]', 'identify')
     assert.equal(await playCount('.ear-play'), 6)
-    await select('.dc-fields label:nth-child(2) select', 'dominant')
+    await select('select[aria-label="Approach"]', 'dominant')
     await select('.dc-context label:last-child select', 'Two minor destinations')
     assert.equal(document.querySelectorAll('.ear-answer').length, 2)
     assert.equal(await playCount('.ear-play'), 5)
     await press('1')
     await changePage(() => { window.location.hash = '#quizzes' })
     await changePage(() => find('.history-round > button').click())
-    assert.equal(find('.dc-fields select').value, 'identify')
-    assert.equal(find('.dc-fields label:nth-child(2) select').value, 'dominant')
+    assert.equal(find('select[aria-label="Exercise"]').value, 'identify')
+    assert.equal(find('select[aria-label="Approach"]').value, 'dominant')
     assert.equal(document.querySelectorAll('.ear-answer').length, 2)
     assert.match(find('.ear-meta').textContent, /Question 1 \/ 8/)
     await click('.ear-play')
@@ -627,6 +641,7 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
       ['voice-separation?practice=major&balance=6', 7, 2],
       ['voice-separation?practice=minor', 4, 2],
       ['voice-separation?practice=embedded', 7, 2],
+      ['voice-separation?practice=order', 3, 2],
       ['voice-separation?practice=change', 4, 2],
       ['bass-inversions?practice=inversion&sevenths=1', 4, 1],
       ['bass-inversions?practice=degree&stage=solo', 7, 2],
@@ -670,10 +685,11 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
           assert.equal(find('.dc-actions button').textContent, 'Bass line only')
         }
         if (path.includes('practice=change')) checkVoicing(row.data.question.phrase[0], 0)
-        checkVoicing(row.data.question.phrase.at(-1))
+        const ordering = row.data.settings.stage === 'order'
+        checkVoicing(row.data.question.phrase.at(ordering ? 0 : -1))
         await press(String(choices))
         assert.equal(posts().length, before + i + 1)
-        await act(async () => t.mock.timers.tick(749))
+        await act(async () => t.mock.timers.tick(ordering ? 3499 : 749))
         assert.ok(find('.ear-feedback'))
         await act(async () => t.mock.timers.tick(1))
         if (!row.correct) {
@@ -697,7 +713,7 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
       const review = posts().at(-1)
       const original = posts().find(r => r.id === review.retryOf)
       assert.deepEqual(review.data.question, original.data.question)
-      checkVoicing(original.data.question.phrase.at(-1))
+      checkVoicing(original.data.question.phrase.at(original.data.settings.stage === 'order' ? 0 : -1))
       await act(async () => find('.quiz-breadcrumb button').click())
     }
   } finally {

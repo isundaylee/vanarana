@@ -109,6 +109,7 @@ function ListeningQuestion({ row, played, submit, next, last }: Controls & { row
   }
   return <>
     <h2>{row.quizId === 'dominant-colors' ? 'Which colors do you hear?'
+      : row.data.settings.approach === 'direct' ? 'Which chord followed the tonic?'
       : row.data.settings.predict ? 'Where will it resolve?' : 'Where did it resolve?'}</h2>
     <div className="ear-player ear-player-row">
       <button aria-keyshortcuts="Space" className="ear-play" disabled={loading} onClick={listen}>{heard ? 'Replay' : 'Play'}</button>
