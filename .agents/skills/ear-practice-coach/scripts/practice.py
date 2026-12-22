@@ -26,8 +26,10 @@ def setup(row):
                      "random roots" if settings["randomRoot"] else "C root",
                      "mixed inversions" if settings["inversions"] else "root position"]
         else:
-            parts = [settings["task"], "sevenths" if settings["sevenths"] else "triads",
-                     "random keys" if settings["randomKey"] else "C major"]
+            stage = settings.get("stage") or ("sevenths" if settings["sevenths"] else "triads")
+            parts = [settings["task"], stage, "random keys" if settings["randomKey"] else "C major"]
+            if settings.get("boost"):
+                parts.append(f"+{settings['boost']} dB bass")
         parts.extend([settings["instrument"], "varied voicings" if settings["vary"] else "fixed spacing"])
         return " · ".join(parts)
     choices = (["7"] if settings["plain"] else []) + sorted(settings["pool"], key=("♭9", "9", "♯9", "♯11", "♭13", "13").index)
