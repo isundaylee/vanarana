@@ -119,6 +119,8 @@ test('review plays stored questions, grades retries and practices both sides of 
   await press(' ')
   await press(' ')
   await press('1')
+  const pressed = [...document.querySelectorAll('.answer-piano .pressed')].map(key => Number(key.dataset.pitch))
+  assert.deepEqual(pressed.sort((a, b) => a - b), answer.data.question.phrase.at(-1))
   assert.equal(attempts[0].retryOf, answer.id)
   assert.equal(attempts[0].replayCount, 1)
   assert.equal(attempts[0].correct, true)

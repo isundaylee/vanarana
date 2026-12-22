@@ -1,3 +1,4 @@
+import AnswerPiano from './AnswerPiano'
 import type { SavedSettings } from './results/setups'
 import QuizPage from './QuizPage'
 import { NewRoundButton, ProgressBar } from './PracticeControls'
@@ -129,6 +130,12 @@ export function Prompt({ savedPhrase, question, mode, group, padding, setPadding
     if (!repeat) node.stop(active.origin + end)
   }
 
+  const targetPitches = savedPhrase?.at(-1) ?? voicing(target, key, floor)
+  function comparisonPitches(chord: Chord) {
+    const notes = voicing(chord, key, floor)
+    return bassOnly ? [notes[0]] : notes
+  }
+
   async function play(compare?: Chord, seek?: number) {
     stop()
     const controller = new AbortController()
@@ -159,9 +166,8 @@ export function Prompt({ savedPhrase, question, mode, group, padding, setPadding
         const offset = Math.max(bounds.start, Math.min(seek ?? bounds.start, end - .05))
         playRecording(ctx, recording.current, bounds, offset, loop)
       } else {
-        const notes = voicing(compare ?? target, key, floor)
-        if (compare) await piano.current!.play(bassOnly ? [notes[0]] : notes)
-        else await piano.current!.playPhrase(savedPhrase ?? [...cadence(key), notes])
+        if (compare) await piano.current!.play(comparisonPitches(compare))
+        else await piano.current!.playPhrase(savedPhrase ?? [...cadence(key), targetPitches])
       }
       if (!signal.aborted) {
         if (!compare && !answer) onPlay()
@@ -220,6 +226,8 @@ export function Prompt({ savedPhrase, question, mode, group, padding, setPadding
     {answer ? <>
       <div role="status" className={'ear-feedback' + (answer === target ? '' : ' missed')}>
         <h3>{answer === target ? 'Correct' : 'Answer · ' + label(target)}</h3>
+        <AnswerPiano label={clip ? 'Piano comparison' : 'Target voicing'}
+          pitches={clip ? comparisonPitches(target) : targetPitches} />
         <p>{cue(question)} Tap either {bassOnly ? 'note' : 'chord'} to compare on piano, then replay.</p>
         <p>{!clip && item.name + ' · Bar ' + item.bar + ' · '}Earlier transcription {degrees(item.entry)} · Reference {degrees(item.reference)}</p>
       </div>

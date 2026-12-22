@@ -1,3 +1,4 @@
+import AnswerPiano from '../AnswerPiano'
 import QuizPage from '../QuizPage'
 import { NewRoundButton, ProgressBar } from '../PracticeControls'
 import { quizCategories } from '../quizRegistry'
@@ -115,6 +116,10 @@ function ListeningQuestion({ row, played, submit, next, last }: Controls & { row
     </div>}
     {feedback && <div role="status" className={'ear-feedback' + (feedback.score === 1 ? '' : ' missed')}>
       <h3>{feedback.score === 1 ? '✓ Correct' : 'Answer · ' + labels(row)[0]}</h3>
+      {row.quizId === 'dominant-colors'
+        ? <AnswerPiano pitches={question.phrase[targetIndex(row.data.question.cadence)] ?? []}
+            dominant={{ root: row.data.question.root, answer: row.data.expected }} />
+        : <AnswerPiano pitches={question.phrase.at(-1)!} label="Arrival voicing" />}
       {feedback.score !== 1 && <p>You chose {labels(feedback)[1]}</p>}
     </div>}
     {(feedback || error) && <button aria-keyshortcuts={feedback ? 'Enter' : undefined} className="ear-primary" onClick={next}>

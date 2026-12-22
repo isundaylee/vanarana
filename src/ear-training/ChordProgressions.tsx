@@ -1,3 +1,4 @@
+import AnswerPiano from './AnswerPiano'
 import type { SavedSettings } from './results/setups'
 import QuizPage from './QuizPage'
 import { progressionAnswer } from './results/answers'
@@ -182,6 +183,7 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
       <div role="status" className={'ear-feedback' + (guess !== target.answer ? ' missed' : '')}>
         <h3>{guess === target.answer ? '✓ Correct' : 'You chose ' + guess} · Destination {target.answer}</h3>
         <Analysis question={target} />
+        <AnswerPiano pitches={arrival} label="Arrival voicing" />
       </div>
       <div className="dc-review">
         <button className="ear-text-button" disabled={loading} onClick={() => sound(full)}>▶ Full progression</button>

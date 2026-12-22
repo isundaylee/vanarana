@@ -7,6 +7,11 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import FeatureApp from '../src/FeatureApp.tsx'
 
+function checkVoicing(pitches) {
+  const keys = [...document.querySelectorAll('.answer-piano .piano-key.pressed')]
+  assert.deepEqual(keys.map(key => Number(key.dataset.pitch)).sort((a, b) => a - b), [...new Set(pitches)].sort((a, b) => a - b))
+}
+
 function press(key, options = {}, target = window) {
   return act(async () => {
     target.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }))
@@ -149,7 +154,9 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
       await click('.ear-play')
       for (let i = 0; i < 8; i++) {
         const button = document.querySelector(i % 2 ? '.ear-answer:last-child' : '.ear-answer')
+        assert.equal(document.querySelector('.answer-piano'), null)
         await act(async () => button.click())
+        checkVoicing(i % 2 ? [36, 52, 58, 62] : [36, 52, 58])
         assert.ok(button.classList.contains('correct'))
         assert.equal(button.disabled, true)
         assert.equal(document.querySelector('.ear-primary'), null)
@@ -261,7 +268,9 @@ test('Previous setups uses shared graded answers and starts fresh rounds', async
     await select('.dc-context label:last-child select', 'minor')
     await click('.ear-play')
     await click('.ear-answer')
+    assert.equal(find('.answer-piano'), null)
     await click('.ear-primary')
+    checkVoicing(results[0].data.question.phrase[5])
     await click('.mistake-modes button:first-child')
     await click('.dc-restart')
     assert.equal(find('.ear-feedback'), null)
@@ -378,6 +387,7 @@ test('My Mistakes reads the library and submits each piano comparison only once'
     const posts = audio.fetches.filter(f => f.url === '/api/quiz-results' && f.init.method === 'POST')
     assert.equal(posts.length, 1)
     const { data } = JSON.parse(posts[0].init.body)
+    checkVoicing(data.question.phrase.at(-1))
     assert.equal(data.question.source.entry.root, 5)
     assert.equal(data.question.source.reference.root, 2)
     assert.equal(data.response.root, 5)
@@ -517,6 +527,7 @@ test('Chord Progressions withholds the arrival, reveals once, reviews misses and
     await click('.ear-answer')
     const posts = audio.fetches.filter(f => f.url === '/api/quiz-results' && f.init.method === 'POST')
     const [before, after] = posts.slice(-2).map(f => JSON.parse(f.init.body))
+    checkVoicing(after.data.question.phrase.at(-1))
     assert.deepEqual(after.data.settings, before.data.settings)
     assert.notEqual(after.sessionId, before.sessionId)
     assert.equal(after.retryOf, undefined)

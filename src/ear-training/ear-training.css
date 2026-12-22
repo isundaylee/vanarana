@@ -190,3 +190,15 @@
   .dc-actions button { padding-inline: 8px; }
   .mistake-list > * { padding-inline: 6px; font-size: 12px; }
 }
+
+.answer-piano { margin: 14px 0 0; }
+.answer-piano figcaption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; color: var(--green); font-size: 13px; }
+.answer-piano .answer-color { color: #9b422e; font-weight: 650; }
+.answer-piano .piano { max-width: 100%; min-width: 0; }
+.answer-piano .white-key { flex: 1 1 0; min-width: 0; }
+.answer-piano .piano-key span { white-space: nowrap; font-size: 10px; line-height: 1; }
+.answer-piano .black-key span { writing-mode: vertical-rl; transform: rotate(180deg); margin-bottom: 5px; }
+@media (max-width: 440px) {
+  .answer-piano .piano-key span { font-size: 8px; }
+  .answer-piano .white-key span { writing-mode: vertical-rl; transform: rotate(180deg); margin-bottom: 5px; }
+}

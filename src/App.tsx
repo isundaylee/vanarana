@@ -1,3 +1,4 @@
+import Piano from './Piano'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   chordShapes,
@@ -368,35 +369,6 @@ function VoicingStack({ stacks, matchedNoteIndexes = [] }: { stacks: string[], m
   )
 }
 
-const rowColors = ['#c95f45', '#397e70', '#725da8', '#c18a2f', '#36749b']
-const whitePitchClasses = new Set([0, 2, 4, 5, 7, 9, 11])
-
-function Piano({ stacks, root }: { stacks: string[], root: number }) {
-  const notes = voicedNotes(stacks, root)
-  const start = Math.floor(notes[0].pitch / 12) * 12
-  const end = (Math.floor(notes.at(-1)!.pitch / 12) + 1) * 12
-  const pitches = Array.from({ length: end - start }, (_, index) => start + index)
-  const whites = pitches.filter((pitch) => whitePitchClasses.has(pitch % 12))
-  const whiteIndex = (pitch: number) => pitches.slice(0, pitch - start).filter((item) => whitePitchClasses.has(item % 12)).length
-
-  return (
-    <div className="piano-scroll">
-      <div className="piano" style={{ width: `${whites.length * 20}px` }}>
-        <div className="white-keys">
-          {whites.map((pitch) => {
-            const pressed = notes.find((note) => note.pitch === pitch)
-            return <div className={`piano-key white-key ${pressed ? 'pressed' : ''}`} key={pitch} style={pressed ? { '--note-color': rowColors[pressed.row % rowColors.length] } as React.CSSProperties : undefined}><span>{pressed?.degree}</span></div>
-          })}
-        </div>
-        {pitches.filter((pitch) => !whitePitchClasses.has(pitch % 12)).map((pitch) => {
-          const pressed = notes.find((note) => note.pitch === pitch)
-          return <div className={`piano-key black-key ${pressed ? 'pressed' : ''}`} key={pitch} style={{ left: `${whiteIndex(pitch) * 20 - 6}px`, ...(pressed ? { '--note-color': rowColors[pressed.row % rowColors.length] } : {}) } as React.CSSProperties}><span>{pressed?.degree}</span></div>
-        })}
-      </div>
-    </div>
-  )
-}
-
 function VoicingDialog({ selection, onClose }: { selection: { shape: ChordShape, voicing: Voicing } | null, onClose: () => void }) {
   const [root, setRoot] = useState(0)
   const [voicingIndex, setVoicingIndex] = useState(() => selection ? selection.shape.voicings.indexOf(selection.voicing) : 0)
@@ -421,7 +393,7 @@ function VoicingDialog({ selection, onClose }: { selection: { shape: ChordShape,
         <div aria-label="Root note" className="root-picker">
           {rootNotes.map((note, index) => <button aria-pressed={root === index} className={root === index ? 'active' : ''} key={note} onClick={() => setRoot(index)}>{note}</button>)}
         </div>
-        <Piano root={root} stacks={voicing.stacks} />
+        <Piano notes={voicedNotes(voicing.stacks, root)} />
       </section>
     </div>
   )

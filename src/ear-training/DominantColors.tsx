@@ -1,3 +1,4 @@
+import AnswerPiano from './AnswerPiano'
 import QuizPage from './QuizPage'
 import { colorAnswer } from './results/answers'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
@@ -288,6 +289,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
         })}
       </div>
       {multi && !guess && <button aria-keyshortcuts="Enter" className="ear-primary" disabled={!draft || loading} onClick={() => draft && submit(draft)}>Check answer</button>}
+      {guess && <AnswerPiano pitches={notes(target.answer, target).full} dominant={target} />}
       {result && !correct && <>
         <div role="status" className="ear-feedback missed">
           <h3>Answer · {label(target.answer)}</h3>
