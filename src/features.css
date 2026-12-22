@@ -30,12 +30,20 @@
 .history-columns h3 { font: 500 21px Georgia, serif; margin-bottom: 8px; }
 .history-columns summary { padding: 14px 0; cursor: pointer; color: var(--green); font-weight: 550; }
 .history-columns summary small { font-weight: 400; }
-.history-columns details, .history-row { border-bottom: 1px solid var(--line); }
+.history-round, .history-row { border-bottom: 1px solid var(--line); }
 .history-row { justify-content: space-between; padding-block: 12px; overflow-wrap: anywhere; }
 .history-row > span:first-child { flex: 1; }
-.history-row:last-child, .history-columns details:last-child { border-bottom: 0; }
+.history-row:last-child, .history-round:last-child { border-bottom: 0; }
 .history-row + details { margin-top: 8px; }
-.history-columns details[open] .history-row { padding-inline: 10px; background: #f2f3eb; }
+.history-round > button { float: right; margin: 10px 0 4px 10px; }
+.history-round summary { overflow-wrap: anywhere; }
+.history-answers { clear: both; margin: 0 0 12px; padding: 6px 10px; background: #f2f3eb; border-radius: 8px; }
+.history-answers li { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 4px 0; overflow-wrap: anywhere; }
+.history-answers li + li { border-top: 1px solid var(--line); }
+.quiz-history .history-answers small { font-size: 12px; }
+.quiz-history .dc-previous { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 16px; }
+.quiz-history .dc-previous > :is(h3, p, button) { grid-column: 1 / -1; justify-self: start; }
+.quiz-history .dc-previous h3 { font: 500 21px Georgia, serif; }
 @media (max-width: 820px) {
   .feature-nav:has(a[href="#quizzes"][aria-current]) .feature-nav-inner { max-width: 680px; padding-inline: 12px; }
   .quiz-card-grid, .history-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }

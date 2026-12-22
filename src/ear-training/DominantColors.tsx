@@ -1,9 +1,9 @@
 import QuizPage from './QuizPage'
 import { colorAnswer } from './results/answers'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
-import { Results } from './results/useResults'
-import type { QuizResult } from './results/schema'
-import { useContext, useMemo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import PreviousSetups from './PreviousSetups'
+import { lessonFor, type SavedSettings } from './results/setups'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { Instrument } from '../data/samples'
 import { useInstrument } from './useInstrument'
 import DominantListen from './DominantListen'
@@ -14,55 +14,15 @@ import { cadences, contexts, destinations, homeKey, progression, isMinor, isSeco
 
 const defaults: Settings = { pool: ['9'], plain: true, combine: false, randomRoot: false, vary: false, arpeggio: false, context: 'isolated', quality: 'both', destinations: [...destinations] }
 
-function previousSetups(results: QuizResult[], favorites: string[]) {
-  const sessionsBySetup = new Map<string, Set<string>>()
-  const starred = new Set(favorites)
-  const setups = []
-  for (const result of results.filter(r => r.quizId === 'dominant-colors')
-    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))) {
-    if (result.retryOf) continue
-    const { instrument, ...settings } = result.data.settings
-    const { pool, plain, combine, randomRoot, vary, arpeggio, context, quality } = settings
-    const options = cadences(settings)
-    if (!options.length || (pool.length === 1 && !plain)) continue
-    const key = JSON.stringify([instrument, [...pool].sort(), plain, combine, randomRoot, vary,
-      arpeggio, context, [...options].sort()])
-    const previous = sessionsBySetup.get(key)
-    if (previous) {
-      previous.add(result.sessionId)
-      continue
-    }
-    const sessions = new Set([result.sessionId])
-    sessionsBySetup.set(key, sessions)
-
-    // Results store the colors, not the lesson index. Prefer the contextual lesson for ii–V–I.
-    const matches = lessons.filter(l => l.plain === plain && l.pool.length === pool.length
-      && l.pool.every(c => pool.includes(c)))
-    const preset = matches.find(l => !!l.context === (context === 'tonic')) ?? matches.find(l => !l.context)
-    const lesson = preset ? lessons.indexOf(preset) : -1
-    const title = lessons[lesson]?.name ?? [...(plain ? ['Plain 7'] : []), ...pool].join(', ')
-    const detail = [instrument, randomRoot && (usesHome(context) ? 'Random keys' : 'Random roots'),
-      vary && 'Varied voicings', combine && 'Combine colors', arpeggio && 'Arpeggio',
-      context !== 'isolated' && resolutions[quality],
-      usesHome(context) && options.filter(isSecondary).map(d => 'V/' + d).join(', ')]
-    setups.push({ key, sessions, favorite: starred.has(key), instrument, settings, lesson, title, detail: detail.filter(Boolean).join(' · ') })
-  }
-  return setups.sort((a, b) => Number(b.favorite) - Number(a.favorite))
-}
-
 function label(selection: Color[]) {
   return selection.length ? selection.join(' + ') : 'Plain 7'
 }
 
-export default function DominantColors() {
-  const { instrument, instrumentSelect, changeInstrument } = useInstrument()
-  const { history, favorites, changeFavorite, savingFavorite, favoriteError } = useContext(Results)
-  const [limit, setLimit] = useState(3)
-  const [mode, setMode] = useState<Mode>('Explore')
-  const setups = useMemo(() => mode === 'Explore' ? previousSetups(history.results, favorites) : [], [history.results, favorites, mode])
-  const visible = Math.max(limit, setups.filter(s => s.favorite).length)
-  const [settings, setSettings] = useState(defaults)
-  const [lesson, setLesson] = useState(0)
+export default function DominantColors({ initial }: { initial?: SavedSettings<'dominant-colors'> }) {
+  const { instrument, instrumentSelect, changeInstrument } = useInstrument(initial?.instrument)
+  const [mode, setMode] = useState<Mode>(initial ? 'Practice' : 'Explore')
+  const [settings, setSettings] = useState<Settings>(initial ?? defaults)
+  const [lesson, setLesson] = useState(() => initial ? lessonFor(initial) : 0)
   const [selection, setSelection] = useState<Color[]>([settings.pool[0]])
   const [restart, setRestart] = useState(0)
 
@@ -90,33 +50,15 @@ export default function DominantColors() {
   return <QuizPage title="Dominant Colors"
     summary={(lessons[lesson]?.name ?? 'Custom colors') + ' · ' + instrument}
     controls={<ModePicker mode={mode} onChange={setMode} />}
-    shortcut={setups.length > 0 && <section className="dc-previous">
-      <h3>Previous setups</h3>
-      {favoriteError && <p role="alert">{favoriteError}</p>}
-      {setups.slice(0, visible).map(setup => <div className="dc-setup-row" key={setup.key}>
-        <button className="dc-restart" onClick={() => {
-          configure(setup.settings, setup.lesson)
-          changeInstrument(setup.instrument)
-          setSelection([setup.settings.pool[0]])
-          setRestart(n => n + 1)
-          setMode('Practice')
-        }}>
-          <strong>{setup.title} · {contexts[setup.settings.context]}</strong>
-          <span>{setup.detail}</span>
-          <span>{setup.sessions.size} {setup.sessions.size === 1 ? 'round' : 'rounds'}</span>
-        </button>
-        <button className="dc-favorite" aria-pressed={setup.favorite} disabled={savingFavorite}
-          aria-label={`Favorite ${setup.title} · ${contexts[setup.settings.context]} · ${setup.detail}`}
-          title={setup.favorite ? 'Remove from favorites' : 'Add to favorites'}
-          onClick={() => changeFavorite(setup.key, !setup.favorite)}>
-          <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor"
-            strokeWidth="1.7" strokeLinejoin="round" fill={setup.favorite ? 'currentColor' : 'none'}>
-            <path d="M12 2 15 8.5 22 9.4 17 14.3 18.2 21.4 12 18 5.8 21.4 7 14.3 2 9.4 9 8.5Z" />
-          </svg>
-        </button>
-      </div>)}
-      {setups.length > visible && <button className="ear-text-button" onClick={() => setLimit(visible + 5)}>Show older setups</button>}
-    </section>}
+    shortcut={mode === 'Explore' && <PreviousSetups filter="dominant-colors" start={result => {
+      if (result.quizId !== 'dominant-colors') return
+      const { instrument, ...saved } = result.data.settings
+      configure(saved, lessonFor(saved))
+      changeInstrument(instrument)
+      setSelection([saved.pool[0]])
+      setRestart(n => n + 1)
+      setMode('Practice')
+    }} />}
     setup={<>
       <div className="dc-fields">
         <label>Lesson<select value={lesson} onChange={e => {

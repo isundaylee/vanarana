@@ -7,6 +7,14 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import FeatureApp from '../src/FeatureApp.tsx'
 
+async function changePage(action) {
+  await act(async () => {
+    const changed = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }))
+    action()
+    await changed
+  })
+}
+
 test('feature navigation and quiz DOM interactions preserve the chords feature', async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#ear-training', pretendToBeVisual: true })
   const { window } = dom
@@ -295,6 +303,26 @@ test('Previous setups uses shared graded answers and starts fresh rounds', async
     await click('.dc-setup-row:last-child .dc-restart')
     assert.equal(find('.dc-fields select').value, '8')
     assert.equal(find('.dc-options .dc-fields label:last-child select').value, 'Piano')
+    await changePage(() => { window.location.hash = '#quizzes' })
+    assert.equal(document.querySelectorAll('.quiz-history .dc-restart').length, 2)
+    await click('.dc-setup-row:last-child .dc-favorite')
+    assert.match(find('.dc-restart').textContent, /Dominant Colors.*Piano.*2 rounds/)
+    await select('.quiz-history select', 'chord-progressions')
+    assert.equal(find('.dc-previous'), null)
+    await select('.quiz-history select', '')
+    await changePage(() => find('.dc-restart').click())
+    assert.equal(find('.dc-fields select').value, '8')
+    assert.match(find('.ear-meta').textContent, /Question 1 \/ 8/)
+    await click('.mistake-modes button:first-child')
+    assert.equal(find('.dc-favorite').getAttribute('aria-pressed'), 'true')
+    await changePage(() => { window.location.hash = '#quizzes' })
+    await click('.history-round summary')
+    assert.equal(find('.history-answers button'), null)
+    await changePage(() => find('.history-round > button').click())
+    assert.equal(find('.dc-options .dc-fields label:last-child select').value, 'Strings')
+    assert.equal(find('.dc-fields select').value, '-1')
+    assert.equal(find('.ear-feedback'), null)
+    assert.equal(results.length, 5)
   } finally {
     await act(async () => root.unmount())
     audio.restore()
@@ -343,6 +371,10 @@ test('My Mistakes reads the library and submits each piano comparison only once'
     assert.equal(document.querySelector('.ear-answer.wrong'), null)
     assert.doesNotMatch(document.querySelector('.ear-answers').textContent, /✗/)
     assert.deepEqual(audio.fetches.filter(f => f.url === '/api/transcriptions').map(f => f.init.method ?? 'GET'), ['GET'])
+    await changePage(() => { window.location.hash = '#quizzes' })
+    await changePage(() => document.querySelector('.history-round > button').click())
+    assert.match(document.querySelector('.ear-meta').textContent, /Question 1 \/ 12/)
+    assert.match(document.querySelector('.quiz-caption').textContent, /Piano · Root pairs/)
     chart.timing = { version: 1, title: 'Example', duration: 4, end: 3, bars: [{id: 'one', start: 1}] }
     await act(async () => root.render(React.createElement(FeatureApp, {key: 'timed'})))
     assert.equal(activeMode(), 'Recordings')
@@ -442,6 +474,20 @@ test('Chord Progressions withholds the arrival, reveals once, reviews misses and
     await select('.dc-context label:last-child select', 'Two minor destinations')
     assert.equal(document.querySelectorAll('.ear-answer').length, 2)
     assert.equal(await playCount('.ear-play'), 5)
+    await click('.ear-answer')
+    await changePage(() => { window.location.hash = '#quizzes' })
+    await changePage(() => find('.history-round > button').click())
+    assert.equal(find('.dc-fields select').value, 'identify')
+    assert.equal(find('.dc-fields label:nth-child(2) select').value, 'dominant')
+    assert.equal(document.querySelectorAll('.ear-answer').length, 2)
+    assert.match(find('.ear-meta').textContent, /Question 1 \/ 8/)
+    await click('.ear-play')
+    await click('.ear-answer')
+    const posts = audio.fetches.filter(f => f.url === '/api/quiz-results' && f.init.method === 'POST')
+    const [before, after] = posts.slice(-2).map(f => JSON.parse(f.init.body))
+    assert.deepEqual(after.data.settings, before.data.settings)
+    assert.notEqual(after.sessionId, before.sessionId)
+    assert.equal(after.retryOf, undefined)
   } finally {
     await act(async () => root.unmount())
     audio.restore()

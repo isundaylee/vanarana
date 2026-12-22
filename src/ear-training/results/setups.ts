@@ -1,0 +1,49 @@
+import { KEYS } from '../../transcription/model'
+import { cadences, contexts, isSecondary, lessons, resolutions, usesHome, type Settings } from '../dominantVoicings'
+import { approaches } from '../progressions'
+import type { QuizResult } from './schema'
+
+export type SavedSettings<Id extends QuizResult['quizId']> = Extract<QuizResult, { quizId: Id }>['data']['settings']
+
+// Results store the colors, not the lesson index.
+export function lessonFor({ plain, pool, context }: Settings) {
+  const matches = lessons.filter(l => l.plain === plain && l.pool.length === pool.length
+    && l.pool.every(c => pool.includes(c)))
+  const preset = matches.find(l => !!l.context === (context === 'tonic')) ?? matches.find(l => !l.context)
+  return preset ? lessons.indexOf(preset) : -1
+}
+
+export function describeSetup(result: QuizResult) {
+  if (result.quizId === 'my-mistakes') {
+    const { mode, group, focus, padding } = result.data.settings
+    const timing = mode === 'Recordings' ? [padding.leadIn, padding.release] : []
+    return {
+      key: JSON.stringify([result.quizId, mode, group, focus, ...timing]),
+      title: group + (focus ? ' · ' + focus : ''),
+      detail: timing.length ? `${mode} · ${padding.leadIn}s before · ${padding.release}s after` : mode,
+    }
+  }
+  if (result.quizId === 'chord-progressions') {
+    const { instrument, pool, approach, predict, vary, key } = result.data.settings
+    if (new Set(pool).size < 2) return
+    return {
+      key: JSON.stringify([result.quizId, instrument, [...pool].sort(), approach, predict, vary, key]),
+      title: (predict ? 'Predict' : 'Identify') + ' · ' + approaches[approach],
+      detail: [instrument, key === 'random' ? 'Random keys' : KEYS[key] + ' major', pool.join(', '),
+        vary && 'Varied voicings'].filter(Boolean).join(' · '),
+    }
+  }
+  const settings = result.data.settings
+  const { instrument, pool, plain, combine, randomRoot, vary, arpeggio, context, quality } = settings
+  const options = cadences(settings)
+  if (!options.length || (pool.length === 1 && !plain)) return
+  // Preserve the existing Dominant Colors favorite keys.
+  const key = JSON.stringify([instrument, [...pool].sort(), plain, combine, randomRoot, vary,
+    arpeggio, context, [...options].sort()])
+  const title = lessons[lessonFor(settings)]?.name ?? [...(plain ? ['Plain 7'] : []), ...pool].join(', ')
+  const detail = [instrument, randomRoot && (usesHome(context) ? 'Random keys' : 'Random roots'),
+    vary && 'Varied voicings', combine && 'Combine colors', arpeggio && 'Arpeggio',
+    context !== 'isolated' && resolutions[quality],
+    usesHome(context) && options.filter(isSecondary).map(d => 'V/' + d).join(', ')]
+  return { key, title: title + ' · ' + contexts[context], detail: detail.filter(Boolean).join(' · ') }
+}

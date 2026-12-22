@@ -62,7 +62,7 @@
 .dc-restart:hover strong { text-decoration: underline; }
 .dc-restart span { font-size: 12px; color: var(--muted); }
 .mistake-groups, .dc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.mistake-groups button, .dc-actions button, .setup-done, .quiz-history button {
+.mistake-groups button, .dc-actions button, .setup-done, .history-columns button, .history-actions button {
   background: #fffefa; border: 1px solid var(--edge); border-radius: 8px; padding: 8px 12px; color: var(--green);
 }
 .mistake-groups button, .dc-actions button { flex: 1 0 auto; }

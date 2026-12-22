@@ -1,8 +1,9 @@
+import type { SavedSettings } from './results/setups'
 import QuizPage from './QuizPage'
 import { ProgressBar } from './PracticeControls'
 import { Results, useRecorder } from './results/useResults'
 import { mistakeAnswer, totals } from './results/answers'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { loadLibrary } from '../transcription/library'
 import { chordLabel, degreeName, KEYS, noteName, type Chord } from '../transcription/model'
 import { ChordPlayer } from '../transcription/player'
@@ -227,20 +228,23 @@ export function Prompt({ savedPhrase, question, mode, group, padding, setPadding
   </>
 }
 
-export default function MistakeQuiz({ bassSeven = false }: { bassSeven?: boolean }) {
+export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?: boolean; initial?: SavedSettings<'my-mistakes'> }) {
   const [items, setItems] = useState<Mistake[]>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [selectedMode, setMode] = useState<Mode>()
+  const [selectedMode, setMode] = useState<Mode | undefined>(initial?.mode)
   const mode = selectedMode ?? (items?.some(item => item.clip) ? 'Recordings' : 'Piano')
-  const [padding, setPadding] = useState(defaultContext)
-  const [group, setGroup] = useState<Group>('Root pairs')
-  const [focus, setFocus] = useState('')
+  const [padding, setPadding] = useState(initial?.padding ?? defaultContext)
+  const [group, setGroup] = useState<Group>(initial?.group ?? 'Root pairs')
+  const [focus, setFocus] = useState(initial?.focus ?? '')
   const [round, setRound] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
   const [results, setResults] = useState<boolean[]>([])
   const recorder = useRecorder()
   const history = totals(useContext(Results).history)
+  const resume = useEffectEvent((loaded: Mistake[]) => {
+    if (initial) setRound(makeRound(loaded, initial.mode, history, initial.group, initial.focus))
+  })
   useEffect(() => {
     const controller = new AbortController()
     loadLibrary(controller.signal).then(({ charts }) => {
@@ -255,6 +259,7 @@ export default function MistakeQuiz({ bassSeven = false }: { bassSeven?: boolean
         }
       }
       setItems(loaded)
+      resume(loaded)
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [attempt, bassSeven])

@@ -1,3 +1,5 @@
+import PreviousSetups from './ear-training/PreviousSetups'
+import { describeSetup } from './ear-training/results/setups'
 import { useContext, useState } from 'react'
 import { quizCategories } from './ear-training/quizRegistry'
 import { adaptive, groupBy, labels, summary } from './ear-training/results/analytics'
@@ -21,7 +23,7 @@ function QuizIcon({ id }: { id: string }) {
   </div>
 }
 
-export default function QuizHub() {
+export default function QuizHub({ restart }: { restart: (result: QuizResult) => void }) {
   const { history } = useContext(Results)
   const [filter, setFilter] = useState('')
   const [review, setReview] = useState<ReviewPlan>()
@@ -58,6 +60,7 @@ export default function QuizHub() {
       </header>
       {!rows.length ? <p>Graded answers will appear here as you practice.</p> : <>
         <p>{summary(rows)} · {sessions.length} {sessions.length === 1 ? 'round' : 'rounds'}</p>
+        <PreviousSetups key={filter} filter={filter} start={restart} showQuiz={!filter} />
         {!!missed.length && <div className="history-actions">
           <button onClick={() => practice(shuffled(missed.slice(0, 12)))}>Replay recent misses ({Math.min(12, missed.length)})</button>
           <button onClick={() => practice(adaptive(rows), 'adaptive')}>Practice weak spots</button>
@@ -65,18 +68,28 @@ export default function QuizHub() {
         </div>}
         <div className="history-columns">
           <div><h3>Recent rounds</h3>
-            {sessions.slice(0, limit).map(([id, attempts]) => <details key={id}>
-              <summary>{attempts.some(r => r.quizId !== attempts[0].quizId) ? 'Mixed review' : title(attempts[0])}
-                <small>{date(attempts[0])}</small>
-                <small>{summary(attempts)}</small></summary>
-              {attempts.slice().reverse().map(r => <div className="history-row" key={r.id}>
-                <span>{r.correct ? '✓ ' + labels(r)[0] : labels(r).join(' → ')}
-                  <small>{Math.round(r.score * 100)}% · {r.replayCount} replays · {(r.responseTimeMs / 1000).toFixed(1)}s</small>
-                  {r.quizId === 'my-mistakes' && <small>{r.data.question.source.name} · Bar {r.data.question.source.bar}, slot {r.data.question.source.slot}</small>}
-                </span>
-                <button onClick={() => practice([r])}>Retry</button>
-              </div>)}
-            </details>)}
+            {sessions.slice(0, limit).map(([id, attempts]) => {
+              const latest = attempts[0]
+              const setup = describeSetup(latest)
+              const mixed = latest.retryOf && attempts.some(r => describeSetup(r)?.key !== setup?.key)
+              return <div className="history-round" key={id}>
+                {setup && !mixed && <button onClick={() => restart(latest)}>Practice again</button>}
+                <details>
+                  <summary>{mixed ? 'Mixed review' : title(latest)}
+                    {setup && !mixed && <small>{setup.title} · {setup.detail}</small>}
+                    <small>{date(latest)} · {summary(attempts)}</small>
+                  </summary>
+                  <ol className="history-answers">
+                    {attempts.slice().sort((a, b) => a.questionIndex - b.questionIndex).map(r => <li key={r.id}>
+                      <span>{r.correct ? '✓ ' + labels(r)[0] : '✗ ' + labels(r).join(' → ')}
+                        {r.quizId === 'my-mistakes' && <small>{r.data.question.source.name} · Bar {r.data.question.source.bar}, slot {r.data.question.source.slot}</small>}
+                      </span>
+                      <small>{Math.round(r.score * 100)}% · {r.replayCount} {r.replayCount === 1 ? 'replay' : 'replays'} · {(r.responseTimeMs / 1000).toFixed(1)}s</small>
+                    </li>)}
+                  </ol>
+                </details>
+              </div>
+            })}
             {sessions.length > limit && <button onClick={() => setLimit(limit + 10)}>Show older rounds</button>}
           </div>
           <div>

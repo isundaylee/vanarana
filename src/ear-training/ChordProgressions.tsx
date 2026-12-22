@@ -1,3 +1,4 @@
+import type { SavedSettings } from './results/setups'
 import QuizPage from './QuizPage'
 import { progressionAnswer } from './results/answers'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
@@ -12,10 +13,10 @@ import { usePlayback, useRound } from './usePractice'
 
 const defaults: Settings = { pool: [...arrivals], approach: 'pair', key: 0, predict: true, vary: false }
 
-export default function ChordProgressions() {
-  const { instrument, instrumentSelect } = useInstrument()
-  const [mode, setMode] = useState<Mode>('Explore')
-  const [settings, setSettings] = useState(defaults)
+export default function ChordProgressions({ initial }: { initial?: SavedSettings<'chord-progressions'> }) {
+  const { instrument, instrumentSelect } = useInstrument(initial?.instrument)
+  const [mode, setMode] = useState<Mode>(initial ? 'Practice' : 'Explore')
+  const [settings, setSettings] = useState<Settings>(initial ?? defaults)
   const { pool, approach, key, predict, vary } = settings
   const group = Object.keys(groups).find(name => groups[name].join() === pool.join())
   const update = (changes: Partial<Settings>) => setSettings({ ...settings, ...changes })

@@ -113,7 +113,8 @@ test('review plays stored questions, grades retries and practices both sides of 
   const value = { history: { results: [answer], imports: [] }, save: r => attempts.push(r) }
   await act(async () => root.render(React.createElement(Results.Provider, { value }, React.createElement(QuizHub))))
   const click = selector => act(async () => document.querySelector(selector).click())
-  await click('.history-row button')
+  assert.equal(document.querySelector('.history-answers button'), null)
+  await click('.history-actions button')
   await click('.ear-play')
   await click('.ear-play')
   await click('.ear-answer')

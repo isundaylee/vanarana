@@ -14,8 +14,8 @@ function loadInstrument(): Instrument {
 }
 
 /** Keep the sound preference independent of lesson selection and quiz progress. */
-export function useInstrument() {
-  const [instrument, setInstrument] = useState(loadInstrument)
+export function useInstrument(initial?: Instrument) {
+  const [instrument, setInstrument] = useState(() => initial ?? loadInstrument())
   function change(next: Instrument) {
     setInstrument(next)
     try {
