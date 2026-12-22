@@ -52,7 +52,7 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 
 ## Quizzes
 
-During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question.
+During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question. Press **Enter** again on the results screen to start a full new round.
 
 In **Practice history**, choose a previous setup or select **Practice again** beside a recent round to generate a fresh round with the same settings. If you changed settings during a round, the last graded question supplies the settings. Expand a round to see its answers. Star a setup to pin it across browsers. Each round counts once per setup, and favorites appear first.
 

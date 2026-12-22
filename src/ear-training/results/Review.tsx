@@ -1,5 +1,5 @@
 import QuizPage from '../QuizPage'
-import { ProgressBar } from '../PracticeControls'
+import { NewRoundButton, ProgressBar } from '../PracticeControls'
 import { quizCategories } from '../quizRegistry'
 import { useState } from 'react'
 import { KEYS } from '../../transcription/model'
@@ -136,10 +136,16 @@ function makeReview({ rows, mode }: ReviewPlan) {
 }
 
 export default function Review({ rows, mode, close }: ReviewPlan & { close: () => void }) {
-  const [round] = useState(() => makeReview({ rows, mode }))
+  const [round, setRound] = useState(() => makeReview({ rows, mode }))
   const [index, setIndex] = useState(0)
   const [scores, setScores] = useState<number[]>([])
   const recorder = useRecorder()
+  function newRound() {
+    recorder.reset()
+    setRound(makeReview({ rows, mode }))
+    setIndex(0)
+    setScores([])
+  }
   const row = round[index]
   const controls: Controls = {
     played: recorder.played, last: index + 1 === round.length,
@@ -158,7 +164,8 @@ export default function Review({ rows, mode, close }: ReviewPlan & { close: () =
       <h2>Review complete</h2>
       <div className="ear-score">{correct} / {scores.length}</div>
       {scores.length < round.length && <p>{round.length - scores.length} skipped</p>}
-      <button className="ear-primary" onClick={close}>Done</button>
+      <NewRoundButton start={newRound} />
+      <button className="ear-primary ear-secondary" onClick={close}>Done</button>
     </> : <>
       <ProgressBar index={index} total={round.length} completed={scores.length} score={correct + ' correct'} />
       <div className="quiz-caption">{quizCategories.flatMap(c => c.quizzes).find(q => q.id === row.quizId)?.title}</div>

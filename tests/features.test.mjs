@@ -156,6 +156,9 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
         await advanceClock()
       }
       assert.equal(document.querySelector('.ear-score').textContent, '8 / 8')
+      await press('Enter')
+      assert.equal(document.querySelector('.ear-meta span').textContent, 'Question 1 / 8')
+      assert.equal(document.querySelector('.ear-answer').disabled, true)
       const lesson = document.querySelector('.dc-fields select')
       await act(async () => {
         lesson.value = '8'
@@ -387,6 +390,16 @@ test('My Mistakes reads the library and submits each piano comparison only once'
     assert.match(document.querySelector('.ear-answer.correct').textContent, /Your answer.*✓/)
     assert.equal(document.querySelector('.ear-answer.wrong'), null)
     assert.doesNotMatch(document.querySelector('.ear-answers').textContent, /✗/)
+    for (let i = 2; i < 12; i++) {
+      await press('Enter')
+      await press(' ')
+      await press('2')
+    }
+    await press('Enter')
+    assert.match(document.querySelector('.ear-primary').textContent, /Retry missed/)
+    await press('Enter')
+    assert.equal(document.querySelector('.ear-meta span').textContent, 'Question 1 / 12')
+    assert.equal(document.querySelector('.ear-feedback'), null)
     assert.deepEqual(audio.fetches.filter(f => f.url === '/api/transcriptions').map(f => f.init.method ?? 'GET'), ['GET'])
     await changePage(() => { window.location.hash = '#quizzes' })
     await changePage(() => document.querySelector('.history-round > button').click())
@@ -482,9 +495,11 @@ test('Chord Progressions withholds the arrival, reveals once, reviews misses and
       await press('Enter')
     }
     assert.match(find('.dc-practice').textContent, /heard as I/)
-    const misses = 8 - Number(find('.ear-score').textContent.split(' ')[0])
-    await click('.dc-practice .ear-primary')
-    assert.equal(find('.ear-meta span').textContent, 'Question 1 / ' + misses)
+    assert.match(find('.dc-practice .ear-primary').textContent, /Practice missed/)
+    await press('Enter', { repeat: true })
+    assert.ok(find('.ear-score'))
+    await press('Enter')
+    assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
     await select('.dc-fields select', 'identify')
     assert.equal(await playCount('.ear-play'), 6)
     await select('.dc-fields label:nth-child(2) select', 'dominant')

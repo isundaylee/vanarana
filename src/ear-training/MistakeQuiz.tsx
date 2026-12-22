@@ -1,6 +1,6 @@
 import type { SavedSettings } from './results/setups'
 import QuizPage from './QuizPage'
-import { ProgressBar } from './PracticeControls'
+import { NewRoundButton, ProgressBar } from './PracticeControls'
 import { Results, useRecorder } from './results/useResults'
 import { mistakeAnswer, totals } from './results/answers'
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -336,7 +336,7 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
           <div className="ear-score">{score} / {answered}</div>
           {answered < round.length && <p>{round.length - answered} skipped</p>}
           {!!missed.length && <button className="ear-primary" onClick={() => start(shuffled(missed).map(q => ({ ...q, options: shuffled(q.options) })))}>Retry missed questions ({missed.length})</button>}
-          <button className={missed.length ? 'ear-primary ear-secondary' : 'ear-primary'} onClick={newRound}>New round</button>
+          <NewRoundButton secondary={missed.length > 0} start={newRound} />
         </>}
   </QuizPage>
 }
