@@ -183,7 +183,7 @@ export function Prompt({ savedPhrase, question, mode, group, padding, setPadding
     <div className="ear-player">
       {clip && item.clip ? <>
         <div className="ear-player-row clip-controls">
-          <button className="ear-play" onClick={() => position !== undefined || loading ? stop() : play()}>
+          <button aria-keyshortcuts="Space" className="ear-play" onClick={() => position !== undefined || loading ? stop() : play()}>
             {loading ? 'Cancel' : position !== undefined ? 'Stop' : heard ? 'Replay' : 'Play'}
           </button>
           <span>1 = {KEYS[key]}</span>
@@ -194,7 +194,7 @@ export function Prompt({ savedPhrase, question, mode, group, padding, setPadding
         <ClipTimeline clip={clip} duration={item.clip.duration} padding={padding} position={position}
           disabled={loading} change={adjust} seek={time => void play(undefined, time)} />
       </> : <div className="ear-player-row">
-        <button className="ear-play" disabled={loading} onClick={() => play()}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
+        <button aria-keyshortcuts="Space" className="ear-play" disabled={loading} onClick={() => play()}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
         <span>1 = {KEYS[key]} · Piano</span>
         <button className="ear-text-button" onClick={stop}>Stop</button>
       </div>}
@@ -203,7 +203,7 @@ export function Prompt({ savedPhrase, question, mode, group, padding, setPadding
     <div className="ear-answers">{options.map((choice, i) => {
       const selected = choice === answer
       const result = !answer ? '' : choice === target ? 'correct' : selected ? 'wrong' : ''
-      return <button key={i} className={'ear-answer ' + result}
+      return <button key={i} aria-keyshortcuts={String(i + 1)} className={'ear-answer ' + result}
         disabled={!heard || loading} onClick={() => {
           if (answer) return void play(choice)
           stop()
@@ -223,7 +223,7 @@ export function Prompt({ savedPhrase, question, mode, group, padding, setPadding
         <p>{cue(question)} Tap either {bassOnly ? 'note' : 'chord'} to compare on piano, then replay.</p>
         <p>{!clip && item.name + ' · Bar ' + item.bar + ' · '}Earlier transcription {degrees(item.entry)} · Reference {degrees(item.reference)}</p>
       </div>
-      <button className="ear-primary" onClick={onNext}>{last ? 'See results' : 'Next question'}</button>
+      <button aria-keyshortcuts="Enter" className="ear-primary" onClick={onNext}>{last ? 'See results' : 'Next question'}</button>
     </> : error && <button className="ear-text-button" onClick={onNext}>Skip without scoring</button>}
   </>
 }

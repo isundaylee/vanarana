@@ -52,6 +52,8 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 
 ## Quizzes
 
+During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question.
+
 In **Practice history**, choose a previous setup or select **Practice again** beside a recent round to generate a fresh round with the same settings. If you changed settings during a round, the last graded question supplies the settings. Expand a round to see its answers. Star a setup to pin it across browsers. Each round counts once per setup, and favorites appear first.
 
 - **[My Mistakes](https://vanarana.ljh.me/#quizzes/ear-training/my-mistakes)** builds two-choice questions from major mistakes in saved transcriptions. Practice with original recordings when available or use Piano to hear new keys. Choose a root pair, shared bass, different bass, chord quality or shared notes. For chords over degree 7, select **Same bass → Bass 7**.

@@ -262,7 +262,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
       <RoundProgress session={session} loading={loading} restart={() => start()} />
       <h2 aria-live="polite">{correct ? '✓ Correct' : multi ? 'Which colors do you hear?' : 'Which sound do you hear?'}</h2>
       <div className="ear-player ear-player-row">
-        <button className="ear-play" disabled={loading || correct} onClick={() => playTarget(target.answer, target, 'question')}>
+        <button aria-keyshortcuts="Space" className="ear-play" disabled={loading || correct} onClick={() => playTarget(target.answer, target, 'question')}>
           {loading ? 'Loading…' : heard ? 'Replay' : 'Play'}
         </button>
         <span>{target.cadence === 'isolated' ? 'Root' : isSecondary(target.cadence) ? 'Beat 6 ·' : 'Middle chord'} {KEYS[target.root]}</span>
@@ -270,12 +270,12 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
       {target.cadence !== 'isolated' && <Progression example={target} />}
       {multi && <p>Choose one or more colors, up to one per family.</p>}
       <div className="ear-answers piano-colors">
-        {[...(plain ? [null] : []), ...pool].map(c => {
+        {[...(plain ? [null] : []), ...pool].map((c, i) => {
           const includes = (set: Color[]) => c ? set.includes(c) : !set.length
           const selected = !!draft && includes(draft)
           const state = !guess ? '' : includes(target.answer) ? 'correct' : includes(guess) ? 'wrong' : ''
           const choice = c ? [c] : []
-          return <button key={c ?? 'plain'} className={'ear-answer ' + state} disabled={!heard || loading || correct}
+          return <button key={c ?? 'plain'} aria-keyshortcuts={String(i + 1)} className={'ear-answer ' + state} disabled={!heard || loading || correct}
             aria-pressed={multi && !guess ? selected : undefined} onClick={() => {
               if (guess) void play([notes(choice, target).full])
               else if (!multi) submit(choice)
@@ -287,7 +287,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
             }}><strong>{label(choice)}</strong>{guess && <span>{state === 'correct' ? '✓ ' : state === 'wrong' ? '✗ ' : ''}▶</span>}</button>
         })}
       </div>
-      {multi && !guess && <button className="ear-primary" disabled={!draft || loading} onClick={() => draft && submit(draft)}>Check answer</button>}
+      {multi && !guess && <button aria-keyshortcuts="Enter" className="ear-primary" disabled={!draft || loading} onClick={() => draft && submit(draft)}>Check answer</button>}
       {result && !correct && <>
         <div role="status" className="ear-feedback missed">
           <h3>Answer · {label(target.answer)}</h3>
@@ -298,7 +298,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
         </div>
         <div className="dc-review" ref={review}>
           <button className="ear-text-button" disabled={loading} onClick={() => play([notes(guess, target).full, notes(target.answer, target).full])}>▶ Your answer → target</button>
-          <button className="ear-primary" disabled={loading} onClick={advance}>{index + 1 === round.length ? 'See results' : 'Play next'}</button>
+          <button aria-keyshortcuts="Enter" className="ear-primary" disabled={loading} onClick={advance}>{index + 1 === round.length ? 'See results' : 'Play next'}</button>
         </div>
       </>}
     </div> : <div className="dc-practice" ref={practice}>

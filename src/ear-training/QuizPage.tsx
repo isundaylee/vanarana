@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 type PageProps = {
   title: string
@@ -14,6 +14,26 @@ export default function QuizPage({ title, controls, setup, summary, shortcut, ba
   const [expanded, setExpanded] = useState(false)
   const id = useId()
   const toggle = useRef<HTMLButtonElement>(null)
+  const activity = useRef<HTMLElement>(null)
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      const key = event.key === ' ' || event.code === 'Space' ? 'Space' : event.key
+      if (!/^(Space|Enter|[1-9])$/.test(key)) return
+      const target = event.target instanceof window.HTMLElement ? event.target : null
+      if (target?.isContentEditable || target?.closest('input, select, textarea, summary, a, [role="slider"]')) return
+      // A click can leave focus on the mode picker or the previous answer.
+      const focused = target?.closest('button')
+      if (focused && !focused.matches('[aria-keyshortcuts], .mistake-modes [aria-pressed=true]')) return
+      const button = activity.current?.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${key}"]`)
+      if (!button) return
+      event.preventDefault()
+      if (!event.repeat && !button.disabled) button.click()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   function closeSetup() {
     setExpanded(false)
     toggle.current?.focus()
@@ -37,7 +57,7 @@ export default function QuizPage({ title, controls, setup, summary, shortcut, ba
         </div>
         {shortcut}
       </aside>}
-      <section className="quiz-activity">{children}</section>
+      <section ref={activity} className="quiz-activity">{children}</section>
     </div>
   </main>
 }

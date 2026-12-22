@@ -165,13 +165,13 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
     <h2>{predict ? 'Where will it resolve?' : 'Where did it resolve?'}</h2>
     <p>{predict ? 'Sing the root before you choose.' : 'Name the last chord in the home key.'}</p>
     <div className="ear-player ear-player-row">
-      <button className="ear-play" disabled={loading} onClick={() => ask(target)}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
+      <button aria-keyshortcuts="Space" className="ear-play" disabled={loading} onClick={() => ask(target)}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
       <span>Home · {KEYS[target.home]} major</span>
     </div>
     <div className="ear-answers piano-colors">
-      {pool.map(a => {
+      {pool.map((a, i) => {
         const state = !guess ? '' : a === target.answer ? 'correct' : a === guess ? 'wrong' : ''
-        return <button key={a} className={'ear-answer ' + state} disabled={!heard || loading || !!guess} onClick={() => {
+        return <button key={a} aria-keyshortcuts={String(i + 1)} className={'ear-answer ' + state} disabled={!heard || loading || !!guess} onClick={() => {
           session.record(index, progressionAnswer(settings, instrument, target, a))
           session.submit(a)
           void sound([arrival])
@@ -185,7 +185,7 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
       </div>
       <div className="dc-review">
         <button className="ear-text-button" disabled={loading} onClick={() => sound(full)}>▶ Full progression</button>
-        <button className="ear-primary" disabled={loading} onClick={() => {
+        <button aria-keyshortcuts="Enter" className="ear-primary" disabled={loading} onClick={() => {
           const next = session.advance()
           if (next) void ask(next)
           else stop()

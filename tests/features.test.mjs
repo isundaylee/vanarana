@@ -7,6 +7,12 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import FeatureApp from '../src/FeatureApp.tsx'
 
+function press(key, options = {}, target = window) {
+  return act(async () => {
+    target.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }))
+  })
+}
+
 async function changePage(action) {
   await act(async () => {
     const changed = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }))
@@ -100,10 +106,19 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
     assert.deepEqual(audio.sources.map(s => s.starts[0].when), [0, 0, 0, 0.9])
     await click('.mistake-modes button:nth-child(2)')
     assert.equal(document.querySelector('.ear-answer').disabled, true)
-    await click('.ear-play')
-    assert.ok(audio.sources.length >= 4)
+    await press('1')
+    await press(' ', { repeat: true })
+    await press(' ', { ctrlKey: true })
+    await press(' ', {}, document.querySelector('.dc-fields select'))
+    assert.equal(audio.sources.length, 4)
+    assert.equal(document.querySelector('.ear-feedback'), null)
+    await press(' ')
+    const played = audio.sources.length
+    assert.ok(played > 4)
+    await press(' ')
+    assert.equal(audio.sources.length, 2 * played - 4)
     for (let i = 0; i < 8; i++) {
-      await click('.ear-answer')
+      await press('1')
       const score = document.querySelector('.ear-meta').textContent
       await click('.ear-answer:last-child')
       assert.equal(document.querySelector('.ear-meta').textContent, score)
@@ -111,7 +126,9 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
       await advanceClock()
       if (miss) {
         assert.equal(document.querySelector('.ear-meta').textContent, score)
-        await click('.ear-primary')
+        await press('Enter', { repeat: true })
+        assert.equal(document.querySelector('.ear-meta').textContent, score)
+        await press('Enter', {}, document.querySelector('.ear-answer'))
       }
     }
     assert.equal(document.querySelector('.ear-score').textContent, '4 / 8')
@@ -145,12 +162,12 @@ test('piano quizzes grade once, allow comparison, review misses and stop on navi
         lesson.dispatchEvent(new window.Event('change', { bubbles: true }))
       })
       await click('.ear-play')
-      await click('.ear-answer:first-child')
-      await click('.ear-answer:last-child')
+      await press('1')
+      await press('6')
       await click('.mistake-modes button:first-child')
       await click('.mistake-modes button:nth-child(2)')
       assert.equal(document.querySelectorAll('.ear-answer[aria-pressed=true]').length, 2)
-      await click('.ear-primary')
+      await press('Enter')
       await advanceClock()
       assert.match(document.querySelector('.ear-meta').textContent, /0.5 points/)
       assert.match(document.querySelector('.ear-feedback').textContent, /Extra 13/)
@@ -364,9 +381,9 @@ test('My Mistakes reads the library and submits each piano comparison only once'
     assert.equal(data.expected.root, 2)
     assert.match(document.querySelector('.ear-answer.wrong').textContent, /Your answer.*✗/)
     assert.match(document.querySelector('.ear-answer.correct').textContent, /✓/)
-    await click('.ear-primary')
-    await click('.ear-play')
-    await click('.ear-answer:last-child')
+    await press('Enter')
+    await press(' ')
+    await press('2')
     assert.match(document.querySelector('.ear-answer.correct').textContent, /Your answer.*✓/)
     assert.equal(document.querySelector('.ear-answer.wrong'), null)
     assert.doesNotMatch(document.querySelector('.ear-answers').textContent, /✗/)
@@ -462,7 +479,7 @@ test('Chord Progressions withholds the arrival, reveals once, reviews misses and
       assert.equal(await playCount('.ear-answer'), 1)
       assert.ok(find('.dc-progression'))
       assert.ok(find('.ear-answer').disabled)
-      await click('.dc-review .ear-primary')
+      await press('Enter')
     }
     assert.match(find('.dc-practice').textContent, /heard as I/)
     const misses = 8 - Number(find('.ear-score').textContent.split(' ')[0])
@@ -474,7 +491,7 @@ test('Chord Progressions withholds the arrival, reveals once, reviews misses and
     await select('.dc-context label:last-child select', 'Two minor destinations')
     assert.equal(document.querySelectorAll('.ear-answer').length, 2)
     assert.equal(await playCount('.ear-play'), 5)
-    await click('.ear-answer')
+    await press('1')
     await changePage(() => { window.location.hash = '#quizzes' })
     await changePage(() => find('.history-round > button').click())
     assert.equal(find('.dc-fields select').value, 'identify')

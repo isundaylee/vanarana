@@ -101,6 +101,19 @@
 .ear-answer, .ear-answer strong { font: 500 19px Georgia, serif; }
 .ear-answer span { color: var(--green); font: 13px/1.4 Inter, sans-serif; }
 .piano-colors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (hover: hover) and (pointer: fine) {
+  .ear-answer[aria-keyshortcuts]::before, .quiz-activity button:is(.ear-play, .ear-primary)[aria-keyshortcuts]::after {
+    content: attr(aria-keyshortcuts);
+    font: 500 12px/1.4 system-ui, sans-serif;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    padding: 0 5px;
+    opacity: .78;
+  }
+  .ear-answer[aria-keyshortcuts] { justify-content: flex-start; }
+  .ear-answer[aria-keyshortcuts] span { margin-left: auto; }
+  .quiz-activity button:is(.ear-play, .ear-primary)[aria-keyshortcuts]::after { margin-left: 10px; }
+}
 .ear-answer.correct { border-color: #719080; background: var(--green-soft); }
 .ear-answer.wrong { border-color: #b97868; background: #f5e6e3; }
 .ear-answer:is(.correct,.wrong):disabled { opacity: 1; }

@@ -90,14 +90,14 @@ function ListeningQuestion({ row, played, submit, next, last }: Controls & { row
     <h2>{row.quizId === 'dominant-colors' ? 'Which colors do you hear?'
       : row.data.settings.predict ? 'Where will it resolve?' : 'Where did it resolve?'}</h2>
     <div className="ear-player ear-player-row">
-      <button className="ear-play" disabled={loading} onClick={listen}>{heard ? 'Replay' : 'Play'}</button>
+      <button aria-keyshortcuts="Space" className="ear-play" disabled={loading} onClick={listen}>{heard ? 'Replay' : 'Play'}</button>
       <span>{'home' in question ? 'Home · ' + KEYS[question.home] : 'Root · ' + KEYS[question.root]}</span>
     </div>
     {error && <p role="alert">{error}</p>}
     {row.quizId === 'dominant-colors' ? <>
       <div className="ear-answers piano-colors">
-        {[...(row.data.settings.plain ? [null] : []), ...row.data.settings.pool].map(c =>
-          <button className={'ear-answer' + state(c ? row.data.expected.includes(c) : !row.data.expected.length,
+        {[...(row.data.settings.plain ? [null] : []), ...row.data.settings.pool].map((c, i) =>
+          <button aria-keyshortcuts={String(i + 1)} className={'ear-answer' + state(c ? row.data.expected.includes(c) : !row.data.expected.length,
             c ? !!draft?.includes(c) : draft?.length === 0)} key={c ?? 'plain'} disabled={disabled}
             aria-pressed={c ? !!draft?.includes(c) : draft?.length === 0}
             onClick={() => {
@@ -105,11 +105,11 @@ function ListeningQuestion({ row, played, submit, next, last }: Controls & { row
               setDraft(c && !choice.length ? undefined : choice)
             }}>{c ?? 'Plain 7'}</button>)}
       </div>
-      {!feedback && <button className="ear-primary" disabled={disabled || !draft} onClick={() => draft &&
+      {!feedback && <button aria-keyshortcuts="Enter" className="ear-primary" disabled={disabled || !draft} onClick={() => draft &&
         check(colorAnswer(row.data.settings, settings.instrument, { ...row.data.question, answer: row.data.expected }, draft))}>Check answer</button>}
     </> : <div className="ear-answers piano-colors">
-      {row.data.settings.pool.map(choice => <button key={choice} disabled={disabled}
-        className={'ear-answer' + state(choice === row.data.expected, choice === feedback?.data.response)}
+      {row.data.settings.pool.map((choice, i) => <button key={choice} disabled={disabled}
+        aria-keyshortcuts={String(i + 1)} className={'ear-answer' + state(choice === row.data.expected, choice === feedback?.data.response)}
         onClick={() => check(progressionAnswer(row.data.settings, settings.instrument,
           { ...row.data.question, answer: row.data.expected }, choice))}>{choice}</button>)}
     </div>}
@@ -117,7 +117,7 @@ function ListeningQuestion({ row, played, submit, next, last }: Controls & { row
       <h3>{feedback.score === 1 ? '✓ Correct' : 'Answer · ' + labels(row)[0]}</h3>
       {feedback.score !== 1 && <p>You chose {labels(feedback)[1]}</p>}
     </div>}
-    {(feedback || error) && <button className="ear-primary" onClick={next}>
+    {(feedback || error) && <button aria-keyshortcuts={feedback ? 'Enter' : undefined} className="ear-primary" onClick={next}>
       {!feedback ? 'Skip' : last ? 'See results' : 'Next question'}</button>}
   </>
 }
