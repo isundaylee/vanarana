@@ -1,5 +1,5 @@
 import VoiceBreakdown from './VoiceBreakdown'
-import { isolate, voiceName, voicePitch } from './voicePractice'
+import { ascending, isolate, voiceName, voicePitch } from './voicePractice'
 import { directions } from './bass'
 import AnswerPiano from './AnswerPiano'
 import { analysis, compare, hint, isVoice, label, options, pianoNote, playPrompt, upperVoice, type Prompt } from './harmony'
@@ -30,16 +30,19 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, sub
   const { error, loading } = audio
   const voice = guess && upperVoice(prompt, guess)
   const degree = 'task' in settings && settings.task === 'degree'
+  const ordering = isVoice(prompt) && prompt.settings.stage === 'order'
   const changing = isVoice(prompt) && prompt.settings.stage === 'change'
-  const otherVoice = isVoice(prompt) && !changing && guess && guess !== expected &&
+  const otherVoice = isVoice(prompt) && !ordering && !changing && guess && guess !== expected &&
     prompt.question.phrase[1].some(note => voicePitch(prompt, note).degree === guess)
-  const title = isVoice(prompt) ? (changing ? 'Which voice moved?' : 'Sing the ' + voiceName(prompt).toLowerCase() + ' note')
+  const title = ordering ? 'Where was the single note in the chord?'
+    : isVoice(prompt) ? (changing ? 'Which voice moved?' : 'Sing the ' + voiceName(prompt).toLowerCase() + ' note')
     : 'pool' in settings ? 'What quality is this chord?'
     : !degree ? 'Which chord tone is in the bass?'
     : settings.stage === 'line' ? 'Where does the bass line end?' : 'What scale degree is in the bass?'
   return <>
     <h2>{title}</h2>
-    <p>{isVoice(prompt) ? (changing ? 'Compare both chords. Count the voices from bottom to top.' :
+    <p>{ordering ? 'Hear three notes together, then one of them alone. After you answer, hear all three from low to high.'
+      : isVoice(prompt) ? (changing ? 'Compare both chords. Count the voices from bottom to top.' :
       'Hear the tonic chord, then identify the requested note by scale degree.')
       : 'pool' in settings ? 'Listen for how the notes relate to the root.' : degree
       ? directions(settings)
@@ -54,7 +57,11 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, sub
         const state = !guess ? '' : choice === expected ? ' correct' : choice === guess ? ' wrong' : ''
         return <button key={choice} aria-keyshortcuts={isVoice(prompt) ? choice : String(i + 1)} className={'ear-answer' + state} disabled={loading || !heard}
           onClick={() => {
-            if (!guess) return submit(choice)
+            if (!guess) {
+              submit(choice)
+              if (ordering) void audio.play(p => p.playPhrase(ascending(prompt)))
+              return
+            }
             if (isVoice(prompt)) return void audio.play(p => p.playPhrase(isolate(prompt, choice)))
             const example = choice === expected ? prompt : compare(prompt, choice)
             void audio.play(p => playPrompt(p, example))

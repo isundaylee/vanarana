@@ -1,5 +1,5 @@
 import * as voices from './voices'
-import { gradeVoice, varyVoice, voiceBoost, voiceCue, voiceExplanation, voiceHint, voiceLabel, voicePitch, voicePrompt, type VoicePrompt } from './voicePractice'
+import { ascending, gradeVoice, varyVoice, voiceBoost, voiceCue, voiceExplanation, voiceHint, voiceLabel, voicePitch, voicePrompt, type VoicePrompt } from './voicePractice'
 import { substitution } from './results/answers'
 import { KEYS, noteName } from '../transcription/model'
 import { phraseTiming, type ChordPlayer } from '../transcription/player'
@@ -175,7 +175,8 @@ export function buildTrack(s: Settings, signal: AbortSignal, instrument: Instrum
   const items = Array.from({ length: 8 }, () => round(s)).flat().map(cue => {
     if (isVoice(cue)) {
       const prompt = phraseTiming(cue.question.phrase, [], false, voiceBoost(cue))
-      return { cue, prompt, ...voiceCue(cue), replay: prompt }
+      return { cue, prompt, ...voiceCue(cue),
+        replay: cue.settings.stage === 'order' ? phraseTiming(ascending(cue)) : prompt }
     }
     // A screen-off listener needs a root reference for ambiguous inversions.
     const { root, phrase } = cue.question

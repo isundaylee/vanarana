@@ -8,8 +8,14 @@ import { makeQuestion, titles, type Question, type Settings } from './voices'
 type Setup = SavedSettings<'voice-separation'>
 export type VoicePrompt = { settings: Setup; question: Omit<Question, 'answer'>; expected: string }
 
+const ranks = ['Lowest', 'Middle', 'Highest']
+export function ascending(p: VoicePrompt) {
+  return p.question.phrase[0].map(note => [note])
+}
+
 const positions = ['Bottom', 'Lower inner', 'Upper inner', 'Top']
-export function voiceName({ question: { phrase, voice: target } }: VoicePrompt, voice = target) {
+export function voiceName({ settings, question: { phrase, voice: target } }: VoicePrompt, voice = target) {
+  if (settings.stage === 'order') return ranks[voice]
   return phrase[1].length === 2 ? ['Lower', 'Upper'][voice] : positions[voice]
 }
 
@@ -19,6 +25,7 @@ export function guidedPhrase({ question: { phrase: [, notes], voice } }: VoicePr
 }
 
 export function voiceLabel(settings: Settings, choice: string) {
+  if (settings.stage === 'order') return ranks[Number(choice) - 1]
   return settings.stage === 'change' ? positions[Number(choice) - 1] : labels[choice]
 }
 
@@ -43,23 +50,27 @@ export function voicePitch(p: VoicePrompt, pitch: number) {
 }
 
 export function voiceHint(p: VoicePrompt) {
+  if (p.settings.stage === 'order') return 'Chord → single note'
   return p.settings.stage === 'change' ? 'Four voices' : KEYS[p.question.key] + ' major · ' + voiceName(p)
 }
 
 export function voiceCue(p: VoicePrompt) {
   const { voice, phrase } = p.question
+  if (p.settings.stage === 'order') return { words: ['harmony/' + ranks[voice].toLowerCase()] }
   if (p.settings.stage === 'change') return { words: ['harmony/voice' + (voice + 1)] }
   const name = phrase[1].length === 2 ? ['lower', 'upper'][voice] : 'voice' + (voice + 1)
   return { instruction: 'harmony/' + name, words: ['harmony/degree' + p.expected] }
 }
 
 export function voiceBoost({ settings, question }: VoicePrompt) {
+  if (settings.stage === 'order') return
   if (settings.balance) return { db: settings.balance, from: settings.stage === 'change' ? 0 : 1, voice: question.voice }
 }
 
 export function voiceExplanation(p: VoicePrompt) {
   const { voice, phrase: [before, after] } = p.question
   const note = (n: number) => voicePitch(p, n).name
+  if (p.settings.stage === 'order') return ranks[voice] + ' · ' + note(before[voice])
   if (p.settings.stage === 'change') {
     const distance = after[voice] - before[voice]
     return note(before[voice]) + ' → ' + note(after[voice]) + ' · ' + (distance > 0 ? 'up' : 'down') +
@@ -72,6 +83,7 @@ export function voiceExplanation(p: VoicePrompt) {
 // scale degree in the target register without generating a different example.
 export function isolate(p: VoicePrompt, choice: string) {
   const { key, voice, phrase } = p.question
+  if (p.settings.stage === 'order') return [[phrase[0][Number(choice) - 1]]]
   if (p.settings.stage === 'change') return phrase.map(notes => [notes[Number(choice) - 1]])
   const notes = phrase[1]
   const match = notes.find(n => voicePitch(p, n).degree === choice)

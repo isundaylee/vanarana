@@ -41,13 +41,15 @@ export const colorSettings = z.object({
 })
 export const voiceSettings = z.object({
   instrument, stage: z.enum(stages), randomKey: z.boolean(), balance: z.int().min(-12).max(12),
-})
+}).refine(s => s.stage !== 'order' || s.balance === 0)
 const voiceData = substitution(z.string().regex(/^[1-7]$/)).extend({
   settings: voiceSettings,
   question: z.object({ key, voice: count.max(3), phrase: phrase.length(2) }),
 }).refine(({ settings, question, expected, response }) => {
   const { voice, key, phrase: [first, last] } = question
   if (!first || !last || !choices(settings).includes(response) || !choices(settings).includes(expected)) return false
+  if (settings.stage === 'order') return first.length === 3 && first[0] < first[1] && first[1] < first[2]
+    && last.length === 1 && last[0] === first[voice] && expected === String(voice + 1)
   const change = settings.stage === 'change'
   const size = change || settings.stage === 'embedded' ? 4 : 2
   if (voice >= size || last.length !== size || first.length !== (change ? 4 : 3)) return false

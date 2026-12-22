@@ -29,7 +29,7 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
     : separation ? voices.stages.indexOf(settings.stage) : bass.lessonIndex(settings)
   function selectLesson(i: number) {
     if (qualityQuiz) setSettings({ ...settings, pool: quality.lessons[i].pool })
-    else if (separation) setSettings({ ...settings, stage: voices.stages[i] })
+    else if (separation) setSettings({ ...settings, stage: voices.stages[i], balance: voices.stages[i] === 'order' ? 0 : settings.balance })
     else {
       const { task, stage, sevenths } = bass.lessons[i].settings
       setSettings({ ...settings, task, stage, sevenths, vary: stage === 'solo' ? false : settings.vary,
@@ -42,7 +42,7 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
         {lesson < 0 && <option value={-1} disabled>Custom</option>}
         {lessons.map((l, i) => <option value={i} key={l.name}>{l.name}</option>)}
       </select></label>
-      {separation && <label className="bass-level">
+      {separation && settings.stage !== 'order' && <label className="bass-level">
         Voice balance <strong>{settings.balance ? (settings.balance > 0 ? '+' : '') + settings.balance + ' dB' : 'Equal'}</strong>
         <input type="range" aria-label="Voice balance" min="-12" max="12" value={settings.balance}
           aria-valuetext={settings.balance + ' dB'}
@@ -89,9 +89,10 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
     controls={<ModePicker mode={mode} onChange={setMode} />} setup={setup}>
     {mode === 'Listen' && <ListeningMix title={title} settings={settings} build={buildTrack} instrument={instrument}
       label={hint} answer={cue => label(settings, cue.expected)}>
-      {separation ? (settings.stage === 'change' ? 'Identify the moving voice.' : 'Listen for the spoken voice cue, then sing its scale degree.')
+      {separation && settings.stage === 'order' ? 'Place the single note in the chord.' :
+        separation ? (settings.stage === 'change' ? 'Identify the moving voice.' : 'Listen for the spoken voice cue, then sing its scale degree.')
         : qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? bass.directions(settings) :
-        'Hear the root, then name the chord tone in the bass.'} Hear the answer after three seconds, then the replay.
+        'Hear the root, then name the chord tone in the bass.'} Hear the answer after three seconds, then {separation && settings.stage === 'order' ? 'the notes from low to high' : 'the replay'}.
     </ListeningMix>}
     <Session key={JSON.stringify([{ ...settings, boost: undefined, balance: undefined }, instrument, generation])} mode={mode} settings={{ ...settings, instrument }} />
   </QuizPage>
@@ -99,8 +100,12 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
 
 function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
   const audio = usePlayback(settings.instrument, mode)
+  const ordering = 'balance' in settings && settings.stage === 'order'
   const session = useRound<Prompt, string>(() => round(settings), (p, answer) => Number(p.expected === answer), {
-    mode, onAdvance(next) {
+    mode, loading: ordering && audio.loading,
+    // The three-note reveal lasts 0.9 + 0.9 + 1.4 seconds.
+    delayMs: ordering ? 3500 : undefined,
+    onAdvance(next) {
       if (next) void ask(next)
       else audio.stop()
     },
@@ -112,6 +117,7 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
   const [fixedBass, setFixedBass] = useState(false)
   const [demo, setDemo] = useState(() => {
     const example = round(settings)[0]
+    if (ordering) return example
     if ('pool' in settings) return compare(example, settings.pool[0])
     const key = 'key' in example.question ? example.question.key : 0
     if ('balance' in settings) return voicePrompt(settings, voices.makeQuestion(settings, key, 0, settings.stage === 'major' ? '1' : undefined))
@@ -144,9 +150,19 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
   if (mode === 'Explore') return <>
     {'balance' in settings && isVoice(demo) ? <>
       <h2>{voices.titles[settings.stage]}</h2>
-      <p>{settings.stage === 'change' ? 'Follow one voice at a time between the two chords.' :
-        'Choose a voice and sing it through the returning chord. Turn off the cue to try each voice by ear. Focus buttons always play at equal levels.'}</p>
-      {settings.stage !== 'change' && <>
+      {ordering && <>
+        <p>Choose a note to hear the same chord followed by that note alone. Replay low to high to check its position.</p>
+        <div className="mistake-groups">
+          {demo.question.phrase[0].map((note, voice) =>
+            <button key={voice} disabled={audio.loading} aria-pressed={demo.question.voice === voice}
+              aria-keyshortcuts={String(voice + 1)}
+              onClick={() => demonstrate({ ...demo, question: { ...demo.question, voice, phrase: [demo.question.phrase[0], [note]] },
+                expected: String(voice + 1) })}>{voice + 1} · {voiceName(demo, voice)}</button>)}
+        </div>
+      </>}
+      {!ordering && <p>{settings.stage === 'change' ? 'Follow one voice at a time between the two chords.' :
+        'Choose a voice and sing it through the returning chord. Turn off the cue to try each voice by ear. Focus buttons always play at equal levels.'}</p>}
+      {!ordering && settings.stage !== 'change' && <>
         <div className="dc-checks">
           <label><input type="checkbox" checked={includeCue} onChange={e => setIncludeCue(e.target.checked)} />Include isolated note between chords</label>
         </div>
@@ -176,7 +192,7 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
     </>}
     <div className="ear-player ear-player-row">
       <button className="ear-play" disabled={audio.loading} aria-keyshortcuts="Space" onClick={() => play(demo)}>
-        {isVoice(demo) && demo.settings.stage !== 'change' ? 'Tonic + chord' : 'Play'}
+        {!ordering && isVoice(demo) && demo.settings.stage !== 'change' ? 'Tonic + chord' : 'Play'}
       </button>
       <span>{hint(demo)}</span>
     </div>

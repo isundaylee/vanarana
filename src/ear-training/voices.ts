@@ -2,9 +2,10 @@ import { major } from './bass.ts'
 import { voicing } from './chordQuality.ts'
 import { shuffled } from './shuffle.ts'
 
-export const stages = ['wide', 'major', 'minor', 'embedded', 'change'] as const
+export const stages = ['wide', 'major', 'minor', 'embedded', 'change', 'order'] as const
 export type Stage = typeof stages[number]
 export const titles: Record<Stage, string> = {
+  order: 'Pitch order in a triad',
   wide: 'Thirds and fourths',
   major: 'Major seconds',
   minor: 'Minor seconds',
@@ -17,6 +18,7 @@ export type Question = { key: number; voice: number; phrase: number[][]; answer:
 
 const degrees = major.map((_, i) => String(i + 1))
 export function choices({ stage }: Settings): string[] {
+  if (stage === 'order') return ['1', '2', '3']
   if (stage === 'change') return ['1', '2', '3', '4']
   if (stage === 'minor') return ['1', '3', '4', '7']
   return [...degrees]
@@ -50,6 +52,14 @@ function secondAnswers(stage: 'major' | 'minor', voice: number) {
 }
 
 function make({ stage }: Settings, key: number, voice: number, answer: string | undefined, high: boolean): Question {
+  if (stage === 'order') {
+    // Vary inversion independently of the probe so no chord role gives away its rank.
+    const bottom = Math.floor(Math.random() * 7)
+    const shape = shuffled([[0, 2, 4], [0, 2, 5], [0, 3, 5]])[0]
+    const chord = pitches(key, shape.map(n => n + bottom), high)
+    const position = answer ? Number(answer) - 1 : voice
+    return { key, voice: position, phrase: [chord, [chord[position]]], answer: String(position + 1) }
+  }
   if (stage === 'change') return motion(key, answer ? Number(answer) - 1 : voice, high)
   const seconds = stage === 'major' || stage === 'minor'
   const options = seconds ? secondAnswers(stage, voice) : degrees
@@ -83,7 +93,10 @@ export function questions(settings: Settings): Question[] {
   const keys = shuffled(Array.from({ length: 12 }, (_, i) => i))
   const registers = shuffled([true, false, true, false])
   let answers = shuffled(degrees)
-  if (stage === 'minor') {
+  if (stage === 'order') {
+    const ranks = shuffled(choices(settings))
+    answers = [...ranks, ...ranks, ...ranks.slice(0, 2)]
+  } else if (stage === 'minor') {
     answers = [0, 1].flatMap(v => {
       const pair = secondAnswers('minor', v)
       return [...pair, ...pair]
