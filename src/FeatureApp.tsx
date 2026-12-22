@@ -1,6 +1,7 @@
 import { practiceQuery, readPractice } from './ear-training/practiceLinks'
 import type { QuizResult } from './ear-training/results/schema'
 import { Results, useResults } from './ear-training/results/useResults'
+import HarmonyQuiz from './ear-training/HarmonyQuiz'
 import ChordProgressions from './ear-training/ChordProgressions'
 import { useEffect, useState } from 'react'
 import Chords from './App'
@@ -48,7 +49,7 @@ export default function FeatureApp() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   const inQuizzes = feature !== 'chords' && feature !== 'transcription'
-  const results = useResults(feature === 'dominant-colors' || feature === 'quizzes' || feature === 'my-mistakes' || feature === 'bass-seven')
+  const results = useResults(inQuizzes && feature !== 'chord-progressions')
   return <>
     <nav className="feature-nav" aria-label="Features">
       <div className="feature-nav-inner">
@@ -66,6 +67,8 @@ export default function FeatureApp() {
       {(feature === 'my-mistakes' || feature === 'bass-seven') &&
         <MistakeQuiz initial={practice?.quizId === 'my-mistakes' ? practice.settings : undefined}
           key={feature + query} bassSeven={feature === 'bass-seven'} />}
+      {(feature === 'chord-quality' || feature === 'bass-inversions') &&
+        <HarmonyQuiz key={feature + query} quizId={feature} initial={practice?.quizId === feature ? practice.settings : undefined} />}
       {feature === 'chord-progressions' && <ChordProgressions key={query} initial={practice?.quizId === 'chord-progressions' ? practice.settings : undefined} />}
       {feature === 'dominant-colors' && <DominantColors key={query} initial={practice?.quizId === 'dominant-colors' ? practice.settings : undefined} />}
     </Results.Provider>

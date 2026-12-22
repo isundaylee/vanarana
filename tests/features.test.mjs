@@ -47,7 +47,8 @@ test('feature navigation and quiz DOM interactions preserve the chords feature',
     assert.equal(midiRequests, 0)
     assert.equal(audioMock.contexts.length, 0)
     assert.deepEqual([...document.querySelectorAll('.quiz-card')].map(a => a.hash),
-      ['#quizzes/ear-training/my-mistakes', '#quizzes/ear-training/dominant-colors', '#quizzes/ear-training/chord-progressions'])
+      ['#quizzes/ear-training/my-mistakes', '#quizzes/ear-training/dominant-colors', '#quizzes/ear-training/chord-progressions',
+        '#quizzes/ear-training/chord-quality', '#quizzes/ear-training/bass-inversions'])
     assert.equal(document.querySelector('.feature-nav a[aria-current]').textContent, 'Quizzes')
     await navigate('#quizzes/ear-training/picardy-thirds')
     assert.ok(document.querySelector('.quiz-hub'))
@@ -565,6 +566,60 @@ test('practice links start fresh rounds on direct load, reload and same-quiz nav
     assert.equal(document.querySelector('.quiz-sync[role=alert]'), null)
     assert.equal(document.querySelector('.mistake-modes [aria-pressed=true]').textContent, 'Explore')
     assert.ok(audio.fetches.every(f => f.url === '/api/quiz-results' && !f.init.method))
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})
+
+test('harmony rounds grade once, compare answers, replay the saved voicing and restart from history', async () => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const audio = installAudioMock(window)
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  const posts = () => audio.fetches.filter(f => f.url === '/api/quiz-results' && f.init.method === 'POST').map(f => JSON.parse(f.init.body))
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    for (const [path, choices, size] of [
+      ['chord-quality?practice=maj7,7,m7&randomRoot=1&inversions=1', 3, 1],
+      ['bass-inversions?practice=inversion&sevenths=1', 4, 1],
+      ['bass-inversions?practice=degree&randomKey=1', 7, 2],
+    ]) {
+      await changePage(() => { window.location.hash = '#quizzes/ear-training/' + path })
+      assert.equal(document.querySelectorAll('.ear-answer').length, choices)
+      assert.ok(find('.ear-answer').disabled)
+      assert.equal(find('.answer-piano'), null)
+      const before = posts().length
+      await press(' ')
+      for (let i = 0; i < 8; i++) {
+        await press('1')
+        const row = posts().at(-1)
+        assert.equal(row.quizId, path.split('?')[0])
+        assert.equal(row.data.question.phrase.length, size)
+        checkVoicing(row.data.question.phrase.at(-1))
+        await press(String(choices))
+        assert.equal(posts().length, before + i + 1)
+        await press('Enter')
+      }
+      assert.ok(find('.ear-score'))
+      await press('Enter')
+      assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
+      await changePage(() => { window.location.hash = '#quizzes' })
+      await changePage(() => find('.history-round > button').click())
+      assert.equal(document.querySelectorAll('.ear-answer').length, choices)
+      await changePage(() => { window.location.hash = '#quizzes' })
+      await act(async () => find('.history-actions button').click())
+      await press(' ')
+      await press('1')
+      const review = posts().at(-1)
+      const original = posts().find(r => r.id === review.retryOf)
+      assert.deepEqual(review.data.question, original.data.question)
+      checkVoicing(original.data.question.phrase.at(-1))
+      await act(async () => find('.quiz-breadcrumb button').click())
+    }
   } finally {
     await act(async () => root.unmount())
     audio.restore()

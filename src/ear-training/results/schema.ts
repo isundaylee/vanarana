@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { validQuality, type Quality } from '../../transcription/qualities.ts'
+import { qualities } from '../chordQuality.ts'
 
+const qualityName = z.enum(qualities)
 const id = z.string().regex(/^[a-f0-9]{32}$/)
 const count = z.int().nonnegative()
 const key = count.max(11)
@@ -35,6 +37,15 @@ export const colorSettings = z.object({
   vary: z.boolean(), arpeggio: z.boolean(), context: z.enum(['isolated', 'tonic', 'secondary', 'mixed']),
   quality: z.enum(['both', 'major', 'minor']), destinations: z.array(destination),
 })
+export const qualitySettings = z.object({
+  instrument, pool: z.array(qualityName).min(2).max(8).refine(p => new Set(p).size === p.length),
+  randomRoot: z.boolean(), vary: z.boolean(), inversions: z.boolean(),
+})
+export const bassSettings = z.object({
+  instrument, task: z.enum(['degree', 'inversion']), randomKey: z.boolean(), sevenths: z.boolean(), vary: z.boolean(),
+})
+const bassAnswer = z.enum(['1', '2', '3', '4', '5', '6', '7', 'root', 'third', 'fifth', 'seventh'])
+const harmony = z.object({ root: key, variation: count.max(3), inversion: count.max(4), phrase: phrase.max(2) })
 export const progressionSettings = z.object({
   instrument, pool: z.array(resolution).min(2), approach: z.enum(['pair', 'dominant', 'mixed']),
   key: z.union([key, z.literal('random')]), predict: z.boolean(), vary: z.boolean(),
@@ -49,6 +60,16 @@ export const resultSchema = z.discriminatedUnion('quizId', [
     settings: colorSettings,
     question: z.object({ root: key, cadence: z.union([resolution, z.literal('i'), z.literal('isolated')]), voicing: count.max(3), phrase }),
     expected: colors, response: colors, errors: z.object({ missed: colors, added: colors }),
+  }) }),
+  z.object({ ...common, quizId: z.literal('chord-quality'), data: substitution(qualityName).extend({
+    settings: qualitySettings, question: harmony.extend({ phrase: phrase.length(1) }),
+  }).refine(d => d.settings.pool.includes(d.expected) && d.settings.pool.includes(d.response)) }),
+  z.object({ ...common, quizId: z.literal('bass-inversions'), data: substitution(bassAnswer).extend({
+    settings: bassSettings, question: harmony.extend({ key, quality: qualityName, inversion: count.max(3) }),
+  }).refine(({ settings, question, expected, response }) => {
+    const degree = settings.task === 'degree'
+    const choices = degree ? ['1', '2', '3', '4', '5', '6', '7'] : ['root', 'third', 'fifth', 'seventh'].slice(0, settings.sevenths ? 4 : 3)
+    return question.phrase.length === (degree ? 2 : 1) && choices.includes(expected) && choices.includes(response)
   }) }),
   z.object({ ...common, quizId: z.literal('chord-progressions'), data: substitution(resolution).extend({
     settings: progressionSettings,

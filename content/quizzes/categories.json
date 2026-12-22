@@ -20,6 +20,18 @@
         "title": "Chord Progressions",
         "href": "#quizzes/ear-training/chord-progressions",
         "detail": "Listen to a ii–V and predict which chord comes next."
+      },
+      {
+        "id": "chord-quality",
+        "title": "Chord Quality",
+        "href": "#quizzes/ear-training/chord-quality",
+        "detail": "Identify triads, sevenths and ninths by the sound of their intervals."
+      },
+      {
+        "id": "bass-inversions",
+        "title": "Bass & Inversions",
+        "href": "#quizzes/ear-training/bass-inversions",
+        "detail": "Find the lowest note and hear its role in the key or chord."
       }
     ]
   }

@@ -16,7 +16,7 @@ export function colorAnswer(settings: Settings, instrument: Instrument, q: Quest
   }
 }
 
-function substitution<T>(expected: T, response: T) {
+export function substitution<T>(expected: T, response: T) {
   return { expected, response, errors: expected === response ? [] : [{ type: 'substitution' as const, expected, response }] }
 }
 

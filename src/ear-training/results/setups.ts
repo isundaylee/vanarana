@@ -1,3 +1,4 @@
+import { labels } from '../chordQuality'
 import { KEYS } from '../../transcription/model'
 import { cadences, contexts, isSecondary, lessons, resolutions, usesHome, type Settings } from '../dominantVoicings'
 import { approaches } from '../progressions'
@@ -21,6 +22,22 @@ export function describeSetup(result: QuizResult) {
       key: JSON.stringify([result.quizId, mode, group, focus, ...timing]),
       title: group + (focus ? ' · ' + focus : ''),
       detail: timing.length ? `${mode} · ${padding.leadIn}s before · ${padding.release}s after` : mode,
+    }
+  }
+  if (result.quizId === 'chord-quality') {
+    const { pool, instrument, randomRoot, inversions, vary } = result.data.settings
+    return {
+      key: JSON.stringify([result.quizId, instrument, [...pool].sort(), randomRoot, inversions, vary]),
+      title: pool.map(q => labels[q]).join(' · '),
+      detail: [instrument, randomRoot ? 'Random roots' : 'C root', inversions && 'Inversions', vary && 'Varied voicings'].filter(Boolean).join(' · '),
+    }
+  }
+  if (result.quizId === 'bass-inversions') {
+    const { task, instrument, randomKey, sevenths, vary } = result.data.settings
+    return {
+      key: JSON.stringify([result.quizId, instrument, task, randomKey, sevenths, vary]),
+      title: (task === 'degree' ? 'Bass degree' : 'Inversion') + (sevenths ? ' · Sevenths' : ' · Triads'),
+      detail: [instrument, randomKey ? 'Random keys' : 'C major', vary && 'Varied voicings'].filter(Boolean).join(' · '),
     }
   }
   if (result.quizId === 'chord-progressions') {

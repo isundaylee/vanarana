@@ -1,0 +1,147 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import * as bass from './bass'
+import * as quality from './chordQuality'
+import { bassPrompt, buildTrack, compare, grade, hint, keepBass, label, options, round, type Prompt, type Row, type Settings } from './harmony'
+import HarmonyPrompt, { Breakdown } from './HarmonyPrompt'
+import ListeningMix from './ListeningMix'
+import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
+import PreviousSetups from './PreviousSetups'
+import QuizPage from './QuizPage'
+import { useInstrument } from './useInstrument'
+import { usePlayback, useRound } from './usePractice'
+
+export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']; initial?: Settings }) {
+  const { instrument, instrumentSelect, changeInstrument } = useInstrument(initial?.instrument)
+  const [mode, setMode] = useState<Mode>(initial ? 'Practice' : 'Explore')
+  const [generation, setGeneration] = useState(0)
+  const [settings, setSettings] = useState<Settings>(initial ?? (quizId === 'chord-quality'
+    ? { instrument, pool: quality.lessons[0].pool, randomRoot: false, inversions: false, vary: false }
+    : { instrument, ...bass.lessons[0].settings }))
+  const qualityQuiz = 'pool' in settings
+  const title = qualityQuiz ? 'Chord Quality' : 'Bass & Inversions'
+  const lessons = qualityQuiz ? quality.lessons : bass.lessons
+  const lesson = qualityQuiz ? quality.lessons.findIndex(l => l.pool.join() === settings.pool.join())
+    : bass.lessons.findIndex(l => l.settings.task === settings.task && l.settings.sevenths === settings.sevenths)
+  function selectLesson(i: number) {
+    if (qualityQuiz) setSettings({ ...settings, pool: quality.lessons[i].pool })
+    else setSettings({ ...settings, task: bass.lessons[i].settings.task, sevenths: bass.lessons[i].settings.sevenths })
+  }
+  const setup = <>
+    <div className="dc-fields">
+      <label>Lesson<select value={lesson} onChange={e => selectLesson(Number(e.target.value))}>
+        {lesson < 0 && <option value={-1} disabled>Custom</option>}
+        {lessons.map((l, i) => <option value={i} key={l.name}>{l.name}</option>)}
+      </select></label>
+    </div>
+    <details className="dc-options">
+      <summary>Configuration</summary>
+      <div className="dc-fields">{instrumentSelect}</div>
+      <div className="dc-checks">
+        {qualityQuiz ? <>
+          <label><input type="checkbox" checked={settings.randomRoot} onChange={() => setSettings({ ...settings, randomRoot: !settings.randomRoot })} />Random roots</label>
+          <label><input type="checkbox" checked={settings.inversions} onChange={() => setSettings({ ...settings, inversions: !settings.inversions })} />Include inversions</label>
+        </> : <label><input type="checkbox" checked={settings.randomKey} onChange={() => setSettings({ ...settings, randomKey: !settings.randomKey })} />Random major keys</label>}
+        <label><input type="checkbox" checked={settings.vary} onChange={() => setSettings({ ...settings, vary: !settings.vary })} />Vary voicings</label>
+      </div>
+      {qualityQuiz && <>
+        <p>Choose two to eight qualities.</p>
+        <div className="mistake-groups">{quality.qualities.map(q => {
+          const active = settings.pool.includes(q)
+          return <button key={q} aria-pressed={active} disabled={settings.pool.length === (active ? 2 : 8)}
+            onClick={() => setSettings({ ...settings, pool: active ? settings.pool.filter(x => x !== q) : [...settings.pool, q] })}>
+            {quality.labels[q]}</button>
+        })}</div>
+      </>}
+    </details>
+    {mode === 'Explore' && <PreviousSetups filter={quizId} start={r => {
+      if (r.quizId !== quizId) return
+      setSettings(r.data.settings)
+      changeInstrument(r.data.settings.instrument)
+      setGeneration(generation + 1)
+      setMode('Practice')
+    }} />}
+  </>
+  return <QuizPage title={title} summary={(lessons[lesson]?.name ?? 'Custom') + ' · ' + instrument}
+    controls={<ModePicker mode={mode} onChange={setMode} />} setup={setup}>
+    {mode === 'Listen' && <ListeningMix title={title} settings={settings} build={buildTrack} instrument={instrument}
+      label={hint} answer={cue => label(settings, cue.expected)}>
+      {qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? 'Hear the tonic, then name the bass degree of the second chord.' :
+        'Hear the root, then name the chord tone in the bass.'} Hear the answer after three seconds, then the replay.
+    </ListeningMix>}
+    <Session key={JSON.stringify([settings, instrument, generation])} mode={mode} settings={{ ...settings, instrument }} />
+  </QuizPage>
+}
+
+function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
+  const audio = usePlayback(settings.instrument, mode)
+  const session = useRound<Prompt, string>(() => round(settings), (p, answer) => Number(p.expected === answer))
+  const { index, heard, guess, target } = session
+  const [fixedBass, setFixedBass] = useState(false)
+  const [demo, setDemo] = useState(() => {
+    const example = round(settings)[0]
+    if ('pool' in settings) return compare(example, settings.pool[0])
+    const key = 'key' in example.question ? example.question.key : 0
+    return bassPrompt(settings, bass.makeQuestion(settings, 0, key, 0, 0))
+  })
+  const practice = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (mode === 'Practice' && (heard || index)) practice.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [mode, heard, index, guess])
+
+  function play(p: Prompt) {
+    return audio.play(player => player.playPhrase(p.question.phrase))
+  }
+  function demonstrate(p: Prompt) {
+    setDemo(p)
+    void play(p)
+  }
+  async function ask(p: Prompt) {
+    if (await play(p)) session.played()
+  }
+  function restart(order?: Prompt[]) {
+    audio.stop()
+    session.start(order)
+  }
+
+  if (mode === 'Listen') return null
+  if (mode === 'Explore') return <>
+    <h2>{'pool' in settings ? 'Compare chord qualities' : settings.task === 'degree' ? 'Follow the bass in the key' : fixedBass ? 'One bass note, different chords' : 'Move the bass under one chord'}</h2>
+    <p>{'pool' in settings ? 'Choose a quality and listen for which notes change over the same root.' :
+      settings.task === 'degree' ? 'Hear the tonic, then sing the bass of the second chord in solfège.' :
+        fixedBass ? 'Keep singing the same bass note while you change its role in the chord.' :
+          'Choose a chord tone to put it on the bottom. The chord keeps the same notes.'}</p>
+    {'task' in settings && settings.task === 'inversion' && <div className="dc-checks">
+      <label><input type="checkbox" checked={fixedBass} onChange={() => setFixedBass(!fixedBass)} />Keep the bass note fixed</label>
+    </div>}
+    <div className="mistake-groups">{options(settings).map(choice =>
+      <button key={choice} disabled={audio.loading} aria-pressed={demo.expected === choice}
+        onClick={() => demonstrate(fixedBass ? keepBass(demo, choice) : compare(demo, choice))}>{label(settings, choice)}</button>)}</div>
+    <div className="ear-player ear-player-row">
+      <button className="ear-play" disabled={audio.loading} aria-keyshortcuts="Space" onClick={() => play(demo)}>Play</button>
+      <span>{hint(demo)}</span>
+    </div>
+    {audio.error && <p role="alert">{audio.error}</p>}
+    <Breakdown prompt={demo} audio={audio} />
+    <button className="ear-text-button" disabled={audio.loading} onClick={() => {
+      setFixedBass(false)
+      demonstrate(round(settings)[0])
+    }}>Another example</button>
+  </>
+  return <div ref={practice} className="dc-practice">
+    {!target ? <RoundResults session={session} restart={restart}>
+      <ul className="round-misses">{session.round.map((p, i) => p.expected !== session.answers[i] &&
+        <li key={i}>{hint(p)} · {label(settings, p.expected)}<span>Heard as {label(settings, session.answers[i])}</span></li>)}</ul>
+    </RoundResults> : <>
+      <RoundProgress session={session} loading={audio.loading} restart={() => restart()} />
+      <HarmonyPrompt prompt={target} audio={audio} heard={heard} guess={guess} listen={() => ask(target)}
+        submit={choice => {
+          session.record(index, grade(target, choice))
+          session.submit(choice)
+        }} last={index + 1 === session.round.length} next={() => {
+          const next = session.advance()
+          if (next) void ask(next)
+          else audio.stop()
+        }} />
+    </>}
+  </div>
+}

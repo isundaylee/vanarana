@@ -165,3 +165,44 @@ test('practice URLs preserve quiz settings without embedding recorded questions'
   assert.equal(readPractice('chord-progressions', 'practice=ii,ii'), undefined)
   assert.equal(readPractice('my-mistakes', 'practice=Piano&leadIn=-1'), undefined)
 })
+
+test('quality and bass settings round-trip through links, variation, grading and persistent history', async t => {
+  const { readPractice, practiceQuery } = await import('../src/ear-training/practiceLinks.ts')
+  const { round, compare, grade, options, pianoNote, keepBass } = await import('../src/ear-training/harmony.ts')
+  const directory = mkdtempSync(join(tmpdir(), 'harmony-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const server = createServer(quizApi(directory))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/quiz-results'
+  assert.equal(readPractice('chord-quality', '?practice=m7,m7'), undefined)
+  assert.equal(readPractice('bass-inversions', '?practice=inversion&randomKey=yes'), undefined)
+  const configs = [
+    ['chord-quality', '?practice=maj7,m7b5,m6,mMaj9&randomRoot=1&inversions=1'],
+    ['bass-inversions', '?practice=degree&sevenths=1&randomKey=1'],
+    ['bass-inversions', '?practice=inversion'],
+  ]
+  for (const [index, [quizId, query]] of configs.entries()) {
+    const setup = readPractice(quizId, query + '&vary=1&instrument=Strings')
+    const prompt = round(setup.settings)[0]
+    for (const choice of options(setup.settings)) {
+      if (setup.settings.task === 'inversion') {
+        const fixed = keepBass(prompt, choice)
+        assert.equal(fixed.question.phrase[0][0], prompt.question.phrase[0][0])
+        assert.equal(fixed.expected, choice)
+      }
+      const altered = compare(prompt, choice, 2)
+      assert.equal(altered.expected, choice)
+      assert.equal(grade(altered, choice).score, 1)
+      assert.equal(grade(prompt, choice).score, Number(choice === prompt.expected))
+    }
+    const id = (index + 1).toString().repeat(32)
+    const result = { ...answer, id, sessionId: id, ...grade(prompt, prompt.expected), correct: true }
+    assert.deepEqual(readPractice(quizId, practiceQuery(result)), setup)
+    assert.equal((await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result) })).status, 201)
+    const history = await (await fetch(url + '?quizId=' + quizId)).json()
+    assert.deepEqual(history.results.find(r => r.id === id), result)
+  }
+  assert.deepEqual(pianoNote({ expected: 'maj7', question: { root: 7 } }, 66), { name: 'F#', degree: '7' })
+  assert.equal(pianoNote({ expected: 'root', question: { root: 11, key: 6, quality: 'major' } }, 59).name, 'Cb')
+})

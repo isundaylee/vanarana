@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { favoriteChange, legacySchema, resultSchema } from './src/ear-training/results/schema.ts'
 
-const quizzes = ['dominant-colors', 'chord-progressions', 'my-mistakes']
+const quizzes = ['dominant-colors', 'chord-progressions', 'my-mistakes', 'chord-quality', 'bass-inversions']
 function read(file) {
   return JSON.parse(readFileSync(file, 'utf8'))
 }

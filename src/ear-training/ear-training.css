@@ -192,6 +192,7 @@
 }
 
 .answer-piano { margin: 14px 0 0; }
+.answer-piano + .dc-actions { margin-top: 12px; }
 .answer-piano figcaption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; color: var(--green); font-size: 13px; }
 .answer-piano .answer-color { color: #9b422e; font-weight: 650; }
 .answer-piano .piano { max-width: 100%; min-width: 0; }

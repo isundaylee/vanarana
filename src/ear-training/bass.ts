@@ -13,10 +13,10 @@ export const lessons: { name: string; settings: Settings }[] = [
   { name: 'Bass degrees in sevenths', settings: { task: 'degree', randomKey: false, sevenths: true, vary: false } },
 ]
 
-const major = [0, 2, 4, 5, 7, 9, 11]
+export const major = [0, 2, 4, 5, 7, 9, 11]
 const triads: Quality[] = ['major', 'minor', 'minor', 'major', 'major', 'minor', 'dim']
 const sevenths: Quality[] = ['maj7', 'm7', 'm7', 'maj7', '7', 'm7', 'm7b5']
-const roles = ['root', 'third', 'fifth', 'seventh']
+export const roles = ['root', 'third', 'fifth', 'seventh']
 export const labels: Record<string, string> = {
   1: '1 · Do', 2: '2 · Re', 3: '3 · Mi', 4: '4 · Fa', 5: '5 · Sol', 6: '6 · La', 7: '7 · Ti',
   root: 'Root', third: 'Third', fifth: 'Fifth', seventh: 'Seventh',
@@ -27,7 +27,6 @@ export function choices(settings: Settings): string[] {
 }
 
 export function questions(settings: Settings): Question[] {
-  const qualities = settings.sevenths ? sevenths : triads
   const keys = shuffled(Array.from({ length: 12 }, (_, i) => i))
   const variations = shuffled([0, 1, 2, 3, 0, 1, 2, 3])
   const positions = settings.sevenths ? [0, 1, 2, 3] : [0, 1, 2]
@@ -41,11 +40,16 @@ export function questions(settings: Settings): Question[] {
     const key = settings.randomKey ? keys[i] : 0
     const variation = settings.vary ? variations[i] : 0
     const inversion = inversions[i]
-    // Stacking diatonic thirds advances two scale steps per inversion.
-    const rootDegree = settings.task === 'degree' ? (degree + 7 - 2 * inversion) % 7 : degree
-    const root = (key + major[rootDegree]) % 12
-    const quality = qualities[rootDegree]
-    const answer = settings.task === 'degree' ? String(degree + 1) : roles[inversion]
-    return { key, root, quality, pitches: voicing(quality, root, variation, inversion), variation, inversion, answer }
+    return makeQuestion(settings, degree, key, variation, inversion)
   }))
+}
+
+export function makeQuestion(settings: Settings, degree: number, key: number, variation: number, inversion: number): Question {
+  const qualities = settings.sevenths ? sevenths : triads
+  // Stacking diatonic thirds advances two scale steps per inversion.
+  const rootDegree = settings.task === 'degree' ? (degree + 7 - 2 * inversion) % 7 : degree
+  const root = (key + major[rootDegree]) % 12
+  const quality = qualities[rootDegree]
+  const answer = settings.task === 'degree' ? String(degree + 1) : roles[inversion]
+  return { key, root, quality, pitches: voicing(quality, root, variation, inversion), variation, inversion, answer }
 }

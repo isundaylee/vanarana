@@ -1,9 +1,13 @@
+import { labels as qualityNames } from '../chordQuality'
+import { labels as bassNames } from '../bass'
 import { chordLabel, degreeName } from '../../transcription/model'
 import { bass } from '../mistakes'
 import { shuffled } from '../shuffle'
 import type { Answer, QuizResult } from './schema'
 
 export function labels(r: Answer) {
+  if (r.quizId === 'chord-quality') return [qualityNames[r.data.expected], qualityNames[r.data.response]]
+  if (r.quizId === 'bass-inversions') return [bassNames[r.data.expected], bassNames[r.data.response]]
   if (r.quizId === 'dominant-colors') {
     return [r.data.expected, r.data.response].map(set => [...set].sort().join(' + ') || 'Plain 7')
   }

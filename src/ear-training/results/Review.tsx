@@ -1,3 +1,5 @@
+import HarmonyPrompt from '../HarmonyPrompt'
+import { compare, grade, type Row as HarmonyRow } from '../harmony'
 import AnswerPiano from '../AnswerPiano'
 import QuizPage from '../QuizPage'
 import { NewRoundButton, ProgressBar } from '../PracticeControls'
@@ -16,7 +18,7 @@ import type { Answer, QuizResult } from './schema'
 import { useRecorder } from './useResults'
 
 type Mistake = Extract<QuizResult, { quizId: 'my-mistakes' }>
-type Generated = Exclude<QuizResult, Mistake>
+type Generated = Exclude<QuizResult, Mistake | HarmonyRow>
 type Controls = { played: () => void; submit: (answer: Answer) => void; next: () => void; last: boolean }
 
 function changeKey(key: number) {
@@ -26,6 +28,11 @@ function changeKey(key: number) {
 // Keep recordings at their original pitch and time. Generated variations use
 // a fresh key while preserving the musical distinction from the missed prompt.
 function vary(r: QuizResult, swap = false): QuizResult {
+  if (r.quizId === 'chord-quality' || r.quizId === 'bass-inversions') {
+    const prompt = compare(r.data, swap ? r.data.response : r.data.expected, changeKey(0))
+    const settings = 'pool' in prompt.settings ? { ...prompt.settings, randomRoot: true } : { ...prompt.settings, randomKey: true }
+    return { ...r, data: { ...r.data, ...prompt, settings } } as HarmonyRow
+  }
   if (r.quizId === 'dominant-colors') {
     const { question } = r.data
     const expected = swap ? r.data.response : r.data.expected
@@ -57,6 +64,19 @@ function Passage({ row, played, submit, next, last }: Controls & { row: Mistake 
   return <Prompt question={q} savedPhrase={question.phrase} mode={settings.mode} group={settings.group}
     padding={padding} setPadding={setPadding} onPlay={played} onNext={next} last={last}
     onGrade={choice => submit(mistakeAnswer({ ...settings, padding }, q, choice))} />
+}
+
+function HarmonyReview({ row, played, submit, next, last }: Controls & { row: HarmonyRow }) {
+  const audio = usePlayback(row.data.settings.instrument, 'Practice')
+  const [heard, setHeard] = useState(false)
+  const [guess, setGuess] = useState<string>()
+  return <HarmonyPrompt prompt={row.data} audio={audio} heard={heard} guess={guess} next={next} last={last}
+    listen={async () => {
+      if (await audio.play(p => p.playPhrase(row.data.question.phrase)) && !guess) { played(); setHeard(true) }
+    }} submit={choice => {
+      setGuess(choice)
+      submit(grade(row.data, choice))
+    }} />
 }
 
 function ListeningQuestion({ row, played, submit, next, last }: Controls & { row: Generated }) {
@@ -175,6 +195,7 @@ export default function Review({ rows, mode, close }: ReviewPlan & { close: () =
       <ProgressBar index={index} total={round.length} completed={scores.length} score={correct + ' correct'} />
       <div className="quiz-caption">{quizCategories.flatMap(c => c.quizzes).find(q => q.id === row.quizId)?.title}</div>
       {row.quizId === 'my-mistakes' ? <Passage key={index} row={row} {...controls} />
+        : row.quizId === 'chord-quality' || row.quizId === 'bass-inversions' ? <HarmonyReview key={index} row={row} {...controls} />
         : <ListeningQuestion key={index} row={row} {...controls} />}
     </>}
   </QuizPage>

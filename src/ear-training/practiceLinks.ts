@@ -1,6 +1,6 @@
 import { cadences, destinations } from './dominantVoicings'
 import { defaultContext } from './mistakes'
-import { colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema'
+import { bassSettings, qualitySettings, colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema'
 
 /** Hash query parameters are local to a quiz and don't affect other routes. */
 export function practiceQuery(result: QuizResult) {
@@ -13,9 +13,9 @@ export function practiceQuery(result: QuizResult) {
     params.set('leadIn', String(padding.leadIn))
     params.set('release', String(padding.release))
   } else {
-    const { pool, instrument, vary } = result.data.settings
+    const { instrument, vary } = result.data.settings
     if (result.quizId === 'dominant-colors') {
-      const { plain, combine, randomRoot, context, quality, destinations, arpeggio } = result.data.settings
+      const { pool, plain, combine, randomRoot, context, quality, destinations, arpeggio } = result.data.settings
       const colors = pool.map(c => c.replace('♭', 'b').replace('♯', 's'))
       params.set('practice', [...(plain ? ['7'] : []), ...colors].join(','))
       if (combine) params.set('combine', '1')
@@ -24,8 +24,18 @@ export function practiceQuery(result: QuizResult) {
       params.set('context', context)
       params.set('quality', quality)
       params.set('destinations', destinations.join(','))
+    } else if (result.quizId === 'chord-quality') {
+      const { pool, randomRoot, inversions } = result.data.settings
+      params.set('practice', pool.join(','))
+      if (randomRoot) params.set('randomRoot', '1')
+      if (inversions) params.set('inversions', '1')
+    } else if (result.quizId === 'bass-inversions') {
+      const { task, randomKey, sevenths } = result.data.settings
+      params.set('practice', task)
+      if (randomKey) params.set('randomKey', '1')
+      if (sevenths) params.set('sevenths', '1')
     } else {
-      const { approach, key, predict } = result.data.settings
+      const { pool, approach, key, predict } = result.data.settings
       params.set('practice', pool.join(','))
       params.set('approach', approach)
       params.set('key', String(key))
@@ -57,6 +67,18 @@ export function readPractice(quizId: string, query: string) {
   if (new Set(choices).size !== choices.length) return
   const flag = (value = '0') => value === '1' ? true : value === '0' ? false : value
   const { instrument = 'Piano', vary, ...rest } = options
+  if (quizId === 'chord-quality') {
+    const { randomRoot, inversions, ...other } = rest
+    const parsed = qualitySettings.strict().safeParse({ ...other, instrument, pool: choices,
+      vary: flag(vary), randomRoot: flag(randomRoot), inversions: flag(inversions) })
+    if (parsed.success) return { quizId, settings: parsed.data } as const
+  }
+  if (quizId === 'bass-inversions') {
+    const { randomKey, sevenths, ...other } = rest
+    const parsed = bassSettings.strict().safeParse({ ...other, instrument, task: practice,
+      vary: flag(vary), randomKey: flag(randomKey), sevenths: flag(sevenths) })
+    if (parsed.success) return { quizId, settings: parsed.data } as const
+  }
   if (quizId === 'dominant-colors') {
     const { combine, randomRoot, arpeggio, destinations: targets, ...other } = rest
     const pool = choices.filter(c => c !== '7').map(c => c.replace(/^b/, '♭').replace(/^s/, '♯'))

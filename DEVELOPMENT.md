@@ -138,7 +138,8 @@ Keep chart editing/recording actions in the top settings grid. Done and Undo sta
 
 Run one server process per private results directory. Set `VANARANA_QUIZ_DIR` to override
 `~/.vanarana/quiz-results`. Back up this directory alongside the transcription library.
-Include `quiz-results.mjs`, `src/ear-training/results/schema.ts`, and
+Include `quiz-results.mjs`, `src/ear-training/results/schema.ts`,
+`src/ear-training/chordQuality.ts`, `src/ear-training/shuffle.ts`, and
 `src/transcription/qualities.ts` in production. All visitors share the same results.
 Keep this API on a trusted network. Session files include answers and transcription
 reference excerpts. Recording replay depends on the original chart audio remaining available.
