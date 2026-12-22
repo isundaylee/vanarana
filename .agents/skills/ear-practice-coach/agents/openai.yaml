@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ear Practice Coach"
+  short_description: "Track Vanarana practice and plan the next listening drill"
+  default_prompt: "Use $ear-practice-coach to check my latest rounds, update my journal, and tell me what to practice next."
