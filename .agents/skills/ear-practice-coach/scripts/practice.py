@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import median
 
 
-QUIZZES = ("dominant-colors", "chord-quality", "bass-inversions", "voice-separation")
+QUIZZES = ("dominant-colors", "chord-quality", "bass-inversions", "voice-separation", "chord-progressions")
 
 
 def instant(value):
@@ -20,6 +20,12 @@ def instant(value):
 
 def setup(row):
     settings = row["data"]["settings"]
+    if row["quizId"] == "chord-progressions":
+        keys = ("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
+        return " · ".join(["predict" if settings["predict"] else "identify", settings["approach"],
+                           "/".join(sorted(settings["pool"])),
+                           "random keys" if settings["key"] == "random" else keys[settings["key"]] + " major",
+                           settings["instrument"], "varied voicings" if settings["vary"] else "fixed spacing"])
     if row["quizId"] == "voice-separation":
         return " · ".join([settings["stage"], "random keys" if settings["randomKey"] else "C major",
                            settings["instrument"], f"{settings['balance']:+d} dB target"])
@@ -79,6 +85,12 @@ def report(rows):
                     contexts["minor" if cadence in ("i", "ii", "iii", "vi") else "major"].append(row)
                 expected = "+".join(sorted(expected)) or "7"
                 response = "+".join(sorted(response)) or "7"
+            elif row["quizId"] == "chord-progressions":
+                if data["settings"]["approach"] == "mixed":
+                    contexts["ii–V" if question["pair"] else "V only"].append(row)
+            elif row["quizId"] == "voice-separation" and data["settings"]["stage"] == "order":
+                positions = ("lowest", "middle", "highest")
+                expected, response = positions[int(expected) - 1], positions[int(response) - 1]
             elif row["quizId"] == "voice-separation":
                 positions = ("lower", "upper") if len(question["phrase"][1]) == 2 else (
                     "bottom", "lower inner", "upper inner", "top")
