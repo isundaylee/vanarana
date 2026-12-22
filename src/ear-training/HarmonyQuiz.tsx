@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import * as voices from './voices'
-import { voicePitch, voicePrompt } from './voicePractice'
+import { guidedPhrase, voiceName, voicePitch, voicePrompt } from './voicePractice'
 import * as bass from './bass'
 import * as quality from './chordQuality'
 import { bassPrompt, buildTrack, compare, grade, hint, isVoice, keepBass, label, options, playPrompt, round, withLevel, type Prompt, type Row, type Settings } from './harmony'
@@ -12,9 +12,9 @@ import QuizPage from './QuizPage'
 import { useInstrument } from './useInstrument'
 import { usePlayback, useRound } from './usePractice'
 
-export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']; initial?: Settings }) {
+export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row['quizId']; initial?: Settings; explore?: boolean }) {
   const { instrument, instrumentSelect, changeInstrument } = useInstrument(initial?.instrument)
-  const [mode, setMode] = useState<Mode>(initial ? 'Practice' : 'Explore')
+  const [mode, setMode] = useState<Mode>(initial && !explore ? 'Practice' : 'Explore')
   const [generation, setGeneration] = useState(0)
   const [settings, setSettings] = useState<Settings>(initial ?? (quizId === 'chord-quality'
     ? { instrument, pool: quality.lessons[0].pool, randomRoot: false, inversions: false, vary: false }
@@ -108,6 +108,7 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
   const { index, heard, guess, target } = session
   const boost = 'task' in settings ? settings.boost : 'balance' in settings ? settings.balance : undefined
   const heardBoost = useRef<number | undefined>(undefined)
+  const [includeCue, setIncludeCue] = useState(true)
   const [fixedBass, setFixedBass] = useState(false)
   const [demo, setDemo] = useState(() => {
     const example = round(settings)[0]
@@ -144,13 +145,22 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
     {'balance' in settings && isVoice(demo) ? <>
       <h2>{voices.titles[settings.stage]}</h2>
       <p>{settings.stage === 'change' ? 'Follow one voice at a time between the two chords.' :
-        'Sing one note while the others sound. Tap the notes below the keyboard to check each voice separately.'}</p>
-      {demo.question.phrase[1].length === 2 && <div className="mistake-groups">
-        {['Lower', 'Upper'].map((name, voice) =>
-          <button key={name} disabled={audio.loading} aria-pressed={demo.question.voice === voice}
-            onClick={() => demonstrate({ ...demo, question: { ...demo.question, voice },
-              expected: voicePitch(demo, demo.question.phrase[1][voice]).degree })}>Focus on {name.toLowerCase()}</button>)}
-      </div>}
+        'Choose a voice and sing it through the returning chord. Turn off the cue to try each voice by ear. Focus buttons always play at equal levels.'}</p>
+      {settings.stage !== 'change' && <>
+        <div className="dc-checks">
+          <label><input type="checkbox" checked={includeCue} onChange={e => setIncludeCue(e.target.checked)} />Include isolated note between chords</label>
+        </div>
+        <div className="mistake-groups" aria-label="Focus voice">
+          {demo.question.phrase[1].map((note, voice) =>
+            <button key={voice} disabled={audio.loading} aria-pressed={demo.question.voice === voice}
+              aria-keyshortcuts={String(voice + 1)}
+              onClick={() => {
+                const selected = { ...demo, question: { ...demo.question, voice }, expected: voicePitch(demo, note).degree }
+                setDemo(selected)
+                void audio.play(player => player.playPhrase(includeCue ? guidedPhrase(selected) : [selected.question.phrase[1]]))
+              }}>{voice + 1} · Focus on {voiceName(demo, voice).toLowerCase()}</button>)}
+        </div>
+      </>}
     </> : !('balance' in settings) && <>
       <h2>{'pool' in settings ? 'Compare chord qualities' : settings.task === 'degree' ? 'Follow the bass in the key' : fixedBass ? 'One bass note, different chords' : 'Move the bass under one chord'}</h2>
       <p>{'pool' in settings ? 'Choose a quality and listen for which notes change over the same root.' :
@@ -165,7 +175,9 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
           onClick={() => demonstrate(fixedBass ? keepBass(demo, choice) : compare(demo, choice))}>{label(settings, choice)}</button>)}</div>
     </>}
     <div className="ear-player ear-player-row">
-      <button className="ear-play" disabled={audio.loading} aria-keyshortcuts="Space" onClick={() => play(demo)}>Play</button>
+      <button className="ear-play" disabled={audio.loading} aria-keyshortcuts="Space" onClick={() => play(demo)}>
+        {isVoice(demo) && demo.settings.stage !== 'change' ? 'Tonic + chord' : 'Play'}
+      </button>
       <span>{hint(demo)}</span>
     </div>
     {audio.error && <p role="alert">{audio.error}</p>}

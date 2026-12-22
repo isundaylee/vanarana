@@ -1,6 +1,6 @@
 import AnswerPiano from './AnswerPiano'
 import { labels } from './bass'
-import { voiceName, voicePitch, voiceExplanation, type VoicePrompt } from './voicePractice'
+import { guidedPhrase, voiceName, voicePitch, voiceExplanation, type VoicePrompt } from './voicePractice'
 import type { usePlayback } from './usePractice'
 
 export default function VoiceBreakdown({ prompt, audio }: {
@@ -22,10 +22,10 @@ export default function VoiceBreakdown({ prompt, audio }: {
       </button>)}
     </div>
     <div className="dc-actions voice-actions">
-      <button disabled={audio.loading} onClick={() => sound(change ? [before, notes] : [notes])}>Equal levels</button>
+      <button disabled={audio.loading} onClick={() => sound(change ? [before, notes] : [notes])}>{change ? 'Equal levels' : 'Chord only · equal levels'}</button>
       {notes.length === 2 && <button disabled={audio.loading}
         onClick={() => sound([[notes[0], notes[1] + 12], notes])}>Widen by an octave → original</button>}
-      {!change && <button disabled={audio.loading} onClick={() => sound([[notes[voice]], notes])}>{voiceName(prompt)} alone → together</button>}
+      {!change && <button disabled={audio.loading} onClick={() => sound(guidedPhrase(prompt))}>Chord → {voiceName(prompt).toLowerCase()} → chord</button>}
     </div>
   </>
 }

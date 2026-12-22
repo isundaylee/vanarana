@@ -9,8 +9,13 @@ type Setup = SavedSettings<'voice-separation'>
 export type VoicePrompt = { settings: Setup; question: Omit<Question, 'answer'>; expected: string }
 
 const positions = ['Bottom', 'Lower inner', 'Upper inner', 'Top']
-export function voiceName({ question: { phrase, voice } }: VoicePrompt) {
+export function voiceName({ question: { phrase, voice: target } }: VoicePrompt, voice = target) {
   return phrase[1].length === 2 ? ['Lower', 'Upper'][voice] : positions[voice]
+}
+
+// Keep both presentations of the chord at equal levels, even after an assisted round.
+export function guidedPhrase({ question: { phrase: [, notes], voice } }: VoicePrompt) {
+  return [notes, [notes[voice]], notes]
 }
 
 export function voiceLabel(settings: Settings, choice: string) {

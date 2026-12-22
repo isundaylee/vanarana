@@ -76,11 +76,13 @@ export function readPractice(quizId: string, query: string) {
   const flag = (value = '0') => value === '1' ? true : value === '0' ? false : value
   const { instrument = 'Piano', vary, ...rest } = options
   if (quizId === 'voice-separation') {
-    const { randomKey, balance = '0', ...other } = rest
+    const { randomKey, balance = '0', mode, ...other } = rest
+    if (mode !== undefined && mode !== 'explore') return
     if (vary !== undefined || !/^-?(?:[0-9]|1[0-2])$/.test(balance)) return
     const parsed = voiceSettings.strict().safeParse({ ...other, instrument, stage: practice,
       randomKey: flag(randomKey), balance: Number(balance) })
-    if (parsed.success) return { quizId, settings: parsed.data } as const
+    if (parsed.success) return { quizId, settings: parsed.data, ...(mode === 'explore' && { explore: true }) } as const
+    return
   }
   if (quizId === 'chord-quality') {
     const { randomRoot, inversions, ...other } = rest

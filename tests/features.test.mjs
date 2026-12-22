@@ -605,6 +605,23 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
   const posts = () => audio.fetches.filter(f => f.url === '/api/quiz-results' && f.init.method === 'POST').map(f => JSON.parse(f.init.body))
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
+    await changePage(() => { window.location.hash = '#quizzes/ear-training/voice-separation?practice=embedded&mode=explore&balance=9' })
+    const { ChordPlayer } = await import('../src/transcription/player.ts')
+    const play = t.mock.method(ChordPlayer.prototype, 'playPhrase')
+    const notes = [...document.querySelectorAll('.answer-piano .piano-key.pressed')].map(k => Number(k.dataset.pitch)).sort((a, b) => a - b)
+    const focusButtons = document.querySelectorAll('[aria-label="Focus voice"] button')
+    assert.equal(focusButtons.length, 4)
+    for (let i = 0; i < 4; i++) {
+      await press(String(i + 1))
+      assert.equal(focusButtons[i].getAttribute('aria-pressed'), 'true')
+      checkVoicing(notes)
+      assert.deepEqual(play.mock.calls.at(-1).arguments, [[notes, [notes[i]], notes]])
+    }
+    await act(async () => find('.quiz-activity .dc-checks input').click())
+    await press('2')
+    assert.deepEqual(play.mock.calls.at(-1).arguments, [[notes]])
+    play.mock.restore()
+    assert.equal(posts().length, 0)
     for (const [path, choices, size] of [
       ['chord-quality?practice=maj7,7,m7&randomRoot=1&inversions=1', 3, 1],
       ['voice-separation?practice=major&balance=6', 7, 2],
@@ -622,7 +639,7 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
         const example = find('.answer-piano').textContent
         const focus = () => find('.answer-piano .answer-color').textContent
         const lower = focus()
-        await act(async () => [...document.querySelectorAll('button')].find(b => b.textContent === 'Focus on upper').click())
+        await act(async () => [...document.querySelectorAll('button')].find(b => b.textContent.endsWith('Focus on upper')).click())
         assert.equal(find('.answer-piano').textContent, example)
         assert.notEqual(focus(), lower)
         await press('p')
