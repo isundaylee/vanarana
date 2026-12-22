@@ -4,7 +4,7 @@ import { colorAnswer } from './results/answers'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
 import PreviousSetups from './PreviousSetups'
 import { lessonFor, type SavedSettings } from './results/setups'
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Instrument } from '../data/samples'
 import { useInstrument } from './useInstrument'
 import DominantListen from './DominantListen'
@@ -139,7 +139,13 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
   const root = targetRoot(settings, cadence, key)
   const multi = combine && new Set(pool.map(c => tones[c].family)).size > 1
   const [voicing, setVoicing] = useState(0)
-  const session = useRound<Question, Color[]>(() => questions(settings), (q, a) => grade(q.answer, a).score)
+  const session = useRound<Question, Color[]>(() => questions(settings), (q, a) => grade(q.answer, a).score, {
+    mode, onAdvance(next) {
+      setDraft(null)
+      if (next) void playTarget(next.answer, next, 'question')
+      else stop()
+    },
+  })
   const { round, index, heard, target, guess } = session
   const [draft, setDraft] = useState<Color[] | null>(null)
   const { play: perform, stop, loading, error } = usePlayback(instrument, mode)
@@ -147,12 +153,6 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
   const correct = result?.score === 1
   const practice = useRef<HTMLDivElement>(null)
   const review = useRef<HTMLDivElement>(null)
-  const autoAdvance = useEffectEvent(advance)
-  useEffect(() => {
-    if (mode !== 'Practice' || !correct) return
-    const timer = setTimeout(autoAdvance, 750)
-    return () => clearTimeout(timer)
-  }, [mode, correct, index])
 
   // Keep the controls together when feedback appears or the next question loads.
   useLayoutEffect(() => {
@@ -189,13 +189,6 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
     stop()
     session.start(order)
     setDraft(null)
-  }
-
-  function advance() {
-    const next = session.advance()
-    setDraft(null)
-    if (next) void playTarget(next.answer, next, 'question')
-    else stop()
   }
 
   function submit(choice: Color[]) {
@@ -300,7 +293,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
         </div>
         <div className="dc-review" ref={review}>
           <button className="ear-text-button" disabled={loading} onClick={() => play([notes(guess, target).full, notes(target.answer, target).full])}>▶ Your answer → target</button>
-          <button aria-keyshortcuts="Enter" className="ear-primary" disabled={loading} onClick={advance}>{index + 1 === round.length ? 'See results' : 'Play next'}</button>
+          <button aria-keyshortcuts="Enter" className="ear-primary" disabled={loading} onClick={session.advance}>{index + 1 === round.length ? 'See results' : 'Play next'}</button>
         </div>
       </>}
     </div> : <div className="dc-practice" ref={practice}>

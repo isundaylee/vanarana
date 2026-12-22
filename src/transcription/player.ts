@@ -24,7 +24,7 @@ type Metronome = {
 }
 
 const ATTACK_SECONDS = 0.006
-const DURATION_SECONDS = 1.4
+export const DURATION_SECONDS = 1.4
 const RELEASE_SECONDS = 0.12
 const STOP_RELEASE_SECONDS = 0.035
 const LOAD_TIMEOUT_MS = 20000

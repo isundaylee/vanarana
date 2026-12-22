@@ -74,7 +74,12 @@ export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']
 
 function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
   const audio = usePlayback(settings.instrument, mode)
-  const session = useRound<Prompt, string>(() => round(settings), (p, answer) => Number(p.expected === answer))
+  const session = useRound<Prompt, string>(() => round(settings), (p, answer) => Number(p.expected === answer), {
+    mode, onAdvance(next) {
+      if (next) void ask(next)
+      else audio.stop()
+    },
+  })
   const { index, heard, guess, target } = session
   const [fixedBass, setFixedBass] = useState(false)
   const [demo, setDemo] = useState(() => {
@@ -137,11 +142,7 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
         submit={choice => {
           session.record(index, grade(target, choice))
           session.submit(choice)
-        }} last={index + 1 === session.round.length} next={() => {
-          const next = session.advance()
-          if (next) void ask(next)
-          else audio.stop()
-        }} />
+        }} last={index + 1 === session.round.length} next={session.advance} />
     </>}
   </div>
 }

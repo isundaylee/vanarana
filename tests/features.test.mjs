@@ -401,12 +401,14 @@ test('My Mistakes reads the library and submits each piano comparison only once'
     assert.match(document.querySelector('.ear-answer.correct').textContent, /Your answer.*✓/)
     assert.equal(document.querySelector('.ear-answer.wrong'), null)
     assert.doesNotMatch(document.querySelector('.ear-answers').textContent, /✗/)
-    for (let i = 2; i < 12; i++) {
-      await press('Enter')
-      await press(' ')
-      await press('2')
-    }
+    t.mock.timers.enable({ apis: ['setTimeout'] })
     await press('Enter')
+    for (let i = 2; i < 12; i++) {
+      assert.equal(document.querySelector('.ear-answer').disabled, false)
+      await press('2')
+      await act(async () => t.mock.timers.tick(750))
+    }
+    t.mock.timers.reset()
     assert.match(document.querySelector('.ear-primary').textContent, /Retry missed/)
     await press('Enter')
     assert.equal(document.querySelector('.ear-meta span').textContent, 'Question 1 / 12')
@@ -474,7 +476,7 @@ test('Listen waits one second after the last edit and cancels pending mixes on e
   }
 })
 
-test('Chord Progressions withholds the arrival, reveals once, reviews misses and supports identification', async () => {
+test('Chord Progressions withholds the arrival, reveals once, reviews misses and supports identification', async t => {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/chord-progressions' })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -497,14 +499,24 @@ test('Chord Progressions withholds the arrival, reveals once, reviews misses and
     assert.equal(await playCount('.dc-actions button:nth-child(2)'), 2)
     await click('.mistake-modes button:nth-child(2)')
     assert.ok(find('.ear-answer').disabled)
+    t.mock.timers.enable({ apis: ['setTimeout'] })
     assert.equal(await playCount('.ear-play'), 5)
     for (let i = 0; i < 8; i++) {
       assert.equal(find('.dc-progression'), null)
       assert.equal(await playCount('.ear-answer'), 1)
       assert.ok(find('.dc-progression'))
       assert.ok(find('.ear-answer').disabled)
-      await press('Enter')
+      const missed = find('.ear-feedback.missed')
+      await act(async () => t.mock.timers.tick(1399))
+      assert.ok(find('.ear-feedback'))
+      await act(async () => t.mock.timers.tick(1))
+      if (missed) {
+        assert.ok(find('.ear-feedback.missed'))
+        await press('Enter')
+      }
+      assert.equal(find('.ear-feedback'), null)
     }
+    t.mock.timers.reset()
     assert.match(find('.dc-practice').textContent, /heard as I/)
     assert.match(find('.dc-practice .ear-primary').textContent, /Practice missed/)
     await press('Enter', { repeat: true })
@@ -573,7 +585,7 @@ test('practice links start fresh rounds on direct load, reload and same-quiz nav
   }
 })
 
-test('harmony rounds grade once, compare answers, replay the saved voicing and restart from history', async () => {
+test('harmony rounds grade once, compare answers, replay the saved voicing and restart from history', async t => {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes' })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -592,6 +604,7 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
       assert.equal(document.querySelectorAll('.ear-answer').length, choices)
       assert.ok(find('.ear-answer').disabled)
       assert.equal(find('.answer-piano'), null)
+      t.mock.timers.enable({ apis: ['setTimeout'] })
       const before = posts().length
       await press(' ')
       for (let i = 0; i < 8; i++) {
@@ -602,8 +615,17 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
         checkVoicing(row.data.question.phrase.at(-1))
         await press(String(choices))
         assert.equal(posts().length, before + i + 1)
-        await press('Enter')
+        await act(async () => t.mock.timers.tick(749))
+        assert.ok(find('.ear-feedback'))
+        await act(async () => t.mock.timers.tick(1))
+        if (!row.correct) {
+          assert.ok(find('.ear-feedback.missed'))
+          await press('Enter')
+        }
+        assert.equal(find('.ear-feedback'), null)
+        if (i < 7) assert.equal(find('.ear-answer').disabled, false)
       }
+      t.mock.timers.reset()
       assert.ok(find('.ear-score'))
       await press('Enter')
       assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')

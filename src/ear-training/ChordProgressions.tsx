@@ -1,3 +1,4 @@
+import { DURATION_SECONDS } from '../transcription/player'
 import AnswerPiano from './AnswerPiano'
 import type { SavedSettings } from './results/setups'
 import QuizPage from './QuizPage'
@@ -80,7 +81,13 @@ function Analysis({ question }: { question: Question }) {
 function Session({ settings, mode, instrument }: { settings: Settings; mode: Mode; instrument: Instrument }) {
   const { pool, predict, approach } = settings
   const { play, stop, loading, error } = usePlayback(instrument, mode)
-  const session = useRound<Question, Arrival>(() => questions(settings), (q, a) => Number(q.answer === a))
+  const session = useRound<Question, Arrival>(() => questions(settings), (q, a) => Number(q.answer === a), {
+    mode, loading, delayMs: DURATION_SECONDS * 1000,
+    onAdvance(next) {
+      if (next) void ask(next)
+      else stop()
+    },
+  })
   const { round, index, answers, heard, target, guess } = session
   const [demo, setDemo] = useState<Question>(() => ({
     home: settings.key === 'random' ? round[0].home : settings.key,
@@ -187,11 +194,7 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
       </div>
       <div className="dc-review">
         <button className="ear-text-button" disabled={loading} onClick={() => sound(full)}>▶ Full progression</button>
-        <button aria-keyshortcuts="Enter" className="ear-primary" disabled={loading} onClick={() => {
-          const next = session.advance()
-          if (next) void ask(next)
-          else stop()
-        }}>{index + 1 === round.length ? 'See results' : 'Play next'}</button>
+        <button aria-keyshortcuts="Enter" className="ear-primary" disabled={loading} onClick={session.advance}>{index + 1 === round.length ? 'See results' : 'Play next'}</button>
       </div>
     </>}
   </div>

@@ -1,9 +1,26 @@
 import { useRecorder } from './results/useResults'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { samples, type Instrument } from '../data/samples'
 import { ChordPlayer } from '../transcription/player'
 
-export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer: A) => number) {
+export function useAutoAdvance(enabled: boolean, advance: () => void, delayMs = 750) {
+  const next = useEffectEvent(advance)
+  useEffect(() => {
+    if (!enabled) return
+    const timer = setTimeout(next, delayMs)
+    return () => clearTimeout(timer)
+  }, [enabled, delayMs])
+}
+
+type RoundControls<Q> = {
+  mode: string
+  onAdvance: (question: Q | undefined) => void
+  loading?: boolean
+  delayMs?: number
+}
+
+export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer: A) => number,
+  { mode, onAdvance, loading, delayMs }: RoundControls<Q>) {
   const recorder = useRecorder()
   const [round, setRound] = useState(generate)
   const [index, setIndex] = useState(0)
@@ -25,8 +42,10 @@ export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer:
     recorder.next()
     setIndex(index + 1)
     setHeard(false)
-    return round[index + 1]
+    onAdvance(round[index + 1])
   }
+
+  useAutoAdvance(mode === 'Practice' && !loading && scores[index] === 1, advance, delayMs)
 
   return {
     round, index, answers, heard, played: () => { recorder.played(); setHeard(true) }, record: recorder.record, score, missed, start, advance,

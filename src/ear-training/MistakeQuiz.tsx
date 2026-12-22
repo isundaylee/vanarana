@@ -1,3 +1,4 @@
+import { useAutoAdvance } from './usePractice'
 import AnswerPiano from './AnswerPiano'
 import type { SavedSettings } from './results/setups'
 import QuizPage from './QuizPage'
@@ -30,7 +31,8 @@ const descriptions: Record<Group, string> = {
   'Shared notes': 'Look for a missing, extra or replaced note. The labels describe your earlier entry relative to the reference.',
 }
 
-export function Prompt({ savedPhrase, question, mode, group, padding, setPadding, onPlay, onGrade, onNext, last }: {
+export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, padding, setPadding, onPlay, onGrade, onNext, last }: {
+  autoPlay?: boolean
   savedPhrase?: number[][]
   group: Group
   padding: typeof defaultContext
@@ -180,6 +182,14 @@ export function Prompt({ savedPhrase, question, mode, group, padding, setPadding
     }
   }
 
+  const playOnMount = useEffectEvent(() => { void play() })
+  useEffect(() => {
+    if (!autoPlay) return
+    let cancelled = false
+    queueMicrotask(() => { if (!cancelled) playOnMount() })
+    return () => { cancelled = true }
+  }, [autoPlay])
+
   return <>
     <h2>{bassOnly
       ? (clip ? 'Which bass note fits the target?' : 'What’s the bass of the last chord?')
@@ -281,6 +291,12 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
   const score = results.filter(Boolean).length
   const answered = score + missed.length
 
+  function advance() {
+    recorder.next()
+    setIndex(index + 1)
+  }
+  useAutoAdvance(results[index] === true, advance)
+
   function start(next: Question[]) {
     recorder.reset()
     setIndex(0)
@@ -338,7 +354,7 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
         </> : question ? <>
           <ProgressBar index={index} total={round.length} completed={index + Number(results[index] !== undefined)} score={score + ' correct'} />
           <div className="quiz-caption">{mode} · {group}</div>
-          <Prompt key={index} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode} onPlay={recorder.played} onGrade={grade} onNext={() => { recorder.next(); setIndex(index + 1) }} last={index === round.length - 1} />
+          <Prompt key={index} autoPlay={index > 0} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode} onPlay={recorder.played} onGrade={grade} onNext={advance} last={index === round.length - 1} />
         </> : <>
           <h2>Round complete</h2>
           <div className="ear-score">{score} / {answered}</div>
