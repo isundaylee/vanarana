@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import median
 
 
-QUIZZES = ("dominant-colors", "chord-quality", "bass-inversions")
+QUIZZES = ("dominant-colors", "chord-quality", "bass-inversions", "voice-separation")
 
 
 def instant(value):
@@ -20,6 +20,9 @@ def instant(value):
 
 def setup(row):
     settings = row["data"]["settings"]
+    if row["quizId"] == "voice-separation":
+        return " · ".join([settings["stage"], "random keys" if settings["randomKey"] else "C major",
+                           settings["instrument"], f"{settings['balance']:+d} dB target"])
     if row["quizId"] in ("chord-quality", "bass-inversions"):
         if row["quizId"] == "chord-quality":
             parts = ["/".join(sorted(settings["pool"])),
@@ -76,6 +79,13 @@ def report(rows):
                     contexts["minor" if cadence in ("i", "ii", "iii", "vi") else "major"].append(row)
                 expected = "+".join(sorted(expected)) or "7"
                 response = "+".join(sorted(response)) or "7"
+            elif row["quizId"] == "voice-separation":
+                positions = ("lower", "upper") if len(question["phrase"][1]) == 2 else (
+                    "bottom", "lower inner", "upper inner", "top")
+                if data["settings"]["stage"] == "change":
+                    expected, response = positions[int(expected) - 1], positions[int(response) - 1]
+                else:
+                    contexts[positions[question["voice"]]].append(row)
             elif row["quizId"] == "chord-quality" and data["settings"]["inversions"]:
                 role = ("root", "third", "fifth", "seventh", "ninth")[question["inversion"]]
                 contexts[role + " in bass"].append(row)
