@@ -54,7 +54,10 @@
 .dc-checks input { accent-color: var(--green); width: 16px; height: 16px; margin: 0; }
 .dc-previous { margin: 20px 0 8px; }
 .dc-previous h3 { font-size: 15px; margin-bottom: 8px; }
-.dc-restart { display: grid; gap: 2px; width: 100%; margin: 0; padding: 10px 0; border: none; border-top: 1px solid var(--line); background: transparent; color: var(--green); text-align: left; }
+.dc-setup-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: start; border-top: 1px solid var(--line); }
+.dc-favorite { display: grid; place-items: center; background: transparent; border: 0; color: var(--muted); }
+.dc-favorite:hover, .dc-favorite[aria-pressed=true] { color: #a36a0a; }
+.dc-restart { display: grid; gap: 2px; width: 100%; margin: 0; padding: 10px 0; border: none; background: transparent; color: var(--green); text-align: left; }
 .dc-restart strong::before { content: '↻ '; }
 .dc-restart:hover strong { text-decoration: underline; }
 .dc-restart span { font-size: 12px; color: var(--muted); }

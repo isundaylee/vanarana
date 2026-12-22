@@ -199,10 +199,19 @@ test('Previous setups uses shared graded answers and starts fresh rounds', async
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   const results = []
+  const favorites = new Set()
+  let offline = false
   const audio = installAudioMock(window, { fetch: async (url, init) => {
+    if (url === '/api/quiz-results/favorite') {
+      if (offline) throw Error('offline')
+      const { key, favorite } = JSON.parse(init.body)
+      if (favorite) favorites.add(key)
+      else favorites.delete(key)
+      return Response.json([...favorites])
+    }
     if (url !== '/api/quiz-results') return new Response(new ArrayBuffer(16))
     if (init.method === 'POST') results.push(JSON.parse(init.body))
-    return Response.json({ results, imports: [] })
+    return Response.json({ results, imports: [], favorites: [...favorites] })
   } })
   const root = createRoot(document.getElementById('root'))
   const find = selector => document.querySelector(selector)
@@ -253,17 +262,37 @@ test('Previous setups uses shared graded answers and starts fresh rounds', async
     await click('.ear-answer')
     await click('.ear-primary')
     assert.equal(results.length, 2)
-    results.push({ ...results[0], id: 'a'.repeat(32), timestamp: '2020-01-01T00:00:00.000Z' })
+    const older = { ...results[0], timestamp: '2020-01-01T00:00:00.000Z' }
+    results.push({ ...older, id: 'a'.repeat(32), questionIndex: 1 })
+    results.push({ ...older, id: 'b'.repeat(32), sessionId: 'c'.repeat(32),
+      data: { ...older.data, settings: { ...older.data.settings, pool: [...older.data.settings.pool].reverse() } } })
+    results.push({ ...older, id: 'd'.repeat(32), sessionId: 'e'.repeat(32), retryOf: older.id })
     window.localStorage.clear()
     await render(3)
     assert.equal(document.querySelectorAll('.dc-restart').length, 2)
+    assert.match(find('.dc-restart').textContent, /Strings.*1 round$/)
+    assert.match(find('.dc-setup-row:last-child .dc-restart').textContent, /Piano.*2 rounds$/)
+    await click('.dc-setup-row:last-child .dc-favorite')
+    assert.match(find('.dc-restart').textContent, /Piano/)
+    assert.equal(find('.dc-favorite').getAttribute('aria-pressed'), 'true')
+    window.localStorage.clear()
+    await render(4)
+    assert.match(find('.dc-restart').textContent, /Piano/)
+    offline = true
+    await click('.dc-favorite')
+    assert.ok(find('.dc-previous [role=alert]'))
+    assert.equal(find('.dc-favorite').getAttribute('aria-pressed'), 'true')
+    offline = false
+    await click('.dc-favorite')
+    assert.equal(find('.dc-previous [role=alert]'), null)
     assert.match(find('.dc-restart').textContent, /Strings/)
+    assert.equal(favorites.size, 0)
     await click('.dc-restart')
     assert.equal(find('.dc-options .dc-fields label:last-child select').value, 'Strings')
     assert.equal(find('.dc-fields select').value, '-1')
     assert.deepEqual([...document.querySelectorAll('.ear-answer strong')].map(el => el.textContent), ['♭9', '♯9', '♭13'])
     await click('.mistake-modes button:first-child')
-    await click('.dc-restart:last-child')
+    await click('.dc-setup-row:last-child .dc-restart')
     assert.equal(find('.dc-fields select').value, '8')
     assert.equal(find('.dc-options .dc-fields label:last-child select').value, 'Piano')
   } finally {
