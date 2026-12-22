@@ -1,18 +1,21 @@
+import { directions } from './bass'
 import AnswerPiano from './AnswerPiano'
-import { analysis, compare, hint, label, options, pianoNote, type Prompt } from './harmony'
+import { analysis, compare, hint, label, options, pianoNote, playPrompt, upperVoice, type Prompt } from './harmony'
 import type { usePlayback } from './usePractice'
 
 type Playback = ReturnType<typeof usePlayback>
 
 export function Breakdown({ prompt, audio }: { prompt: Prompt; audio: Playback }) {
   const notes = prompt.question.phrase.at(-1)!
+  const line = 'stage' in prompt.settings && prompt.settings.stage === 'line'
+  const bass = line ? prompt.question.phrase.map(([pitch]) => [pitch]) : [[notes[0]]]
   return <>
     <p>{analysis(prompt)}</p>
-    <AnswerPiano pitches={notes} spell={pitch => pianoNote(prompt, pitch)} />
-    <div className="dc-actions">
-      <button disabled={audio.loading} onClick={() => audio.play(p => p.playPhrase([[notes[0]]]))}>Bass only</button>
-      <button disabled={audio.loading} onClick={() => audio.play(p => p.playPhrase([notes], [0]))}>Arpeggiate</button>
-    </div>
+    <AnswerPiano label={line ? 'Final chord' : notes.length === 1 ? 'Target note' : 'Target voicing'} pitches={notes} spell={pitch => pianoNote(prompt, pitch)} />
+    {notes.length > 1 && <div className="dc-actions">
+      <button disabled={audio.loading} onClick={() => audio.play(p => p.playPhrase(bass))}>{line ? 'Bass line only' : 'Bass only'}</button>
+      <button disabled={audio.loading} onClick={() => audio.play(p => p.playPhrase([notes], [0]))}>{line ? 'Arpeggiate last chord' : 'Arpeggiate'}</button>
+    </div>}
   </>
 }
 
@@ -22,11 +25,15 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, sub
 }) {
   const { settings, expected } = prompt
   const { error, loading } = audio
+  const voice = guess && upperVoice(prompt, guess)
   const degree = 'task' in settings && settings.task === 'degree'
+  const title = 'pool' in settings ? 'What quality is this chord?'
+    : !degree ? 'Which chord tone is in the bass?'
+    : settings.stage === 'line' ? 'Where does the bass line end?' : 'What scale degree is in the bass?'
   return <>
-    <h2>{'pool' in settings ? 'What quality is this chord?' : degree ? 'What scale degree is in the bass?' : 'Which chord tone is in the bass?'}</h2>
+    <h2>{title}</h2>
     <p>{'pool' in settings ? 'Listen for how the notes relate to the root.' : degree
-      ? 'Hear the tonic chord, then sing the lowest note of the second chord.'
+      ? directions(settings)
       : 'Sing the lowest note and relate it to the chord root.'}</p>
     <div className="ear-player ear-player-row">
       <button aria-keyshortcuts="Space" className="ear-play" disabled={loading} onClick={listen}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
@@ -40,13 +47,14 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, sub
           onClick={() => {
             if (!guess) return submit(choice)
             const example = choice === expected ? prompt : compare(prompt, choice)
-            void audio.play(p => p.playPhrase(example.question.phrase))
+            void audio.play(p => playPrompt(p, example))
           }}>{label(settings, choice)}</button>
       })}
     </div>
     {guess && <>
       <div role="status" className={'ear-feedback' + (guess === expected ? '' : ' missed')}>
         <h3>{guess === expected ? '✓ Correct' : 'You chose ' + label(settings, guess) + '. Answer'} · {label(settings, expected)}</h3>
+        {voice && <p>Your answer matches the {voice}. Sing the lowest note with the bass alone, then replay the chord.</p>}
         <Breakdown prompt={prompt} audio={audio} />
         <p>Play any answer above to compare.</p>
       </div>

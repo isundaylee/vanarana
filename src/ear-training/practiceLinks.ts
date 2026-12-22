@@ -30,8 +30,10 @@ export function practiceQuery(result: QuizResult) {
       if (randomRoot) params.set('randomRoot', '1')
       if (inversions) params.set('inversions', '1')
     } else if (result.quizId === 'bass-inversions') {
-      const { task, randomKey, sevenths } = result.data.settings
+      const { task, randomKey, sevenths, stage, boost } = result.data.settings
       params.set('practice', task)
+      if (stage) params.set('stage', stage)
+      if (boost) params.set('boost', String(boost))
       if (randomKey) params.set('randomKey', '1')
       if (sevenths) params.set('sevenths', '1')
     } else {
@@ -74,8 +76,10 @@ export function readPractice(quizId: string, query: string) {
     if (parsed.success) return { quizId, settings: parsed.data } as const
   }
   if (quizId === 'bass-inversions') {
-    const { randomKey, sevenths, ...other } = rest
+    const { randomKey, sevenths, boost, ...other } = rest
+    if (boost !== undefined && !/^([0-9]|1[0-2])$/.test(boost)) return
     const parsed = bassSettings.strict().safeParse({ ...other, instrument, task: practice,
+      ...(Number(boost) ? { boost: Number(boost) } : {}),
       vary: flag(vary), randomKey: flag(randomKey), sevenths: flag(sevenths) })
     if (parsed.success) return { quizId, settings: parsed.data } as const
   }

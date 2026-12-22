@@ -177,9 +177,15 @@ test('quality and bass settings round-trip through links, variation, grading and
   const url = 'http://127.0.0.1:' + server.address().port + '/api/quiz-results'
   assert.equal(readPractice('chord-quality', '?practice=m7,m7'), undefined)
   assert.equal(readPractice('bass-inversions', '?practice=inversion&randomKey=yes'), undefined)
+  for (const invalid of ['degree&boost=13', 'degree&stage=unknown', 'inversion&stage=line', 'degree&stage=pair&sevenths=1']) {
+    assert.equal(readPractice('bass-inversions', '?practice=' + invalid), undefined)
+  }
   const configs = [
     ['chord-quality', '?practice=maj7,m7b5,m6,mMaj9&randomRoot=1&inversions=1'],
     ['bass-inversions', '?practice=degree&sevenths=1&randomKey=1'],
+    ['bass-inversions', '?practice=degree&stage=pair&boost=6'],
+    ['bass-inversions', '?practice=degree&stage=line&boost=12'],
+    ['bass-inversions', '?practice=degree&stage=octave'],
     ['bass-inversions', '?practice=inversion'],
   ]
   for (const [index, [quizId, query]] of configs.entries()) {
@@ -204,5 +210,5 @@ test('quality and bass settings round-trip through links, variation, grading and
     assert.deepEqual(history.results.find(r => r.id === id), result)
   }
   assert.deepEqual(pianoNote({ expected: 'maj7', question: { root: 7 } }, 66), { name: 'F#', degree: '7' })
-  assert.equal(pianoNote({ expected: 'root', question: { root: 11, key: 6, quality: 'major' } }, 59).name, 'Cb')
+  assert.equal(pianoNote({ expected: 'root', settings: { task: 'inversion' }, question: { root: 11, key: 6, quality: 'major' } }, 59).name, 'Cb')
 })

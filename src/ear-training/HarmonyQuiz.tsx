@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import * as bass from './bass'
 import * as quality from './chordQuality'
-import { bassPrompt, buildTrack, compare, grade, hint, keepBass, label, options, round, type Prompt, type Row, type Settings } from './harmony'
+import { bassPrompt, buildTrack, compare, grade, hint, keepBass, label, options, playPrompt, round, withLevel, type Prompt, type Row, type Settings } from './harmony'
 import HarmonyPrompt, { Breakdown } from './HarmonyPrompt'
 import ListeningMix from './ListeningMix'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
@@ -21,10 +21,14 @@ export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']
   const title = qualityQuiz ? 'Chord Quality' : 'Bass & Inversions'
   const lessons = qualityQuiz ? quality.lessons : bass.lessons
   const lesson = qualityQuiz ? quality.lessons.findIndex(l => l.pool.join() === settings.pool.join())
-    : bass.lessons.findIndex(l => l.settings.task === settings.task && l.settings.sevenths === settings.sevenths)
+    : bass.lessonIndex(settings)
   function selectLesson(i: number) {
     if (qualityQuiz) setSettings({ ...settings, pool: quality.lessons[i].pool })
-    else setSettings({ ...settings, task: bass.lessons[i].settings.task, sevenths: bass.lessons[i].settings.sevenths })
+    else {
+      const { task, stage, sevenths } = bass.lessons[i].settings
+      setSettings({ ...settings, task, stage, sevenths, vary: stage === 'solo' ? false : settings.vary,
+        boost: stage === 'solo' ? undefined : settings.boost })
+    }
   }
   const setup = <>
     <div className="dc-fields">
@@ -32,6 +36,13 @@ export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']
         {lesson < 0 && <option value={-1} disabled>Custom</option>}
         {lessons.map((l, i) => <option value={i} key={l.name}>{l.name}</option>)}
       </select></label>
+      {!qualityQuiz && settings.stage !== 'solo' && <label className="bass-level">
+        Bass boost <strong>{settings.boost ? '+' + settings.boost + ' dB' : 'Off'}</strong>
+        <input type="range" aria-label="Bass boost" min="0" max="12" step="1" value={settings.boost ?? 0}
+          aria-valuetext={(settings.boost ?? 0) + ' dB'}
+          onInput={e => setSettings({ ...settings, boost: Number(e.currentTarget.value) || undefined })} />
+        <span>{mode === 'Listen' ? 'Updates the mix.' : 'Applies on the next play.'} Reduce toward 0 as the bass gets easier to hear.</span>
+      </label>}
     </div>
     <details className="dc-options">
       <summary>Configuration</summary>
@@ -41,7 +52,7 @@ export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']
           <label><input type="checkbox" checked={settings.randomRoot} onChange={() => setSettings({ ...settings, randomRoot: !settings.randomRoot })} />Random roots</label>
           <label><input type="checkbox" checked={settings.inversions} onChange={() => setSettings({ ...settings, inversions: !settings.inversions })} />Include inversions</label>
         </> : <label><input type="checkbox" checked={settings.randomKey} onChange={() => setSettings({ ...settings, randomKey: !settings.randomKey })} />Random major keys</label>}
-        <label><input type="checkbox" checked={settings.vary} onChange={() => setSettings({ ...settings, vary: !settings.vary })} />Vary voicings</label>
+        {(qualityQuiz || settings.stage !== 'solo') && <label><input type="checkbox" checked={settings.vary} onChange={() => setSettings({ ...settings, vary: !settings.vary })} />Vary voicings</label>}
       </div>
       {qualityQuiz && <>
         <p>Choose two to eight qualities.</p>
@@ -65,10 +76,10 @@ export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']
     controls={<ModePicker mode={mode} onChange={setMode} />} setup={setup}>
     {mode === 'Listen' && <ListeningMix title={title} settings={settings} build={buildTrack} instrument={instrument}
       label={hint} answer={cue => label(settings, cue.expected)}>
-      {qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? 'Hear the tonic, then name the bass degree of the second chord.' :
+      {qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? bass.directions(settings) :
         'Hear the root, then name the chord tone in the bass.'} Hear the answer after three seconds, then the replay.
     </ListeningMix>}
-    <Session key={JSON.stringify([settings, instrument, generation])} mode={mode} settings={{ ...settings, instrument }} />
+    <Session key={JSON.stringify([{ ...settings, boost: undefined }, instrument, generation])} mode={mode} settings={{ ...settings, instrument }} />
   </QuizPage>
 }
 
@@ -81,6 +92,8 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
     },
   })
   const { index, heard, guess, target } = session
+  const boost = 'task' in settings ? settings.boost : undefined
+  const heardBoost = useRef<number | undefined>(undefined)
   const [fixedBass, setFixedBass] = useState(false)
   const [demo, setDemo] = useState(() => {
     const example = round(settings)[0]
@@ -94,14 +107,17 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
   }, [mode, heard, index, guess])
 
   function play(p: Prompt) {
-    return audio.play(player => player.playPhrase(p.question.phrase))
+    return audio.play(player => playPrompt(player, withLevel(p, boost)))
   }
   function demonstrate(p: Prompt) {
     setDemo(p)
     void play(p)
   }
   async function ask(p: Prompt) {
-    if (await play(p)) session.played()
+    if (await play(p)) {
+      heardBoost.current = boost
+      session.played()
+    }
   }
   function restart(order?: Prompt[]) {
     audio.stop()
@@ -112,7 +128,7 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
   if (mode === 'Explore') return <>
     <h2>{'pool' in settings ? 'Compare chord qualities' : settings.task === 'degree' ? 'Follow the bass in the key' : fixedBass ? 'One bass note, different chords' : 'Move the bass under one chord'}</h2>
     <p>{'pool' in settings ? 'Choose a quality and listen for which notes change over the same root.' :
-      settings.task === 'degree' ? 'Hear the tonic, then sing the bass of the second chord in solfège.' :
+      settings.task === 'degree' ? bass.directions(settings) :
         fixedBass ? 'Keep singing the same bass note while you change its role in the chord.' :
           'Choose a chord tone to put it on the bottom. The chord keeps the same notes.'}</p>
     {'task' in settings && settings.task === 'inversion' && <div className="dc-checks">
@@ -126,7 +142,7 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
       <span>{hint(demo)}</span>
     </div>
     {audio.error && <p role="alert">{audio.error}</p>}
-    <Breakdown prompt={demo} audio={audio} />
+    <Breakdown prompt={withLevel(demo, boost)} audio={audio} />
     <button className="ear-text-button" disabled={audio.loading} onClick={() => {
       setFixedBass(false)
       demonstrate(round(settings)[0])
@@ -138,9 +154,9 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
         <li key={i}>{hint(p)} · {label(settings, p.expected)}<span>Heard as {label(settings, session.answers[i])}</span></li>)}</ul>
     </RoundResults> : <>
       <RoundProgress session={session} loading={audio.loading} restart={() => restart()} />
-      <HarmonyPrompt prompt={target} audio={audio} heard={heard} guess={guess} listen={() => ask(target)}
+      <HarmonyPrompt prompt={withLevel(target, boost)} audio={audio} heard={heard} guess={guess} listen={() => ask(target)}
         submit={choice => {
-          session.record(index, grade(target, choice))
+          session.record(index, grade(withLevel(target, heardBoost.current), choice))
           session.submit(choice)
         }} last={index + 1 === session.round.length} next={session.advance} />
     </>}

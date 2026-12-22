@@ -41,3 +41,57 @@ test('bass answers agree with the lowest sounding pitch and every chord belongs 
     }
   }
 })
+
+test('the five bass lessons preserve the target degree through the progression', async () => {
+  const { round, compare, analysis, pianoNote } = await import('../src/ear-training/harmony.ts')
+  const levels = lessons.filter(l => l.settings.task === 'degree' && !l.settings.sevenths)
+  assert.deepEqual(levels.map(l => l.settings.stage), ['solo', 'pair', 'octave', undefined, 'line'])
+  for (const { settings } of levels) {
+    for (const p of round({ ...settings, randomKey: true, instrument: 'Piano' })) {
+      const { phrase, key, root, quality, inversion } = p.question
+      const target = phrase.at(-1)
+      const full = voicing(quality, root, 0, inversion)
+      assert.deepEqual(phrase[0], voicing('major', key, 0, 0))
+      assert.equal(phrase.length, settings.stage === 'line' ? 4 : 2)
+      assert.equal(pianoNote(p, target[0]).degree, p.expected)
+      if (settings.stage === 'solo') assert.deepEqual(target, full.slice(0, 1))
+      else if (settings.stage === 'pair') assert.deepEqual(target, full.slice(0, 2))
+      else if (settings.stage === 'octave') assert.deepEqual(target, [full[0] - 12, ...full.slice(1)])
+      else assert.deepEqual(target, full)
+      if (settings.stage === 'line') {
+        assert.equal(analysis(p).split('→').length, 4)
+        for (let i = 1; i < phrase.length; i++) assert.notEqual(phrase[i][0] % 12, phrase[i - 1][0] % 12)
+      }
+      const alt = compare(p, p.expected === '1' ? '2' : '1')
+      assert.deepEqual(alt.question.phrase.slice(0, -1), phrase.slice(0, -1))
+      assert.notEqual(alt.question.phrase.at(-1)[0], target[0])
+    }
+  }
+})
+
+test('feedback distinguishes a matching upper voice from a note outside the chord', async () => {
+  const { upperVoice } = await import('../src/ear-training/harmony.ts')
+  const p = { settings: { task: 'degree' }, expected: '6', question: { key: 0, phrase: [[48,52,55], [57,60,65]] } }
+  assert.equal(upperVoice(p, '4'), 'top note')
+  assert.equal(upperVoice(p, '1'), 'inner voice')
+  assert.equal(upperVoice(p, '6'), undefined)
+  assert.equal(upperVoice(p, '2'), undefined)
+})
+
+test('moving bass listening mix replays the same boosted progression after its spoken answer', async t => {
+  const { readFileSync } = await import('node:fs')
+  const { buildTrack } = await import('../src/ear-training/harmony.ts')
+  const read = path => readFileSync(new URL('../public' + path, import.meta.url))
+  t.mock.method(globalThis, 'fetch', async path => new Response(read(path)))
+  const { settings } = lessons.find(l => l.settings.stage === 'line')
+  const { audio, cues } = await buildTrack({ ...settings, boost: 6, instrument: 'Piano' }, new AbortController().signal, 'Piano')
+  const first = cues[0]
+  const word = read('/audio/harmony/degree' + first.expected + '.wav').subarray(44)
+  const bytesPerSecond = 44100
+  const length = Math.round(4.1 * bytesPerSecond)
+  const reveal = 44 + Math.round(first.reveal * bytesPerSecond)
+  assert.equal(reveal, 44 + length + 3 * bytesPerSecond)
+  const bytes = async (start, size) => Buffer.from(await audio.slice(start, start + size).arrayBuffer())
+  assert.deepEqual(await bytes(reveal, word.length), word)
+  assert.deepEqual(await bytes(44, length), await bytes(reveal + word.length, length))
+})

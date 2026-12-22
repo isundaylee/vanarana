@@ -24,11 +24,11 @@ async function load(path: string, signal: AbortSignal) {
   return new Int16Array(data, 44)
 }
 
-function renderChord(notes: number[], seconds: number, spacing: number, bank: Map<Sample, Int16Array>, nearest: (note: number) => Sample) {
+function renderChord({ notes, duration: seconds, spacing, levels }: Phrase[number], bank: Map<Sample, Int16Array>, nearest: (note: number) => Sample) {
   const output = new Int16Array(Math.round(rate * seconds))
   const voices = notes.map((note, i) => {
     const source = nearest(note)
-    return { offset: Math.round(i * spacing * rate), wave: bank.get(source)!, gain: source.gain, speed: 2 ** ((note - source.midi) / 12) }
+    return { offset: Math.round(i * spacing * rate), wave: bank.get(source)!, gain: source.gain * (levels?.[i] ?? 1), speed: 2 ** ((note - source.midi) / 12) }
   })
   const gain = 0.88 / Math.sqrt(notes.length)
   for (let i = 0; i < output.length; i++) {
@@ -70,9 +70,7 @@ export async function renderTrack<T>(items: ListeningItem<T>[], signal: AbortSig
   const gap = new Int16Array(Math.round(1.15 * rate))
   const betweenWords = new Int16Array(Math.round(0.14 * rate))
   function play(phrase: Phrase = []) {
-    for (const { notes, duration, spacing } of phrase) {
-      append(renderChord(notes, duration, spacing, bank, nearest))
-    }
+    for (const chord of phrase) append(renderChord(chord, bank, nearest))
   }
   for (const item of items) {
     const start = frames / rate

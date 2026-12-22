@@ -1,3 +1,4 @@
+import * as bass from '../bass'
 import { labels } from '../chordQuality'
 import { KEYS } from '../../transcription/model'
 import { cadences, contexts, isSecondary, lessons, resolutions, usesHome, type Settings } from '../dominantVoicings'
@@ -33,11 +34,12 @@ export function describeSetup(result: QuizResult) {
     }
   }
   if (result.quizId === 'bass-inversions') {
-    const { task, instrument, randomKey, sevenths, vary } = result.data.settings
+    const { task, instrument, randomKey, sevenths, vary, stage, boost } = result.data.settings
+    const extra = stage || boost ? [stage ?? '', boost ?? 0] : []
     return {
-      key: JSON.stringify([result.quizId, instrument, task, randomKey, sevenths, vary]),
-      title: (task === 'degree' ? 'Bass degree' : 'Inversion') + (sevenths ? ' · Sevenths' : ' · Triads'),
-      detail: [instrument, randomKey ? 'Random keys' : 'C major', vary && 'Varied voicings'].filter(Boolean).join(' · '),
+      key: JSON.stringify([result.quizId, instrument, task, randomKey, sevenths, vary, ...extra]),
+      title: stage ? bass.lessons[bass.lessonIndex(result.data.settings)].name : (task === 'degree' ? 'Bass degree' : 'Inversion') + (sevenths ? ' · Sevenths' : ' · Triads'),
+      detail: [instrument, randomKey ? 'Random keys' : 'C major', vary && 'Varied voicings', boost && '+' + boost + ' dB bass'].filter(Boolean).join(' · '),
     }
   }
   if (result.quizId === 'chord-progressions') {

@@ -43,7 +43,9 @@ export const qualitySettings = z.object({
 })
 export const bassSettings = z.object({
   instrument, task: z.enum(['degree', 'inversion']), randomKey: z.boolean(), sevenths: z.boolean(), vary: z.boolean(),
-})
+  stage: z.enum(['solo', 'pair', 'octave', 'line']).optional(), boost: count.max(12).optional(),
+}).refine(s => !s.stage || (s.task === 'degree' && !s.sevenths &&
+  (s.stage !== 'solo' || (!s.boost && !s.vary))))
 const bassAnswer = z.enum(['1', '2', '3', '4', '5', '6', '7', 'root', 'third', 'fifth', 'seventh'])
 const harmony = z.object({ root: key, variation: count.max(3), inversion: count.max(4), phrase: phrase.max(2) })
 export const progressionSettings = z.object({
@@ -65,11 +67,14 @@ export const resultSchema = z.discriminatedUnion('quizId', [
     settings: qualitySettings, question: harmony.extend({ phrase: phrase.length(1) }),
   }).refine(d => d.settings.pool.includes(d.expected) && d.settings.pool.includes(d.response)) }),
   z.object({ ...common, quizId: z.literal('bass-inversions'), data: substitution(bassAnswer).extend({
-    settings: bassSettings, question: harmony.extend({ key, quality: qualityName, inversion: count.max(3) }),
+    settings: bassSettings, question: harmony.extend({ key, quality: qualityName, inversion: count.max(3), phrase: phrase.max(4) }),
   }).refine(({ settings, question, expected, response }) => {
     const degree = settings.task === 'degree'
     const choices = degree ? ['1', '2', '3', '4', '5', '6', '7'] : ['root', 'third', 'fifth', 'seventh'].slice(0, settings.sevenths ? 4 : 3)
-    return question.phrase.length === (degree ? 2 : 1) && choices.includes(expected) && choices.includes(response)
+    const length = settings.stage === 'line' ? 4 : degree ? 2 : 1
+    const size = settings.stage === 'solo' ? 1 : settings.stage === 'pair' ? 2 : settings.sevenths ? 4 : 3
+    return question.phrase.length === length && question.phrase.at(-1)?.length === size &&
+      choices.includes(expected) && choices.includes(response)
   }) }),
   z.object({ ...common, quizId: z.literal('chord-progressions'), data: substitution(resolution).extend({
     settings: progressionSettings,

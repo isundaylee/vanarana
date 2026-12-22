@@ -34,14 +34,25 @@ const CLICK_SECONDS = 0.035
 const MELODY_ATTACK_SECONDS = 0.018
 const MELODY_RELEASE_SECONDS = 0.06
 
+export type BassBoost = { db: number; from: number }
+
+// Preserve the total gain budget while changing the bass-to-upper-voice ratio.
+function bassLevels(notes: number[], db: number) {
+  const ratio = 10 ** (db / 20)
+  const scale = notes.length / (notes.length - 1 + ratio)
+  const lowest = Math.min(...notes)
+  return notes.map(note => scale * (note === lowest ? ratio : 1))
+}
+
 /** Keep live and rendered phrases on the same timeline. */
-export function phraseTiming(chords: number[][], arpeggiate: number[] = [], fixedPulse = false) {
+export function phraseTiming(chords: number[][], arpeggiate: number[] = [], fixedPulse = false, boost?: BassBoost) {
   return chords.map((notes, index) => {
     const hold = index === chords.length - 1 ? DURATION_SECONDS : 0.9
     // Leave the final note at least 300 ms to ring before the next beat.
     const step = fixedPulse ? Math.min(0.22, (hold - 0.3) / Math.max(1, notes.length - 1)) : 0.22
     const spacing = arpeggiate.includes(index) ? step : 0
-    return { notes, spacing, duration: fixedPulse ? hold : hold + spacing * (notes.length - 1) }
+    const levels = boost && index >= boost.from ? bassLevels(notes, boost.db) : undefined
+    return { notes, spacing, levels, duration: fixedPulse ? hold : hold + spacing * (notes.length - 1) }
   })
 }
 
@@ -122,16 +133,16 @@ export class ChordPlayer {
   }
 
   /** Load all pitches together so the gaps between chords stay exact. */
-  async playPhrase(chords: number[][], arpeggiate: number[] = [], fixedPulse = false): Promise<void> {
+  async playPhrase(chords: number[][], arpeggiate: number[] = [], fixedPulse = false, boost?: BassBoost): Promise<void> {
     if (this.disposed) return
     this.stop()
     const needed = new Set(chords.flat().map(this.samples.nearest))
     await this.activate(this.request, [...needed], context => {
       let start = context.currentTime
-      for (const { notes, duration, spacing } of phraseTiming(chords, arpeggiate, fixedPulse)) {
+      for (const { notes, duration, spacing, levels } of phraseTiming(chords, arpeggiate, fixedPulse, boost)) {
         notes.forEach((note, i) => {
           const offset = spacing * i
-          this.scheduleSample(context, note, start + offset, notes.length, duration - offset, true)
+          this.scheduleSample(context, note, start + offset, notes.length, duration - offset, true, context.destination, 0, levels?.[i])
         })
         start += duration
       }
@@ -373,14 +384,14 @@ export class ChordPlayer {
   }
 
   private scheduleSample(context: AudioContext, note: number, startedAt: number, voiceCount: number,
-    requestedDuration: number, timed: boolean, output: AudioNode = context.destination, elapsed = 0): void {
+    requestedDuration: number, timed: boolean, output: AudioNode = context.destination, elapsed = 0, level = 1): void {
     const sample = this.samples.nearest(note)
     const rate = 2 ** ((note - sample.midi) / 12)
     const buffer = this.buffers.get(sample.midi)!
     const offset = elapsed * rate
     if (offset >= buffer.duration) return
     // Keep the sum of voice peaks bounded, including unusually large voicings.
-    const peak = 0.65 * sample.gain / voiceCount
+    const peak = 0.65 * sample.gain * level / voiceCount
     const source = context.createBufferSource()
     let gain: GainNode
     try { gain = context.createGain() } catch (error) { source.disconnect(); throw error }

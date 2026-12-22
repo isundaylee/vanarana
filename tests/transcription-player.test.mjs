@@ -746,3 +746,14 @@ test('a six-note arpeggio on beat six keeps the secondary resolution on beat sev
   assert.deepEqual(sources.map(s => Math.round(s.starts[0].when * 1000)),
     [0, 900, 1800, 2700, 3600, 4500, 4620, 4740, 4860, 4980, 5100, 5400])
 })
+
+test('bass boost changes the lowest note relative to upper voices and leaves the reference alone', async t => {
+  const { player, gains } = setup(t)
+  const chord = [64, 60, 67]
+  await player.playPhrase([chord, chord], [], false, { db: 6, from: 1 })
+  const levels = gains.map(g => g.gain.events[1][1])
+  const ratios = levels.slice(3).map((level, i) => level / levels[i])
+  assert.ok(Math.abs(ratios[1] / ratios[0] - 10 ** (6 / 20)) < 1e-9)
+  assert.ok(Math.abs(ratios[2] - ratios[0]) < 1e-9)
+  assert.ok(Math.abs(ratios.reduce((a,b) => a + b) - 3) < 1e-9)
+})

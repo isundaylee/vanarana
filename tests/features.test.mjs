@@ -607,6 +607,8 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
     for (const [path, choices, size] of [
       ['chord-quality?practice=maj7,7,m7&randomRoot=1&inversions=1', 3, 1],
       ['bass-inversions?practice=inversion&sevenths=1', 4, 1],
+      ['bass-inversions?practice=degree&stage=solo', 7, 2],
+      ['bass-inversions?practice=degree&stage=line&boost=3', 7, 4],
       ['bass-inversions?practice=degree&randomKey=1', 7, 2],
     ]) {
       await changePage(() => { window.location.hash = '#quizzes/ear-training/' + path })
@@ -614,6 +616,16 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
       assert.ok(find('.ear-answer').disabled)
       assert.equal(find('.answer-piano'), null)
       t.mock.timers.enable({ apis: ['setTimeout'] })
+      if (size === 4) {
+        await press(' ')
+        const slider = find('.bass-level input')
+        assert.equal(slider.value, '3')
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(slider, '9')
+          slider.dispatchEvent(new window.Event('input', { bubbles: true }))
+        })
+        assert.equal(find('.ear-play').textContent, 'Replay')
+      }
       const before = posts().length
       await press(' ')
       for (let i = 0; i < 8; i++) {
@@ -621,6 +633,10 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
         const row = posts().at(-1)
         assert.equal(row.quizId, path.split('?')[0])
         assert.equal(row.data.question.phrase.length, size)
+        if (size === 4) {
+          assert.equal(row.data.settings.boost, 9)
+          assert.equal(find('.dc-actions button').textContent, 'Bass line only')
+        }
         checkVoicing(row.data.question.phrase.at(-1))
         await press(String(choices))
         assert.equal(posts().length, before + i + 1)

@@ -1,5 +1,5 @@
 import HarmonyPrompt from '../HarmonyPrompt'
-import { compare, grade, type Row as HarmonyRow } from '../harmony'
+import { compare, grade, playPrompt, type Row as HarmonyRow } from '../harmony'
 import AnswerPiano from '../AnswerPiano'
 import QuizPage from '../QuizPage'
 import { NewRoundButton, ProgressBar } from '../PracticeControls'
@@ -72,7 +72,7 @@ function HarmonyReview({ row, played, submit, next, last }: Controls & { row: Ha
   const [guess, setGuess] = useState<string>()
   return <HarmonyPrompt prompt={row.data} audio={audio} heard={heard} guess={guess} next={next} last={last}
     listen={async () => {
-      if (await audio.play(p => p.playPhrase(row.data.question.phrase)) && !guess) { played(); setHeard(true) }
+      if (await audio.play(p => playPrompt(p, row.data)) && !guess) { played(); setHeard(true) }
     }} submit={choice => {
       setGuess(choice)
       submit(grade(row.data, choice))
