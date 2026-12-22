@@ -1,7 +1,9 @@
 import QuizPage from './QuizPage'
 import { colorAnswer } from './results/answers'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { Results } from './results/useResults'
+import type { QuizResult } from './results/schema'
+import { useContext, useMemo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { Instrument } from '../data/samples'
 import { useInstrument } from './useInstrument'
 import DominantListen from './DominantListen'
@@ -12,33 +14,34 @@ import { cadences, contexts, destinations, homeKey, progression, isMinor, isSeco
 
 const defaults: Settings = { pool: ['9'], plain: true, combine: false, randomRoot: false, vary: false, arpeggio: false, context: 'isolated', quality: 'both', destinations: [...destinations] }
 
-const practiceKey = 'vanarana.dominantColors.practice.v1'
-type PracticeSetup = { lesson: number; settings: Settings }
+function previousSetups(results: QuizResult[]) {
+  const seen = new Set<string>()
+  const setups = []
+  for (const result of results.filter(r => r.quizId === 'dominant-colors')
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))) {
+    if (result.retryOf) continue
+    const { instrument, ...settings } = result.data.settings
+    const { pool, plain, combine, randomRoot, vary, arpeggio, context, quality } = settings
+    const options = cadences(settings)
+    if (!options.length || (pool.length === 1 && !plain)) continue
+    const key = JSON.stringify([instrument, [...pool].sort(), plain, combine, randomRoot, vary,
+      arpeggio, context, [...options].sort()])
+    if (seen.has(key)) continue
+    seen.add(key)
 
-function loadPractice(): PracticeSetup | null {
-  try {
-    const saved: PracticeSetup | null = JSON.parse(window.localStorage.getItem(practiceKey) ?? 'null')
-    if (!saved) return null
-    const { lesson, settings } = saved
-    // Upgrade the old Play ii–V–I checkbox while preserving the saved colors.
-    if (typeof settings.context === 'boolean') {
-      const enabled = settings.context
-      settings.context = enabled ? 'tonic' : 'isolated'
-      settings.quality = enabled ? 'major' : 'both'
-      settings.destinations = [...destinations]
-    }
-    const { pool, plain, combine, randomRoot, vary, arpeggio = false, context, quality } = settings
-    if (!Number.isInteger(lesson) || lesson < -1 || lesson >= lessons.length ||
-        !Array.isArray(pool) || !pool.length || new Set(pool).size !== pool.length ||
-        !pool.every(c => colors.includes(c)) || (pool.length === 1 && !plain) ||
-        !Object.hasOwn(contexts, context) || !Object.hasOwn(resolutions, quality) ||
-        !Array.isArray(settings.destinations) ||
-        !settings.destinations.length || !settings.destinations.every(d => destinations.includes(d)) ||
-        !cadences(settings).length || ![plain, combine, randomRoot, vary, arpeggio].every(flag => typeof flag === 'boolean')) return null
-    return { lesson, settings: { pool, plain, combine, randomRoot, vary, arpeggio, context, quality, destinations: settings.destinations } }
-  } catch {
-    return null
+    // Results store the colors, not the lesson index. Prefer the contextual lesson for ii–V–I.
+    const matches = lessons.filter(l => l.plain === plain && l.pool.length === pool.length
+      && l.pool.every(c => pool.includes(c)))
+    const preset = matches.find(l => !!l.context === (context === 'tonic')) ?? matches.find(l => !l.context)
+    const lesson = preset ? lessons.indexOf(preset) : -1
+    const title = lessons[lesson]?.name ?? [...(plain ? ['Plain 7'] : []), ...pool].join(', ')
+    const detail = [instrument, randomRoot && (usesHome(context) ? 'Random keys' : 'Random roots'),
+      vary && 'Varied voicings', combine && 'Combine colors', arpeggio && 'Arpeggio',
+      context !== 'isolated' && resolutions[quality],
+      usesHome(context) && options.filter(isSecondary).map(d => 'V/' + d).join(', ')]
+    setups.push({ key, instrument, settings, lesson, title, detail: detail.filter(Boolean).join(' · ') })
   }
+  return setups
 }
 
 function label(selection: Color[]) {
@@ -46,22 +49,15 @@ function label(selection: Color[]) {
 }
 
 export default function DominantColors() {
-  const { instrument, instrumentSelect } = useInstrument()
+  const { instrument, instrumentSelect, changeInstrument } = useInstrument()
+  const { history } = useContext(Results)
+  const [limit, setLimit] = useState(3)
   const [mode, setMode] = useState<Mode>('Explore')
-  const [lastPractice, setLastPractice] = useState(loadPractice)
-  const [settings, setSettings] = useState(lastPractice?.settings ?? defaults)
-  const [lesson, setLesson] = useState(lastPractice?.lesson ?? 0)
+  const setups = useMemo(() => mode === 'Explore' ? previousSetups(history.results) : [], [history.results, mode])
+  const [settings, setSettings] = useState(defaults)
+  const [lesson, setLesson] = useState(0)
   const [selection, setSelection] = useState<Color[]>([settings.pool[0]])
   const [restart, setRestart] = useState(0)
-
-  function remember(setup: PracticeSetup) {
-    setLastPractice(setup)
-    try {
-      window.localStorage.setItem(practiceKey, JSON.stringify(setup))
-    } catch {
-      // The shortcut still works for this visit when browser storage is unavailable.
-    }
-  }
 
   function configure(next: Settings, index: number) {
     // Retain the other resolution family's selections when switching filters.
@@ -70,7 +66,6 @@ export default function DominantColors() {
     }
     setSettings(next)
     setLesson(index)
-    if (mode === 'Practice') remember({ settings: next, lesson: index })
   }
 
   const byKey = usesHome(settings.context)
@@ -87,19 +82,21 @@ export default function DominantColors() {
 
   return <QuizPage title="Dominant Colors"
     summary={(lessons[lesson]?.name ?? 'Custom colors') + ' · ' + instrument}
-    controls={<ModePicker mode={mode} onChange={m => {
-        if (m === 'Practice') remember({ settings, lesson })
-        setMode(m)
-      }} />}
-    shortcut={mode === 'Explore' && lastPractice && <button className="dc-restart" onClick={() => {
-        configure(lastPractice.settings, lastPractice.lesson)
-        setSelection([lastPractice.settings.pool[0]])
+    controls={<ModePicker mode={mode} onChange={setMode} />}
+    shortcut={setups.length > 0 && <section className="dc-previous">
+      <h3>Previous setups</h3>
+      {setups.slice(0, limit).map(setup => <button className="dc-restart" key={setup.key} onClick={() => {
+        configure(setup.settings, setup.lesson)
+        changeInstrument(setup.instrument)
+        setSelection([setup.settings.pool[0]])
         setRestart(n => n + 1)
         setMode('Practice')
       }}>
-        <strong>Restart last practice</strong>
-        <span>{lessons[lastPractice.lesson]?.name ?? label(lastPractice.settings.pool)} · {usesHome(lastPractice.settings.context) ? contexts[lastPractice.settings.context] : lastPractice.settings.randomRoot ? 'Random roots' : 'C'}</span>
-      </button>}
+        <strong>{setup.title} · {contexts[setup.settings.context]}</strong>
+        <span>{setup.detail}</span>
+      </button>)}
+      {setups.length > limit && <button className="ear-text-button" onClick={() => setLimit(limit + 5)}>Show older setups</button>}
+    </section>}
     setup={<>
       <div className="dc-fields">
         <label>Lesson<select value={lesson} onChange={e => {

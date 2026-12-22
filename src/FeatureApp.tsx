@@ -35,7 +35,7 @@ export default function FeatureApp() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   const inQuizzes = feature !== 'chords' && feature !== 'transcription'
-  const results = useResults(feature === 'quizzes' || feature === 'my-mistakes' || feature === 'bass-seven')
+  const results = useResults(feature === 'dominant-colors' || feature === 'quizzes' || feature === 'my-mistakes' || feature === 'bass-seven')
   return <>
     <nav className="feature-nav" aria-label="Features">
       <div className="feature-nav-inner">

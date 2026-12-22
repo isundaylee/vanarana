@@ -165,7 +165,8 @@ test('Dominant Colors remembers the instrument and lets learners replay the same
     assert.equal(instrument().value, 'Piano')
     await click('.mistake-modes button:nth-child(2)')
     await click('.ear-play')
-    assert.ok(audio.fetches.length && audio.fetches.every(f => f.url.includes('/0-')))
+    const piano = audio.fetches.filter(f => f.url !== '/api/quiz-results')
+    assert.ok(piano.length && piano.every(f => f.url.includes('/0-')))
     const count = audio.fetches.length
     await act(async () => {
       instrument().value = 'Strings'
@@ -187,11 +188,16 @@ test('Dominant Colors remembers the instrument and lets learners replay the same
   }
 })
 
-test('Restart last practice restores saved settings and clears answers even on the same setup', async () => {
+test('Previous setups uses shared graded answers and starts fresh rounds', async () => {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/ear-training/dominant-colors' })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  const audio = installAudioMock(window)
+  const results = []
+  const audio = installAudioMock(window, { fetch: async (url, init) => {
+    if (url !== '/api/quiz-results') return new Response(new ArrayBuffer(16))
+    if (init.method === 'POST') results.push(JSON.parse(init.body))
+    return Response.json({ results, imports: [] })
+  } })
   const root = createRoot(document.getElementById('root'))
   const find = selector => document.querySelector(selector)
   const click = selector => act(async () => find(selector).click())
@@ -217,6 +223,7 @@ test('Restart last practice restores saved settings and clears answers even on t
     await click('.dc-restart')
     assert.equal(find('.ear-feedback'), null)
     assert.equal(find('.ear-answer').disabled, true)
+    window.localStorage.clear()
     await render(2)
     await select('.dc-fields select', '3')
     assert.match(find('.dc-restart').textContent, /Combinations · Secondary dominants/)
@@ -229,19 +236,30 @@ test('Restart last practice restores saved settings and clears answers even on t
     assert.match(find('.ear-meta').textContent, /Question 1 \/ 8/)
     assert.equal(find('.ear-feedback'), null)
 
-    // Remove natural 9, sharp 11 and natural 13, then return via the regular Practice tab.
+    // An ungraded custom setup does not change history.
     for (const index of [3, 5, 7]) await click(`.dc-options button:nth-child(${index})`)
-    const choices = () => [...document.querySelectorAll('.ear-answer strong')].map(el => el.textContent)
-    const expected = ['♭9', '♯9', '♭13']
-    assert.deepEqual(choices(), expected)
-    await render(3)
+    await click('.mistake-modes button:first-child')
+    assert.equal(document.querySelectorAll('.dc-restart').length, 1)
+    assert.match(find('.dc-restart').textContent, /Combinations/)
+    await select('.dc-fields label:last-child select', 'Strings')
     await click('.mistake-modes button:nth-child(2)')
-    assert.deepEqual(choices(), expected)
-    assert.equal(find('.dc-fields select').value, '-1')
-    assert.equal(find('.dc-fields label:nth-child(2) select').value, 'secondary')
-    await render(4)
+    await click('.ear-play')
+    await click('.ear-answer')
+    await click('.ear-primary')
+    assert.equal(results.length, 2)
+    results.push({ ...results[0], id: 'a'.repeat(32), timestamp: '2020-01-01T00:00:00.000Z' })
+    window.localStorage.clear()
+    await render(3)
+    assert.equal(document.querySelectorAll('.dc-restart').length, 2)
+    assert.match(find('.dc-restart').textContent, /Strings/)
     await click('.dc-restart')
-    assert.deepEqual(choices(), expected)
+    assert.equal(find('.dc-fields label:last-child select').value, 'Strings')
+    assert.equal(find('.dc-fields select').value, '-1')
+    assert.deepEqual([...document.querySelectorAll('.ear-answer strong')].map(el => el.textContent), ['♭9', '♯9', '♭13'])
+    await click('.mistake-modes button:first-child')
+    await click('.dc-restart:last-child')
+    assert.equal(find('.dc-fields select').value, '8')
+    assert.equal(find('.dc-fields label:last-child select').value, 'Piano')
   } finally {
     await act(async () => root.unmount())
     audio.restore()
@@ -318,7 +336,8 @@ test('Listen waits one second after the last edit and cancels pending mixes on e
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   window.HTMLMediaElement.prototype.pause = window.HTMLMediaElement.prototype.load = () => {}
   const builds = new Set()
-  t.mock.method(globalThis, 'fetch', (_, { signal }) => {
+  t.mock.method(globalThis, 'fetch', (url, { signal }) => {
+    if (url === '/api/quiz-results') return Promise.resolve(Response.json({ results: [], imports: [] }))
     builds.add(signal)
     return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
   })

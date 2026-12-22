@@ -27,5 +27,5 @@ export function useInstrument() {
   const instrumentSelect = <label>Instrument<select value={instrument} onChange={e => change(e.target.value as Instrument)}>
     {Object.keys(instrumentPrograms).map(name => <option key={name}>{name}</option>)}
   </select></label>
-  return { instrument, instrumentSelect }
+  return { instrument, instrumentSelect, changeInstrument: change }
 }
