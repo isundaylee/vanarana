@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { arrivals, buildProgressionTrack, example, questions } from '../src/ear-training/progressions.ts'
+import { arrivals, buildProgressionTrack, example, lessonFor, lessons, questions } from '../src/ear-training/progressions.ts'
 
 const settings = { pool: arrivals, key: 'random', vary: true, approach: 'mixed' }
 
@@ -68,6 +68,48 @@ test('listening mixes leave three seconds, resolve predictions, speak and replay
       assert.deepEqual(await slice(start, start + voice.length), voice)
       const replay = start + voice.length
       assert.deepEqual(await slice(replay, replay + 20000), await slice(offset(cue.start), offset(cue.start) + 20000))
+    }
+  }
+})
+
+test('direct destinations use two diatonic triads with an audible root in each key', () => {
+  const degrees = [0, 2, 4, 5, 7, 9]
+  const syllables = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La']
+  for (let home = 0; home < 12; home++) {
+    for (let voicing = 0; voicing < 4; voicing++) {
+      for (const [i, answer] of arrivals.entries()) {
+        const { full, arrival, motion, bass, functions } = example({ home, answer, voicing, pair: false, direct: true })
+        assert.deepEqual(functions, ['I', answer])
+        assert.equal(motion, 'Do → ' + syllables[i])
+        assert.equal(full.length, 2)
+        assert.deepEqual(bass.flat().map(n => n % 12), [home, (home + degrees[i]) % 12])
+        const intervals = chord => chord.map(n => (n - chord[0]) % 12).sort((a,b) => a-b)
+        assert.deepEqual(intervals(full[0]), [0, 4, 7])
+        assert.deepEqual(intervals(arrival), [0, answer.toLowerCase() === answer ? 3 : 4, 7])
+      }
+    }
+  }
+})
+
+test('progression presets round-trip as practice links and retain the original prediction setup', async () => {
+  const { practiceQuery, readPractice } = await import('../src/ear-training/practiceLinks.ts')
+  const { progressionAnswer } = await import('../src/ear-training/results/answers.ts')
+  assert.deepEqual(lessons[0].settings.pool, ['I', 'IV', 'V'])
+  assert.equal(lessons[0].settings.approach, 'direct')
+  assert.equal(lessonFor({ pool: arrivals, approach: 'pair', key: 0, predict: true, vary: false }).id, 'predict-pair')
+  for (const { id, settings } of lessons) {
+    const round = questions(settings)
+    assert.equal(round.length, 8)
+    for (const q of round) {
+      assert.equal(!!q.direct, settings.approach === 'direct')
+      if (q.direct) {
+        assert.equal(q.pair, false)
+        assert.equal(settings.predict, false)
+      }
+      const result = progressionAnswer(settings, 'Strings', q, q.answer)
+      const setup = readPractice(result.quizId, practiceQuery(result))
+      assert.equal(lessonFor(setup.settings).id, id)
+      assert.equal(setup.settings.instrument, 'Strings')
     }
   }
 })
