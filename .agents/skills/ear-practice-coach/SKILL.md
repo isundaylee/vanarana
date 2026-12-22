@@ -23,6 +23,18 @@ For other quizzes, use the corresponding results folder or API. Preserve all qui
 - Count unique graded answers. Exclude linked retries from baseline accuracy. In-app missed-question rounds can have fresh session IDs without retry links. The helper includes partial sessions and shows their denominators. A history cutoff or setup change can split a round. Check the full session before reporting completed rounds.
 - Read confusion pairs as expected → chosen. An empty color list means plain 7. Use median response time and replays per answer alongside accuracy. Replays count before submission. Treat gains as provisional until a later cold check.
 
+## Link directly to each recommended drill
+
+Whenever recommending a next exercise, especially when the learner is ready to move on, include a clickable Markdown link that opens the exact setup at question one. Include it in the response even if the journal already has the link. Keep the next block's link current in the journal.
+
+Use the learner's active Vanarana instance. Verify that the chosen origin supports practice parameters before relying on it. The public site at `https://vanarana.ljh.me` can lag behind the workspace. Check for a running development server and use its reachable network address when necessary. Verify the actual quiz, choices and settings in the browser without grading answers. If no instance is reachable, give the intended URL and explain the limitation.
+
+Append the query **after** the hash route. Examples below are paths to join to the verified origin. The parser and serializer are in `src/ear-training/practiceLinks.ts`.
+
+- `/#quizzes/ear-training/dominant-colors?practice=7,b9,9&randomRoot=1&vary=1` opens plain 7, ♭9 and 9. List at least two unique choices in button order from `7,b9,9,s9,s11,b13,13`. Use `s` for sharp. Omit 7 to exclude plain. Defaults are isolated, block, fixed C, fixed voicing, single colors, piano, both qualities and all destinations. Add `context=tonic&quality=minor` for minor ii–V–i. Other options include `context=secondary`, `context=mixed`, `quality=major`, `destinations=ii,iii,vi`, `arpeggio=1`, `combine=1` and `instrument=Strings`.
+- `/#quizzes/ear-training/chord-progressions?practice=I,ii,iii,IV,V,vi&approach=mixed&key=random&vary=1` uses at least two destinations. Default exercise is prediction. Use `predict=0` to identify. Approach can also be `pair` or `dominant`. Fixed keys are 0–11 from C.
+- `/#quizzes/ear-training/my-mistakes?practice=Piano&group=Root+pairs` uses Piano or Recordings with optional URL-encoded group and focus, leadIn and release. Check the local library has eligible material.
+
 ## Coach and remember
 
 Answer the immediate question first. Recommend one concrete next block with the exact settings, a manageable number of rounds, one listening cue, and a way to decide what comes next. Follow the journal's progression flexibly. Keep the learner's movable-do strategy and build chord-relative hearing alongside it. Allow for spontaneous practice outside the plan.

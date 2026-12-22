@@ -145,3 +145,23 @@ test('review plays stored questions, grades retries and practices both sides of 
   await press('1')
   assert.notEqual(attempts[3].sessionId, attempts[2].sessionId)
 })
+
+test('practice URLs preserve quiz settings without embedding recorded questions', async () => {
+  const { practiceQuery, readPractice } = await import('../src/ear-training/practiceLinks.ts')
+  for (const [quizId, settings] of [
+    ['dominant-colors', { instrument: 'Strings', pool: ['♭9', '9', '♯9', '♯11', '♭13', '13'], plain: true,
+      combine: true, randomRoot: true, vary: true, arpeggio: true, context: 'secondary', quality: 'minor', destinations: ['vi', 'ii'] }],
+    ['chord-progressions', answer.data.settings],
+    ['my-mistakes', { mode: 'Recordings', group: 'Chord quality', focus: '7 ♯9 & +', padding: { leadIn: 2, release: 0.5 } }],
+  ]) {
+    const query = practiceQuery({ ...answer, quizId, data: { ...answer.data, settings } })
+    assert.deepEqual(readPractice(quizId, query), { quizId, settings })
+    assert.doesNotMatch(query, /phrase|expected|response|sessionId/)
+  }
+  for (const query of ['practice=7', 'practice=9', 'practice=7,unknown', 'practice=b9,9&vary=2',
+    'practice=7,9&context=secondary&quality=major&destinations=vi', 'practice=7,9&practice=9']) {
+    assert.equal(readPractice('dominant-colors', query), undefined)
+  }
+  assert.equal(readPractice('chord-progressions', 'practice=ii,ii'), undefined)
+  assert.equal(readPractice('my-mistakes', 'practice=Piano&leadIn=-1'), undefined)
+})

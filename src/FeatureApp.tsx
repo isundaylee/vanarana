@@ -1,3 +1,4 @@
+import { practiceQuery, readPractice } from './ear-training/practiceLinks'
 import type { QuizResult } from './ear-training/results/schema'
 import { Results, useResults } from './ear-training/results/useResults'
 import ChordProgressions from './ear-training/ChordProgressions'
@@ -12,8 +13,7 @@ import DominantColors from './ear-training/DominantColors'
 import './features.css'
 
 const quizzes = quizCategories.flatMap(category => category.quizzes)
-const currentFeature = () => {
-  const hash = window.location.hash
+const currentFeature = (hash: string) => {
   if (hash === '#quizzes/ear-training/easily-confused-progressions' ||
       hash === '#quizzes/ear-training/5-over-7-vs-7m7b5') return 'bass-seven'
   if (hash === '#transcription' || hash.startsWith('#transcription/')) return 'transcription'
@@ -23,23 +23,26 @@ const currentFeature = () => {
   return 'chords'
 }
 
+function currentRoute() {
+  const [path, query = ''] = window.location.hash.split(/\?(.*)/)
+  const feature = currentFeature(path)
+  return { feature, query, practice: readPractice(feature, query) }
+}
+
 export default function FeatureApp() {
-  const [feature, setFeature] = useState(currentFeature)
-  const [practice, setPractice] = useState<QuizResult>()
+  const [{ feature, query, practice }, setRoute] = useState(currentRoute)
   function restart(result: QuizResult) {
     const quiz = quizzes.find(q => q.id === result.quizId)
     if (!quiz) return
-    setPractice(result)
-    window.location.hash = quiz.href
+    window.location.hash = quiz.href + practiceQuery(result)
     if (window.scrollY) window.scrollTo(0, 0)
   }
-  const [visited, setVisited] = useState(() => new Set([currentFeature()]))
+  const [visited, setVisited] = useState(() => new Set([feature]))
   useEffect(() => {
     const navigate = () => {
-      const next = currentFeature()
-      setFeature(next)
-      setPractice(previous => previous?.quizId === next ? previous : undefined)
-      setVisited(previous => new Set([...previous, next]))
+      const next = currentRoute()
+      setRoute(next)
+      setVisited(previous => new Set([...previous, next.feature]))
     }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
@@ -57,12 +60,14 @@ export default function FeatureApp() {
     <div hidden={feature !== 'chords'}>{visited.has('chords') && <Chords />}</div>
     <Results.Provider value={results}>
       {inQuizzes && results.status && <p className="quiz-sync" role="status">{results.status}</p>}
+      {quizzes.some(q => q.id === feature) && new URLSearchParams(query).has('practice') && !practice &&
+        <p className="quiz-sync" role="alert">Invalid practice link. Choose a setup to start.</p>}
       {feature === 'quizzes' && <QuizHub restart={restart} />}
       {(feature === 'my-mistakes' || feature === 'bass-seven') &&
-        <MistakeQuiz initial={practice?.quizId === 'my-mistakes' ? practice.data.settings : undefined}
-          key={feature} bassSeven={feature === 'bass-seven'} />}
-      {feature === 'chord-progressions' && <ChordProgressions initial={practice?.quizId === 'chord-progressions' ? practice.data.settings : undefined} />}
-      {feature === 'dominant-colors' && <DominantColors initial={practice?.quizId === 'dominant-colors' ? practice.data.settings : undefined} />}
+        <MistakeQuiz initial={practice?.quizId === 'my-mistakes' ? practice.settings : undefined}
+          key={feature + query} bassSeven={feature === 'bass-seven'} />}
+      {feature === 'chord-progressions' && <ChordProgressions key={query} initial={practice?.quizId === 'chord-progressions' ? practice.settings : undefined} />}
+      {feature === 'dominant-colors' && <DominantColors key={query} initial={practice?.quizId === 'dominant-colors' ? practice.settings : undefined} />}
     </Results.Provider>
     <div hidden={feature !== 'transcription'}>{visited.has('transcription') && <Transcription active={feature === 'transcription'} />}</div>
   </>

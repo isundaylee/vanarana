@@ -1,0 +1,81 @@
+import { cadences, destinations } from './dominantVoicings'
+import { defaultContext } from './mistakes'
+import { colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema'
+
+/** Hash query parameters are local to a quiz and don't affect other routes. */
+export function practiceQuery(result: QuizResult) {
+  const params = new URLSearchParams()
+  if (result.quizId === 'my-mistakes') {
+    const { mode, group, focus, padding } = result.data.settings
+    params.set('practice', mode)
+    params.set('group', group)
+    if (focus) params.set('focus', focus)
+    params.set('leadIn', String(padding.leadIn))
+    params.set('release', String(padding.release))
+  } else {
+    const { pool, instrument, vary } = result.data.settings
+    if (result.quizId === 'dominant-colors') {
+      const { plain, combine, randomRoot, context, quality, destinations, arpeggio } = result.data.settings
+      const colors = pool.map(c => c.replace('♭', 'b').replace('♯', 's'))
+      params.set('practice', [...(plain ? ['7'] : []), ...colors].join(','))
+      if (combine) params.set('combine', '1')
+      if (randomRoot) params.set('randomRoot', '1')
+      if (arpeggio) params.set('arpeggio', '1')
+      params.set('context', context)
+      params.set('quality', quality)
+      params.set('destinations', destinations.join(','))
+    } else {
+      const { approach, key, predict } = result.data.settings
+      params.set('practice', pool.join(','))
+      params.set('approach', approach)
+      params.set('key', String(key))
+      params.set('predict', predict ? '1' : '0')
+    }
+    if (vary) params.set('vary', '1')
+    params.set('instrument', instrument)
+  }
+  return '?' + params.toString()
+}
+
+export function readPractice(quizId: string, query: string) {
+  const params = new URLSearchParams(query)
+  const practice = params.get('practice')
+  if (!practice || params.size !== new Set(params.keys()).size) return
+  params.delete('practice')
+  const options = Object.fromEntries(params)
+  if (quizId === 'my-mistakes') {
+    const { leadIn, release, ...rest } = options
+    const parsed = mistakeSettings.strict().safeParse({
+      group: 'Root pairs', focus: '', ...rest, mode: practice,
+      padding: { leadIn: Number(leadIn ?? defaultContext.leadIn), release: Number(release ?? defaultContext.release) },
+    })
+    if (parsed.success && parsed.data.padding.leadIn <= 10 && parsed.data.padding.release <= 10)
+      return { quizId, settings: parsed.data } as const
+    return
+  }
+  const choices = practice.split(',')
+  if (new Set(choices).size !== choices.length) return
+  const flag = (value = '0') => value === '1' ? true : value === '0' ? false : value
+  const { instrument = 'Piano', vary, ...rest } = options
+  if (quizId === 'dominant-colors') {
+    const { combine, randomRoot, arpeggio, destinations: targets, ...other } = rest
+    const pool = choices.filter(c => c !== '7').map(c => c.replace(/^b/, '♭').replace(/^s/, '♯'))
+    const parsed = colorSettings.strict().safeParse({
+      context: 'isolated', quality: 'both', ...other, instrument, pool, plain: choices.includes('7'),
+      vary: flag(vary), combine: flag(combine), randomRoot: flag(randomRoot), arpeggio: flag(arpeggio),
+      destinations: targets?.split(',') ?? destinations,
+    })
+    if (!parsed.success || choices.length < 2 || new Set(pool).size !== pool.length) return
+    const settings = parsed.data
+    if (new Set(settings.destinations).size !== settings.destinations.length || !cadences({ ...settings, context: 'secondary' }).length) return
+    return { quizId, settings } as const
+  }
+  if (quizId === 'chord-progressions') {
+    const { predict, key = '0', ...other } = rest
+    const parsed = progressionSettings.strict().safeParse({
+      approach: 'pair', ...other, instrument, pool: choices, vary: flag(vary),
+      predict: flag(predict ?? '1'), key: key === 'random' ? key : Number(key),
+    })
+    if (parsed.success) return { quizId, settings: parsed.data } as const
+  }
+}

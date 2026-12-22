@@ -52,6 +52,8 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 
 ## Quizzes
 
+A practice link opens a new round with the specified settings. For example, [plain 7, ♭9 and 9](#quizzes/ear-training/dominant-colors?practice=7,b9,9&randomRoot=1&vary=1) uses random roots and varied voicings. Starting from Practice history also gives you a link you can bookmark. The URL captures the starting setup. Later edits stay in the current session.
+
 During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question. Press **Enter** again on the results screen to start a full new round.
 
 After grading, the keyboard shows the target voicing with note names and octaves. Dominant Colors highlights extensions in orange. Chord Progressions shows the arrival chord. For recorded My Mistakes prompts, the keyboard shows the piano comparison.

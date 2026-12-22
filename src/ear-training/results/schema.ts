@@ -30,28 +30,32 @@ const substitution = <T extends z.ZodType>(value: T) => z.object({
   expected: value, response: value,
   errors: z.array(z.object({ type: z.literal('substitution'), expected: value, response: value })).max(1),
 })
+export const colorSettings = z.object({
+  instrument, pool: colors.min(1), plain: z.boolean(), combine: z.boolean(), randomRoot: z.boolean(),
+  vary: z.boolean(), arpeggio: z.boolean(), context: z.enum(['isolated', 'tonic', 'secondary', 'mixed']),
+  quality: z.enum(['both', 'major', 'minor']), destinations: z.array(destination),
+})
+export const progressionSettings = z.object({
+  instrument, pool: z.array(resolution).min(2), approach: z.enum(['pair', 'dominant', 'mixed']),
+  key: z.union([key, z.literal('random')]), predict: z.boolean(), vary: z.boolean(),
+})
+export const mistakeSettings = z.object({
+  mode: z.enum(['Piano', 'Recordings']), group, focus: z.string(),
+  padding: z.object({ leadIn: seconds, release: seconds }),
+})
+
 export const resultSchema = z.discriminatedUnion('quizId', [
   z.object({ ...common, quizId: z.literal('dominant-colors'), data: z.object({
-    settings: z.object({
-      instrument, pool: colors.min(1), plain: z.boolean(), combine: z.boolean(), randomRoot: z.boolean(),
-      vary: z.boolean(), arpeggio: z.boolean(), context: z.enum(['isolated', 'tonic', 'secondary', 'mixed']),
-      quality: z.enum(['both', 'major', 'minor']), destinations: z.array(destination),
-    }),
+    settings: colorSettings,
     question: z.object({ root: key, cadence: z.union([resolution, z.literal('i'), z.literal('isolated')]), voicing: count.max(3), phrase }),
     expected: colors, response: colors, errors: z.object({ missed: colors, added: colors }),
   }) }),
   z.object({ ...common, quizId: z.literal('chord-progressions'), data: substitution(resolution).extend({
-    settings: z.object({
-      instrument, pool: z.array(resolution).min(2), approach: z.enum(['pair', 'dominant', 'mixed']),
-      key: z.union([key, z.literal('random')]), predict: z.boolean(), vary: z.boolean(),
-    }),
+    settings: progressionSettings,
     question: z.object({ home: key, pair: z.boolean(), voicing: count.max(3), phrase }),
   }) }),
   z.object({ ...common, quizId: z.literal('my-mistakes'), data: substitution(chord).extend({
-    settings: z.object({
-      mode: z.enum(['Piano', 'Recordings']), group, focus: z.string(),
-      padding: z.object({ leadIn: seconds, release: seconds }),
-    }),
+    settings: mistakeSettings,
     question: z.object({
       source, key, floor: count.max(127), options: z.array(chord).length(2), phrase,
       clip: z.object({ start: seconds, target: seconds, end: seconds, stop: seconds }).optional(),

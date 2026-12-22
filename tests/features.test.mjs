@@ -416,7 +416,7 @@ test('My Mistakes reads the library and submits each piano comparison only once'
     assert.match(document.querySelector('.ear-meta').textContent, /Question 1 \/ 12/)
     assert.match(document.querySelector('.quiz-caption').textContent, /Piano · Root pairs/)
     chart.timing = { version: 1, title: 'Example', duration: 4, end: 3, bars: [{id: 'one', start: 1}] }
-    await act(async () => root.render(React.createElement(FeatureApp, {key: 'timed'})))
+    await changePage(() => { window.location.hash = '#quizzes/ear-training/my-mistakes' })
     assert.equal(activeMode(), 'Recordings')
     await click('.mistake-modes button:first-child')
     assert.equal(activeMode(), 'Piano')
@@ -531,6 +531,40 @@ test('Chord Progressions withholds the arrival, reveals once, reviews misses and
     assert.deepEqual(after.data.settings, before.data.settings)
     assert.notEqual(after.sessionId, before.sessionId)
     assert.equal(after.retryOf, undefined)
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})
+
+test('practice links start fresh rounds on direct load, reload and same-quiz navigation', async () => {
+  const path = '#quizzes/ear-training/dominant-colors'
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/' + path + '?practice=7,b9,9&randomRoot=1&vary=1' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const audio = installAudioMock(window, { fetch: async () => Response.json({ results: [], imports: [] }) })
+  const root = createRoot(document.getElementById('root'))
+  const choices = () => [...document.querySelectorAll('.ear-answer strong')].map(b => b.textContent)
+  try {
+    for (const key of [1, 2]) {
+      await act(async () => root.render(React.createElement(FeatureApp, { key })))
+      assert.deepEqual(choices(), ['Plain 7', '♭9', '9'])
+      assert.deepEqual([...document.querySelectorAll('.dc-checks input')].map(i => i.checked), [true, true, false])
+      assert.equal(document.querySelector('.ear-meta span').textContent, 'Question 1 / 8')
+      assert.ok(document.querySelector('.ear-answer').disabled)
+    }
+    await changePage(() => { window.location.hash = path + '?practice=b9,9,s9&context=tonic&quality=minor' })
+    assert.deepEqual(choices(), ['♭9', '9', '♯9'])
+    assert.equal(document.querySelector('.dc-options .dc-fields select').value, 'tonic')
+    assert.equal(document.querySelector('.dc-context label:last-child select').value, 'minor')
+    await changePage(() => { window.location.hash = path + '?practice=9,9' })
+    assert.ok(document.querySelector('.quiz-sync[role=alert]'))
+    assert.deepEqual(choices(), [])
+    await changePage(() => { window.location.hash = path })
+    assert.equal(document.querySelector('.quiz-sync[role=alert]'), null)
+    assert.equal(document.querySelector('.mistake-modes [aria-pressed=true]').textContent, 'Explore')
+    assert.ok(audio.fetches.every(f => f.url === '/api/quiz-results' && !f.init.method))
   } finally {
     await act(async () => root.unmount())
     audio.restore()
