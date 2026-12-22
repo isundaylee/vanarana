@@ -14,8 +14,8 @@ export const labels: Record<Quality, string> = {
 }
 
 export const lessons: { name: string; pool: Quality[] }[] = [
-  { name: 'Common sevenths', pool: ['maj7', '7', 'm7'] },
   { name: 'Triads', pool: ['major', 'minor', 'dim', 'aug'] },
+  { name: 'Common sevenths', pool: ['maj7', '7', 'm7'] },
   { name: 'Minor & diminished sevenths', pool: ['m7', 'm7b5', 'dim7'] },
   { name: 'Minor colors', pool: ['m7', 'mMaj7', 'm6'] },
   { name: 'Suspended & added tones', pool: ['7sus4', 'sus4', 'sus2', 'add9'] },

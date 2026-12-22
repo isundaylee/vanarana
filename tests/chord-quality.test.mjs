@@ -11,7 +11,8 @@ const expected = {
 }
 
 test('quality lessons cover every chord and use distinct answer labels', () => {
-  assert.deepEqual(lessons[0].pool, ['maj7', '7', 'm7'])
+  assert.deepEqual(lessons[0].pool, ['major', 'minor', 'dim', 'aug'])
+  assert.deepEqual(lessons[1].pool, ['maj7', '7', 'm7'])
   assert.deepEqual(new Set(lessons.flatMap(l => l.pool)), new Set(qualities))
   assert.deepEqual(new Set(Object.keys(expected)), new Set(qualities))
   assert.equal(new Set(qualities.map(q => labels[q])).size, qualities.length)
