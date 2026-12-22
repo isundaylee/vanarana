@@ -108,13 +108,15 @@ export default function DominantColors() {
           {lesson === -1 && <option value={-1} disabled>Custom colors</option>}
           {lessons.map((l, i) => <option key={l.name} value={i}>{i + 1}. {l.name}</option>)}
         </select></label>
-        <label>Context<select value={settings.context} onChange={e => update({ context: e.target.value as Settings['context'] })}>
-          {Object.entries(contexts).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-        </select></label>
-        {instrumentSelect}
       </div>
       <details className="dc-options">
-        <summary>Colors & playback</summary>
+        <summary>Configuration</summary>
+        <div className="dc-fields">
+          <label>Context<select value={settings.context} onChange={e => update({ context: e.target.value as Settings['context'] })}>
+            {Object.entries(contexts).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+          </select></label>
+          {instrumentSelect}
+        </div>
         <h3>Available colors</h3>
         <div className="mistake-groups">
           <button aria-pressed={settings.plain} disabled={settings.pool.length === 1} onClick={() => update({ plain: !settings.plain })}>Plain 7</button>
