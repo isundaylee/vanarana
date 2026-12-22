@@ -32,6 +32,12 @@
         "title": "Bass & Inversions",
         "href": "#quizzes/ear-training/bass-inversions",
         "detail": "Find the lowest note and hear its role in the key or chord."
+      },
+      {
+        "id": "voice-separation",
+        "title": "Voice Separation",
+        "href": "#quizzes/ear-training/voice-separation",
+        "detail": "Pick out neighboring notes and track one voice moving inside a chord."
       }
     ]
   }

@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import * as voices from './voices'
+import { voicePitch, voicePrompt } from './voicePractice'
 import * as bass from './bass'
 import * as quality from './chordQuality'
-import { bassPrompt, buildTrack, compare, grade, hint, keepBass, label, options, playPrompt, round, withLevel, type Prompt, type Row, type Settings } from './harmony'
+import { bassPrompt, buildTrack, compare, grade, hint, isVoice, keepBass, label, options, playPrompt, round, withLevel, type Prompt, type Row, type Settings } from './harmony'
 import HarmonyPrompt, { Breakdown } from './HarmonyPrompt'
 import ListeningMix from './ListeningMix'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
@@ -16,14 +18,18 @@ export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']
   const [generation, setGeneration] = useState(0)
   const [settings, setSettings] = useState<Settings>(initial ?? (quizId === 'chord-quality'
     ? { instrument, pool: quality.lessons[0].pool, randomRoot: false, inversions: false, vary: false }
+    : quizId === 'voice-separation' ? { instrument, stage: 'wide', balance: 0, randomKey: false }
     : { instrument, ...bass.lessons[0].settings }))
   const qualityQuiz = 'pool' in settings
-  const title = qualityQuiz ? 'Chord Quality' : 'Bass & Inversions'
-  const lessons = qualityQuiz ? quality.lessons : bass.lessons
+  const separation = 'balance' in settings
+  const title = qualityQuiz ? 'Chord Quality' : separation ? 'Voice Separation' : 'Bass & Inversions'
+  const lessons = qualityQuiz ? quality.lessons : separation
+    ? voices.stages.map((stage, i) => ({ name: (i + 1) + ' · ' + voices.titles[stage] })) : bass.lessons
   const lesson = qualityQuiz ? quality.lessons.findIndex(l => l.pool.join() === settings.pool.join())
-    : bass.lessonIndex(settings)
+    : separation ? voices.stages.indexOf(settings.stage) : bass.lessonIndex(settings)
   function selectLesson(i: number) {
     if (qualityQuiz) setSettings({ ...settings, pool: quality.lessons[i].pool })
+    else if (separation) setSettings({ ...settings, stage: voices.stages[i] })
     else {
       const { task, stage, sevenths } = bass.lessons[i].settings
       setSettings({ ...settings, task, stage, sevenths, vary: stage === 'solo' ? false : settings.vary,
@@ -36,7 +42,14 @@ export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']
         {lesson < 0 && <option value={-1} disabled>Custom</option>}
         {lessons.map((l, i) => <option value={i} key={l.name}>{l.name}</option>)}
       </select></label>
-      {!qualityQuiz && settings.stage !== 'solo' && <label className="bass-level">
+      {separation && <label className="bass-level">
+        Voice balance <strong>{settings.balance ? (settings.balance > 0 ? '+' : '') + settings.balance + ' dB' : 'Equal'}</strong>
+        <input type="range" aria-label="Voice balance" min="-12" max="12" value={settings.balance}
+          aria-valuetext={settings.balance + ' dB'}
+          onInput={e => setSettings({ ...settings, balance: Number(e.currentTarget.value) })} />
+        <span>Move right to bring out the {settings.stage === 'change' ? 'moving' : 'requested'} voice or left to make it quieter. Center for equal levels.</span>
+      </label>}
+      {'task' in settings && settings.stage !== 'solo' && <label className="bass-level">
         Bass boost <strong>{settings.boost ? '+' + settings.boost + ' dB' : 'Off'}</strong>
         <input type="range" aria-label="Bass boost" min="0" max="12" step="1" value={settings.boost ?? 0}
           aria-valuetext={(settings.boost ?? 0) + ' dB'}
@@ -52,7 +65,7 @@ export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']
           <label><input type="checkbox" checked={settings.randomRoot} onChange={() => setSettings({ ...settings, randomRoot: !settings.randomRoot })} />Random roots</label>
           <label><input type="checkbox" checked={settings.inversions} onChange={() => setSettings({ ...settings, inversions: !settings.inversions })} />Include inversions</label>
         </> : <label><input type="checkbox" checked={settings.randomKey} onChange={() => setSettings({ ...settings, randomKey: !settings.randomKey })} />Random major keys</label>}
-        {(qualityQuiz || settings.stage !== 'solo') && <label><input type="checkbox" checked={settings.vary} onChange={() => setSettings({ ...settings, vary: !settings.vary })} />Vary voicings</label>}
+        {!separation && (qualityQuiz || settings.stage !== 'solo') && <label><input type="checkbox" checked={settings.vary} onChange={() => setSettings({ ...settings, vary: !settings.vary })} />Vary voicings</label>}
       </div>
       {qualityQuiz && <>
         <p>Choose two to eight qualities.</p>
@@ -76,10 +89,11 @@ export default function HarmonyQuiz({ quizId, initial }: { quizId: Row['quizId']
     controls={<ModePicker mode={mode} onChange={setMode} />} setup={setup}>
     {mode === 'Listen' && <ListeningMix title={title} settings={settings} build={buildTrack} instrument={instrument}
       label={hint} answer={cue => label(settings, cue.expected)}>
-      {qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? bass.directions(settings) :
+      {separation ? (settings.stage === 'change' ? 'Identify the moving voice.' : 'Listen for the spoken voice cue, then sing its scale degree.')
+        : qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? bass.directions(settings) :
         'Hear the root, then name the chord tone in the bass.'} Hear the answer after three seconds, then the replay.
     </ListeningMix>}
-    <Session key={JSON.stringify([{ ...settings, boost: undefined }, instrument, generation])} mode={mode} settings={{ ...settings, instrument }} />
+    <Session key={JSON.stringify([{ ...settings, boost: undefined, balance: undefined }, instrument, generation])} mode={mode} settings={{ ...settings, instrument }} />
   </QuizPage>
 }
 
@@ -92,13 +106,14 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
     },
   })
   const { index, heard, guess, target } = session
-  const boost = 'task' in settings ? settings.boost : undefined
+  const boost = 'task' in settings ? settings.boost : 'balance' in settings ? settings.balance : undefined
   const heardBoost = useRef<number | undefined>(undefined)
   const [fixedBass, setFixedBass] = useState(false)
   const [demo, setDemo] = useState(() => {
     const example = round(settings)[0]
     if ('pool' in settings) return compare(example, settings.pool[0])
     const key = 'key' in example.question ? example.question.key : 0
+    if ('balance' in settings) return voicePrompt(settings, voices.makeQuestion(settings, key, 0, settings.stage === 'major' ? '1' : undefined))
     return bassPrompt(settings, bass.makeQuestion(settings, 0, key, 0, 0))
   })
   const practice = useRef<HTMLDivElement>(null)
@@ -126,17 +141,29 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
 
   if (mode === 'Listen') return null
   if (mode === 'Explore') return <>
-    <h2>{'pool' in settings ? 'Compare chord qualities' : settings.task === 'degree' ? 'Follow the bass in the key' : fixedBass ? 'One bass note, different chords' : 'Move the bass under one chord'}</h2>
-    <p>{'pool' in settings ? 'Choose a quality and listen for which notes change over the same root.' :
-      settings.task === 'degree' ? bass.directions(settings) :
-        fixedBass ? 'Keep singing the same bass note while you change its role in the chord.' :
-          'Choose a chord tone to put it on the bottom. The chord keeps the same notes.'}</p>
-    {'task' in settings && settings.task === 'inversion' && <div className="dc-checks">
-      <label><input type="checkbox" checked={fixedBass} onChange={() => setFixedBass(!fixedBass)} />Keep the bass note fixed</label>
-    </div>}
-    <div className="mistake-groups">{options(settings).map(choice =>
-      <button key={choice} disabled={audio.loading} aria-pressed={demo.expected === choice}
-        onClick={() => demonstrate(fixedBass ? keepBass(demo, choice) : compare(demo, choice))}>{label(settings, choice)}</button>)}</div>
+    {'balance' in settings && isVoice(demo) ? <>
+      <h2>{voices.titles[settings.stage]}</h2>
+      <p>{settings.stage === 'change' ? 'Follow one voice at a time between the two chords.' :
+        'Sing one note while the others sound. Tap the notes below the keyboard to check each voice separately.'}</p>
+      {demo.question.phrase[1].length === 2 && <div className="mistake-groups">
+        {['Lower', 'Upper'].map((name, voice) =>
+          <button key={name} disabled={audio.loading} aria-pressed={demo.question.voice === voice}
+            onClick={() => demonstrate({ ...demo, question: { ...demo.question, voice },
+              expected: voicePitch(demo, demo.question.phrase[1][voice]).degree })}>Focus on {name.toLowerCase()}</button>)}
+      </div>}
+    </> : !('balance' in settings) && <>
+      <h2>{'pool' in settings ? 'Compare chord qualities' : settings.task === 'degree' ? 'Follow the bass in the key' : fixedBass ? 'One bass note, different chords' : 'Move the bass under one chord'}</h2>
+      <p>{'pool' in settings ? 'Choose a quality and listen for which notes change over the same root.' :
+        settings.task === 'degree' ? bass.directions(settings) :
+          fixedBass ? 'Keep singing the same bass note while you change its role in the chord.' :
+            'Choose a chord tone to put it on the bottom. The chord keeps the same notes.'}</p>
+      {'task' in settings && settings.task === 'inversion' && <div className="dc-checks">
+        <label><input type="checkbox" checked={fixedBass} onChange={() => setFixedBass(!fixedBass)} />Keep the bass note fixed</label>
+      </div>}
+      <div className="mistake-groups">{options(settings).map(choice =>
+        <button key={choice} disabled={audio.loading} aria-pressed={demo.expected === choice}
+          onClick={() => demonstrate(fixedBass ? keepBass(demo, choice) : compare(demo, choice))}>{label(settings, choice)}</button>)}</div>
+    </>}
     <div className="ear-player ear-player-row">
       <button className="ear-play" disabled={audio.loading} aria-keyshortcuts="Space" onClick={() => play(demo)}>Play</button>
       <span>{hint(demo)}</span>

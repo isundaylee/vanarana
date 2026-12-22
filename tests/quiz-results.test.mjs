@@ -166,7 +166,7 @@ test('practice URLs preserve quiz settings without embedding recorded questions'
   assert.equal(readPractice('my-mistakes', 'practice=Piano&leadIn=-1'), undefined)
 })
 
-test('quality and bass settings round-trip through links, variation, grading and persistent history', async t => {
+test('harmony settings round-trip through links, variation, grading and persistent history', async t => {
   const { readPractice, practiceQuery } = await import('../src/ear-training/practiceLinks.ts')
   const { round, compare, grade, options, pianoNote, keepBass } = await import('../src/ear-training/harmony.ts')
   const directory = mkdtempSync(join(tmpdir(), 'harmony-'))
@@ -180,16 +180,24 @@ test('quality and bass settings round-trip through links, variation, grading and
   for (const invalid of ['degree&boost=13', 'degree&stage=unknown', 'inversion&stage=line', 'degree&stage=pair&sevenths=1']) {
     assert.equal(readPractice('bass-inversions', '?practice=' + invalid), undefined)
   }
+  for (const invalid of ['unknown', 'major&balance=13', 'change&balance=-13']) {
+    assert.equal(readPractice('voice-separation', '?practice=' + invalid), undefined)
+  }
   const configs = [
     ['chord-quality', '?practice=maj7,m7b5,m6,mMaj9&randomRoot=1&inversions=1'],
     ['bass-inversions', '?practice=degree&sevenths=1&randomKey=1'],
     ['bass-inversions', '?practice=degree&stage=pair&boost=6'],
     ['bass-inversions', '?practice=degree&stage=line&boost=12'],
     ['bass-inversions', '?practice=degree&stage=octave'],
+    ['voice-separation', '?practice=wide'],
+    ['voice-separation', '?practice=major&balance=6'],
+    ['voice-separation', '?practice=minor&balance=-6'],
+    ['voice-separation', '?practice=embedded&randomKey=1'],
+    ['voice-separation', '?practice=change&balance=3'],
     ['bass-inversions', '?practice=inversion'],
   ]
   for (const [index, [quizId, query]] of configs.entries()) {
-    const setup = readPractice(quizId, query + '&vary=1&instrument=Strings')
+    const setup = readPractice(quizId, query + (quizId === 'voice-separation' ? '' : '&vary=1') + '&instrument=Strings')
     const prompt = round(setup.settings)[0]
     for (const choice of options(setup.settings)) {
       if (setup.settings.task === 'inversion') {
@@ -202,7 +210,7 @@ test('quality and bass settings round-trip through links, variation, grading and
       assert.equal(grade(altered, choice).score, 1)
       assert.equal(grade(prompt, choice).score, Number(choice === prompt.expected))
     }
-    const id = (index + 1).toString().repeat(32)
+    const id = (index + 1).toString(16).repeat(32)
     const result = { ...answer, id, sessionId: id, ...grade(prompt, prompt.expected), correct: true }
     assert.deepEqual(readPractice(quizId, practiceQuery(result)), setup)
     assert.equal((await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result) })).status, 201)

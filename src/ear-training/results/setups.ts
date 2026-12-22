@@ -1,3 +1,4 @@
+import { titles } from '../voices'
 import * as bass from '../bass'
 import { labels } from '../chordQuality'
 import { KEYS } from '../../transcription/model'
@@ -23,6 +24,15 @@ export function describeSetup(result: QuizResult) {
       key: JSON.stringify([result.quizId, mode, group, focus, ...timing]),
       title: group + (focus ? ' · ' + focus : ''),
       detail: timing.length ? `${mode} · ${padding.leadIn}s before · ${padding.release}s after` : mode,
+    }
+  }
+  if (result.quizId === 'voice-separation') {
+    const { stage, randomKey, balance, instrument } = result.data.settings
+    return {
+      key: JSON.stringify([result.quizId, stage, randomKey, balance, instrument]),
+      title: titles[stage],
+      detail: [instrument, randomKey ? 'Random keys' : 'C major',
+        balance ? (balance > 0 ? '+' : '') + balance + ' dB target' : 'Equal levels'].join(' · '),
     }
   }
   if (result.quizId === 'chord-quality') {

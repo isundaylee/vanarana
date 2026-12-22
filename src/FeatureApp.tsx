@@ -67,7 +67,7 @@ export default function FeatureApp() {
       {(feature === 'my-mistakes' || feature === 'bass-seven') &&
         <MistakeQuiz initial={practice?.quizId === 'my-mistakes' ? practice.settings : undefined}
           key={feature + query} bassSeven={feature === 'bass-seven'} />}
-      {(feature === 'chord-quality' || feature === 'bass-inversions') &&
+      {(feature === 'chord-quality' || feature === 'bass-inversions' || feature === 'voice-separation') &&
         <HarmonyQuiz key={feature + query} quizId={feature} initial={practice?.quizId === feature ? practice.settings : undefined} />}
       {feature === 'chord-progressions' && <ChordProgressions key={query} initial={practice?.quizId === 'chord-progressions' ? practice.settings : undefined} />}
       {feature === 'dominant-colors' && <DominantColors key={query} initial={practice?.quizId === 'dominant-colors' ? practice.settings : undefined} />}

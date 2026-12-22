@@ -7,8 +7,9 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import FeatureApp from '../src/FeatureApp.tsx'
 
-function checkVoicing(pitches) {
-  const keys = [...document.querySelectorAll('.answer-piano .piano-key.pressed')]
+function checkVoicing(pitches, index = -1) {
+  const piano = [...document.querySelectorAll('.answer-piano')].at(index)
+  const keys = [...piano.querySelectorAll('.piano-key.pressed')]
   assert.deepEqual(keys.map(key => Number(key.dataset.pitch)).sort((a, b) => a - b), [...new Set(pitches)].sort((a, b) => a - b))
 }
 
@@ -48,7 +49,7 @@ test('feature navigation and quiz DOM interactions preserve the chords feature',
     assert.equal(audioMock.contexts.length, 0)
     assert.deepEqual([...document.querySelectorAll('.quiz-card')].map(a => a.hash),
       ['#quizzes/ear-training/my-mistakes', '#quizzes/ear-training/dominant-colors', '#quizzes/ear-training/chord-progressions',
-        '#quizzes/ear-training/chord-quality', '#quizzes/ear-training/bass-inversions'])
+        '#quizzes/ear-training/chord-quality', '#quizzes/ear-training/bass-inversions', '#quizzes/ear-training/voice-separation'])
     assert.equal(document.querySelector('.feature-nav a[aria-current]').textContent, 'Quizzes')
     await navigate('#quizzes/ear-training/picardy-thirds')
     assert.ok(document.querySelector('.quiz-hub'))
@@ -606,12 +607,26 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
     await act(async () => root.render(React.createElement(FeatureApp)))
     for (const [path, choices, size] of [
       ['chord-quality?practice=maj7,7,m7&randomRoot=1&inversions=1', 3, 1],
+      ['voice-separation?practice=major&balance=6', 7, 2],
+      ['voice-separation?practice=minor', 4, 2],
+      ['voice-separation?practice=embedded', 7, 2],
+      ['voice-separation?practice=change', 4, 2],
       ['bass-inversions?practice=inversion&sevenths=1', 4, 1],
       ['bass-inversions?practice=degree&stage=solo', 7, 2],
       ['bass-inversions?practice=degree&stage=line&boost=3', 7, 4],
       ['bass-inversions?practice=degree&randomKey=1', 7, 2],
     ]) {
       await changePage(() => { window.location.hash = '#quizzes/ear-training/' + path })
+      if (path.startsWith('voice-separation?practice=major')) {
+        await press('e')
+        const example = find('.answer-piano').textContent
+        const focus = () => find('.answer-piano .answer-color').textContent
+        const lower = focus()
+        await act(async () => [...document.querySelectorAll('button')].find(b => b.textContent === 'Focus on upper').click())
+        assert.equal(find('.answer-piano').textContent, example)
+        assert.notEqual(focus(), lower)
+        await press('p')
+      }
       assert.equal(document.querySelectorAll('.ear-answer').length, choices)
       assert.ok(find('.ear-answer').disabled)
       assert.equal(find('.answer-piano'), null)
@@ -637,6 +652,7 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
           assert.equal(row.data.settings.boost, 9)
           assert.equal(find('.dc-actions button').textContent, 'Bass line only')
         }
+        if (path.includes('practice=change')) checkVoicing(row.data.question.phrase[0], 0)
         checkVoicing(row.data.question.phrase.at(-1))
         await press(String(choices))
         assert.equal(posts().length, before + i + 1)

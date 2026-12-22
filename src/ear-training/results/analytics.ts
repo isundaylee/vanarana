@@ -1,3 +1,4 @@
+import { voiceLabel } from '../voicePractice'
 import { labels as qualityNames } from '../chordQuality'
 import { labels as bassNames } from '../bass'
 import { chordLabel, degreeName } from '../../transcription/model'
@@ -6,6 +7,7 @@ import { shuffled } from '../shuffle'
 import type { Answer, QuizResult } from './schema'
 
 export function labels(r: Answer) {
+  if (r.quizId === 'voice-separation') return [r.data.expected, r.data.response].map(c => voiceLabel(r.data.settings, c))
   if (r.quizId === 'chord-quality') return [qualityNames[r.data.expected], qualityNames[r.data.response]]
   if (r.quizId === 'bass-inversions') return [bassNames[r.data.expected], bassNames[r.data.response]]
   if (r.quizId === 'dominant-colors') {

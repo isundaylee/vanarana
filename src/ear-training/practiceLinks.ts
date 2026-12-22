@@ -1,6 +1,6 @@
 import { cadences, destinations } from './dominantVoicings'
 import { defaultContext } from './mistakes'
-import { bassSettings, qualitySettings, colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema'
+import { voiceSettings, bassSettings, qualitySettings, colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema'
 
 /** Hash query parameters are local to a quiz and don't affect other routes. */
 export function practiceQuery(result: QuizResult) {
@@ -12,6 +12,12 @@ export function practiceQuery(result: QuizResult) {
     if (focus) params.set('focus', focus)
     params.set('leadIn', String(padding.leadIn))
     params.set('release', String(padding.release))
+  } else if (result.quizId === 'voice-separation') {
+    const { stage, balance, randomKey, instrument } = result.data.settings
+    params.set('practice', stage)
+    if (balance) params.set('balance', String(balance))
+    if (randomKey) params.set('randomKey', '1')
+    params.set('instrument', instrument)
   } else {
     const { instrument, vary } = result.data.settings
     if (result.quizId === 'dominant-colors') {
@@ -69,6 +75,13 @@ export function readPractice(quizId: string, query: string) {
   if (new Set(choices).size !== choices.length) return
   const flag = (value = '0') => value === '1' ? true : value === '0' ? false : value
   const { instrument = 'Piano', vary, ...rest } = options
+  if (quizId === 'voice-separation') {
+    const { randomKey, balance = '0', ...other } = rest
+    if (vary !== undefined || !/^-?(?:[0-9]|1[0-2])$/.test(balance)) return
+    const parsed = voiceSettings.strict().safeParse({ ...other, instrument, stage: practice,
+      randomKey: flag(randomKey), balance: Number(balance) })
+    if (parsed.success) return { quizId, settings: parsed.data } as const
+  }
   if (quizId === 'chord-quality') {
     const { randomRoot, inversions, ...other } = rest
     const parsed = qualitySettings.strict().safeParse({ ...other, instrument, pool: choices,

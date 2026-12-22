@@ -28,7 +28,7 @@ function changeKey(key: number) {
 // Keep recordings at their original pitch and time. Generated variations use
 // a fresh key while preserving the musical distinction from the missed prompt.
 function vary(r: QuizResult, swap = false): QuizResult {
-  if (r.quizId === 'chord-quality' || r.quizId === 'bass-inversions') {
+  if (r.quizId === 'chord-quality' || r.quizId === 'bass-inversions' || r.quizId === 'voice-separation') {
     const prompt = compare(r.data, swap ? r.data.response : r.data.expected, changeKey(0))
     const settings = 'pool' in prompt.settings ? { ...prompt.settings, randomRoot: true } : { ...prompt.settings, randomKey: true }
     return { ...r, data: { ...r.data, ...prompt, settings } } as HarmonyRow
@@ -195,7 +195,7 @@ export default function Review({ rows, mode, close }: ReviewPlan & { close: () =
       <ProgressBar index={index} total={round.length} completed={scores.length} score={correct + ' correct'} />
       <div className="quiz-caption">{quizCategories.flatMap(c => c.quizzes).find(q => q.id === row.quizId)?.title}</div>
       {row.quizId === 'my-mistakes' ? <Passage key={index} row={row} {...controls} />
-        : row.quizId === 'chord-quality' || row.quizId === 'bass-inversions' ? <HarmonyReview key={index} row={row} {...controls} />
+        : row.quizId === 'chord-quality' || row.quizId === 'bass-inversions' || row.quizId === 'voice-separation' ? <HarmonyReview key={index} row={row} {...controls} />
         : <ListeningQuestion key={index} row={row} {...controls} />}
     </>}
   </QuizPage>

@@ -73,3 +73,38 @@ test('voice comparisons can realize every available answer and retain compatible
     }
   }
 })
+
+test('voice balance affects only the requested voice relative to the others and leaves tonic unchanged', async () => {
+  const { phraseTiming } = await import('../src/transcription/player.ts')
+  const { isolate, voiceBoost } = await import('../src/ear-training/voicePractice.ts')
+  for (const stage of stages) {
+    for (const balance of [-6, 0, 6]) {
+      const settings = { stage, balance, randomKey: true }
+      for (const question of questions(settings)) {
+        const { voice, phrase, answer } = question
+        const p = { settings, question, expected: answer }
+        const chords = stage === 'change' ? phrase : phrase.slice(1)
+        assert.deepEqual(isolate(p, answer), chords.map(notes => [notes[voice]]))
+        phraseTiming(phrase, [], false, voiceBoost(p)).forEach(({ levels }, i) => {
+          if (!balance || (!i && stage !== 'change')) return assert.equal(levels, undefined)
+          assert.ok(Math.abs(levels[voice] / levels[(voice + 1) % levels.length] - 10 ** (balance / 20)) < 1e-9)
+          assert.ok(Math.abs(levels.reduce((a, b) => a + b) - levels.length) < 1e-9)
+        })
+      }
+    }
+  }
+})
+
+test('voice listening mix gives a target cue before the tonic and the degree after the pause', async t => {
+  const { readFileSync } = await import('node:fs')
+  const { buildTrack } = await import('../src/ear-training/harmony.ts')
+  const read = path => readFileSync(new URL('../public' + path, import.meta.url))
+  t.mock.method(globalThis, 'fetch', async path => new Response(read(path)))
+  const { audio, cues } = await buildTrack({ stage: 'major', balance: 6, randomKey: false, instrument: 'Piano' }, new AbortController().signal, 'Piano')
+  const first = cues[0]
+  for (const [seconds, name] of [[0, first.question.voice ? 'upper' : 'lower'], [first.reveal, 'degree' + first.expected]]) {
+    const word = read('/audio/harmony/' + name + '.wav').subarray(44)
+    const start = 44 + Math.round(seconds * 44100)
+    assert.deepEqual(Buffer.from(await audio.slice(start, start + word.length).arrayBuffer()), word)
+  }
+})

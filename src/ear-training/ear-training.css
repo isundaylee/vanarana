@@ -74,6 +74,7 @@
 .mistake-groups[aria-label="Listening skill"] button { display: flex; justify-content: space-between; align-items: center; }
 .mistake-groups button[aria-pressed=true], .ear-answer[aria-pressed=true] { background: var(--green-soft); color: var(--green); border-color: var(--green); font-weight: 600; }
 :is(.mistake-groups, .dc-actions, .quiz-history) button:hover:not(:disabled), .ear-answer:hover:not(:disabled) { border-color: var(--green); }
+.voice-actions { margin-top: 10px; }
 .dc-actions button { font-size: 13px; }
 .chord-color { color: var(--green); }
 .ear-training .dc-progression { font-size: 17px; color: var(--ink); margin: 12px 0; line-height: 1.8; }

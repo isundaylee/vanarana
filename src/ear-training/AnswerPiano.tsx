@@ -4,12 +4,13 @@ import { tones, type Color } from './dominantVoicings'
 
 type Props = {
   pitches: number[]
+  highlight?: number
   label?: string
   spell?: (pitch: number) => { name: string; degree: string }
   dominant?: { root: number; answer: Color[] }
 }
 
-export default function AnswerPiano({ pitches, label = 'Target voicing', dominant, spell }: Props) {
+export default function AnswerPiano({ pitches, label = 'Target voicing', dominant, spell, highlight }: Props) {
   const notes = [...new Set(pitches)].sort((a, b) => a - b).map(pitch => {
     const step = dominant && (pitch - dominant.root + 12) % 12
     const color = dominant?.answer.find(c => tones[c].step === step)
@@ -20,13 +21,13 @@ export default function AnswerPiano({ pitches, label = 'Target voicing', dominan
       : KEYS[pitch % 12])
     // A written C-flat belongs to the octave above its sounding B, and vice versa for B-sharp.
     const octave = Math.floor(pitch / 12) - 1 + (name.startsWith('Cb') ? 1 : name.startsWith('B#') ? -1 : 0)
-    return { pitch, degree, row: color ? 0 : 1, color, name: name.replaceAll('b', '♭').replaceAll('#', '♯') + octave }
+    return { pitch, degree, row: color || pitch === highlight ? 0 : 1, color, name: name.replaceAll('b', '♭').replaceAll('#', '♯') + octave }
   })
   if (!notes.length) return null
   return <figure className="answer-piano">
     <figcaption>
       <strong>{label}</strong>
-      {notes.map(note => <span key={note.pitch} className={note.color ? 'answer-color' : undefined}>
+      {notes.map(note => <span key={note.pitch} className={note.color || note.pitch === highlight ? 'answer-color' : undefined}>
         {note.name}{note.color && ' (' + note.color + ')'}
       </span>)}
     </figcaption>

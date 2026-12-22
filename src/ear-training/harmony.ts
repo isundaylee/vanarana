@@ -1,3 +1,5 @@
+import * as voices from './voices'
+import { gradeVoice, varyVoice, voiceBoost, voiceCue, voiceExplanation, voiceHint, voiceLabel, voicePitch, voicePrompt, type VoicePrompt } from './voicePractice'
 import { substitution } from './results/answers'
 import { KEYS, noteName } from '../transcription/model'
 import { phraseTiming, type ChordPlayer } from '../transcription/player'
@@ -8,15 +10,19 @@ import { renderTrack } from './listeningTrack'
 import type { SavedSettings } from './results/setups'
 import type { Answer, QuizResult } from './results/schema'
 
-export type Settings = SavedSettings<'chord-quality'> | SavedSettings<'bass-inversions'>
-export type Row = Extract<QuizResult, { quizId: 'chord-quality' | 'bass-inversions' }>
+export type Settings = SavedSettings<'chord-quality'> | SavedSettings<'bass-inversions'> | SavedSettings<'voice-separation'>
+export type Row = Extract<QuizResult, { quizId: 'chord-quality' | 'bass-inversions' | 'voice-separation' }>
 type QuestionFor<Id extends Row['quizId']> = Pick<Extract<Row, { quizId: Id }>['data'], 'settings' | 'question' | 'expected'>
 type BassPrompt = QuestionFor<'bass-inversions'>
 type QualityPrompt = QuestionFor<'chord-quality'>
-export type Prompt = QualityPrompt | BassPrompt
+export type Prompt = QualityPrompt | BassPrompt | VoicePrompt
+
+export function isVoice(p: Prompt): p is VoicePrompt {
+  return 'voice' in p.question
+}
 
 function isBass(p: Prompt): p is BassPrompt {
-  return 'key' in p.question
+  return 'key' in p.question && !isVoice(p)
 }
 
 export function bassPrompt(settings: SavedSettings<'bass-inversions'>, q: bass.Question, leadIn?: number[][]): BassPrompt {
@@ -27,21 +33,25 @@ export function bassPrompt(settings: SavedSettings<'bass-inversions'>, q: bass.Q
 }
 
 export function round(settings: Settings): Prompt[] {
+  if ('balance' in settings) return voices.questions(settings).map(q => voicePrompt(settings, q))
   if ('pool' in settings) return quality.questions(settings).map(({ pitches, answer, ...question }) =>
     ({ settings, expected: answer, question: { ...question, phrase: [pitches] } }))
   return bass.questions(settings).map(q => bassPrompt(settings, q))
 }
 
 export function options(s: Settings) {
+  if ('balance' in s) return voices.choices(s)
   return 'pool' in s ? s.pool : bass.choices(s)
 }
 
 export function label(s: Settings, choice: string) {
+  if ('balance' in s) return voiceLabel(s, choice)
   return 'pool' in s ? quality.labels[choice as quality.Quality] : bass.labels[choice]
 }
 
 // Change just the quality, bass role or scale degree for side-by-side comparisons.
 export function compare(prompt: Prompt, choice: string, transpose = 0): Prompt {
+  if (isVoice(prompt)) return varyVoice(prompt, choice, transpose)
   if (!isBass(prompt)) {
     const { question: q, settings } = prompt
     const expected = choice as quality.Quality
@@ -67,6 +77,7 @@ export function keepBass(prompt: Prompt, choice: string): Prompt {
 }
 
 export function grade(prompt: Prompt, response: string): Answer {
+  if (isVoice(prompt)) return gradeVoice(prompt, response)
   const score = Number(prompt.expected === response)
   const name = label(prompt.settings, prompt.expected)
   if (isBass(prompt)) {
@@ -84,7 +95,9 @@ export function chordName(q: BassPrompt['question']) {
   return noteName((q.root - q.key + 12) % 12, q.key) + suffix
 }
 
-export function hint({ settings, question: q }: Prompt) {
+export function hint(prompt: Prompt) {
+  if (isVoice(prompt)) return voiceHint(prompt)
+  const { settings, question: q } = prompt
   if ('key' in q && 'task' in settings) return settings.task === 'degree' ? KEYS[q.key] + ' major' : 'Chord · ' + chordName(q)
   return 'Root · ' + KEYS[q.root]
 }
@@ -97,6 +110,7 @@ function intervalName(tone: number, chord: quality.Quality) {
 }
 
 export function pianoNote(prompt: Prompt, pitch: number) {
+  if (isVoice(prompt)) return voicePitch(prompt, pitch)
   const { root } = prompt.question
   if (isBass(prompt) && prompt.settings.task === 'degree') {
     const step = (pitch - prompt.question.key + 12) % 12
@@ -119,6 +133,7 @@ export function upperVoice(prompt: Prompt, guess: string) {
 }
 
 export function analysis(prompt: Prompt) {
+  if (isVoice(prompt)) return voiceExplanation(prompt)
   if (isBass(prompt)) {
     const q = prompt.question
     const step = (q.phrase.at(-1)![0] - q.key + 12) % 12
@@ -147,22 +162,27 @@ function bassBoost(s: Settings, rootCue = false) {
 }
 
 export function playPrompt(player: ChordPlayer, prompt: Prompt) {
-  return player.playPhrase(prompt.question.phrase, [], false, bassBoost(prompt.settings))
+  return player.playPhrase(prompt.question.phrase, [], false, isVoice(prompt) ? voiceBoost(prompt) : bassBoost(prompt.settings))
 }
 
 export function withLevel(prompt: Prompt, boost?: number): Prompt {
+  if (isVoice(prompt)) return { ...prompt, settings: { ...prompt.settings, balance: boost ?? 0 } }
   if (!isBass(prompt)) return prompt
   return { ...prompt, settings: { ...prompt.settings, boost } }
 }
 
 export function buildTrack(s: Settings, signal: AbortSignal, instrument: Instrument) {
   const items = Array.from({ length: 8 }, () => round(s)).flat().map(cue => {
+    if (isVoice(cue)) {
+      const prompt = phraseTiming(cue.question.phrase, [], false, voiceBoost(cue))
+      return { cue, prompt, ...voiceCue(cue), replay: prompt }
+    }
     // A screen-off listener needs a root reference for ambiguous inversions.
     const { root, phrase } = cue.question
-    const giveRoot = 'task' in s ? s.task === 'inversion' : s.inversions
+    const giveRoot = 'task' in s ? s.task === 'inversion' : 'inversions' in s && s.inversions
     const prompt = phraseTiming(giveRoot ? [[48 + root], ...phrase] : phrase, [], false, bassBoost(s, giveRoot))
     const prefix = 'task' in s && s.task === 'degree' ? 'degree' : ''
     return { cue, prompt, words: ['harmony/' + prefix + cue.expected], replay: prompt }
   })
-  return renderTrack(items, signal, instrument)
+  return renderTrack<Prompt>(items, signal, instrument)
 }

@@ -7,6 +7,7 @@ export type ListeningItem<T> = {
   cue: T
   prompt: Phrase
   resolution?: Phrase
+  instruction?: string
   words: string[]
   replay?: Phrase
 }
@@ -51,7 +52,7 @@ export async function renderTrack<T>(items: ListeningItem<T>[], signal: AbortSig
   const { nearest } = sampleBank(instrument)
   const pitches = new Set(items.flatMap(item =>
     [...item.prompt, ...item.resolution ?? [], ...item.replay ?? []].flatMap(chord => chord.notes.map(nearest))))
-  const words = new Set(items.flatMap(q => q.words))
+  const words = new Set(items.flatMap(q => q.instruction ? [q.instruction, ...q.words] : q.words))
   const bank = new Map<Sample, Int16Array<ArrayBuffer>>()
   const voice = new Map<string, Int16Array<ArrayBuffer>>()
   await Promise.all([
@@ -74,6 +75,10 @@ export async function renderTrack<T>(items: ListeningItem<T>[], signal: AbortSig
   }
   for (const item of items) {
     const start = frames / rate
+    if (item.instruction) {
+      append(voice.get(item.instruction)!)
+      append(betweenWords)
+    }
     play(item.prompt)
     append(silence)
     cues.push({ ...item.cue, start, reveal: frames / rate })

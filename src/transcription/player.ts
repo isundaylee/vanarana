@@ -34,24 +34,24 @@ const CLICK_SECONDS = 0.035
 const MELODY_ATTACK_SECONDS = 0.018
 const MELODY_RELEASE_SECONDS = 0.06
 
-export type BassBoost = { db: number; from: number }
+export type VoiceBoost = { db: number; from: number; voice?: number }
 
-// Preserve the total gain budget while changing the bass-to-upper-voice ratio.
-function bassLevels(notes: number[], db: number) {
+// Preserve the total gain budget while changing the relative level of one voice.
+function voiceLevels(notes: number[], { db, voice }: VoiceBoost) {
   const ratio = 10 ** (db / 20)
   const scale = notes.length / (notes.length - 1 + ratio)
-  const lowest = Math.min(...notes)
-  return notes.map(note => scale * (note === lowest ? ratio : 1))
+  const index = voice ?? notes.indexOf(Math.min(...notes))
+  return notes.map((_, i) => scale * (i === index ? ratio : 1))
 }
 
 /** Keep live and rendered phrases on the same timeline. */
-export function phraseTiming(chords: number[][], arpeggiate: number[] = [], fixedPulse = false, boost?: BassBoost) {
+export function phraseTiming(chords: number[][], arpeggiate: number[] = [], fixedPulse = false, boost?: VoiceBoost) {
   return chords.map((notes, index) => {
     const hold = index === chords.length - 1 ? DURATION_SECONDS : 0.9
     // Leave the final note at least 300 ms to ring before the next beat.
     const step = fixedPulse ? Math.min(0.22, (hold - 0.3) / Math.max(1, notes.length - 1)) : 0.22
     const spacing = arpeggiate.includes(index) ? step : 0
-    const levels = boost && index >= boost.from ? bassLevels(notes, boost.db) : undefined
+    const levels = boost && index >= boost.from ? voiceLevels(notes, boost) : undefined
     return { notes, spacing, levels, duration: fixedPulse ? hold : hold + spacing * (notes.length - 1) }
   })
 }
@@ -133,7 +133,7 @@ export class ChordPlayer {
   }
 
   /** Load all pitches together so the gaps between chords stay exact. */
-  async playPhrase(chords: number[][], arpeggiate: number[] = [], fixedPulse = false, boost?: BassBoost): Promise<void> {
+  async playPhrase(chords: number[][], arpeggiate: number[] = [], fixedPulse = false, boost?: VoiceBoost): Promise<void> {
     if (this.disposed) return
     this.stop()
     const needed = new Set(chords.flat().map(this.samples.nearest))
