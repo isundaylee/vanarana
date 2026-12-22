@@ -115,7 +115,7 @@ export function readPractice(quizId: string, query: string) {
     const { predict, key = '0', ...other } = rest
     const parsed = progressionSettings.strict().safeParse({
       approach: 'pair', ...other, instrument, pool: choices, vary: flag(vary),
-      predict: flag(predict ?? '1'), key: key === 'random' ? key : Number(key),
+      predict: flag(predict ?? (other.approach === 'direct' ? '0' : '1')), key: key === 'random' ? key : Number(key),
     })
     if (parsed.success) return { quizId, settings: parsed.data } as const
   }

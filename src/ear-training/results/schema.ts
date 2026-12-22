@@ -66,9 +66,9 @@ export const bassSettings = z.object({
 const bassAnswer = z.enum(['1', '2', '3', '4', '5', '6', '7', 'root', 'third', 'fifth', 'seventh'])
 const harmony = z.object({ root: key, variation: count.max(3), inversion: count.max(4), phrase: phrase.max(2) })
 export const progressionSettings = z.object({
-  instrument, pool: z.array(resolution).min(2), approach: z.enum(['pair', 'dominant', 'mixed']),
+  instrument, pool: z.array(resolution).min(2), approach: z.enum(['direct', 'pair', 'dominant', 'mixed']),
   key: z.union([key, z.literal('random')]), predict: z.boolean(), vary: z.boolean(),
-})
+}).refine(s => s.approach !== 'direct' || !s.predict)
 export const mistakeSettings = z.object({
   mode: z.enum(['Piano', 'Recordings']), group, focus: z.string(),
   padding: z.object({ leadIn: seconds, release: seconds }),
@@ -96,7 +96,11 @@ export const resultSchema = z.discriminatedUnion('quizId', [
   }) }),
   z.object({ ...common, quizId: z.literal('chord-progressions'), data: substitution(resolution).extend({
     settings: progressionSettings,
-    question: z.object({ home: key, pair: z.boolean(), voicing: count.max(3), phrase }),
+    question: z.object({ home: key, pair: z.boolean(), direct: z.boolean().optional(), voicing: count.max(3), phrase }),
+  }).refine(({ settings, question, expected, response }) => {
+    if (settings.approach !== 'direct') return !question.direct
+    return question.direct && !question.pair && question.phrase.length === 2 &&
+      question.phrase.every(chord => chord.length === 3) && settings.pool.includes(expected) && settings.pool.includes(response)
   }) }),
   z.object({ ...common, quizId: z.literal('my-mistakes'), data: substitution(chord).extend({
     settings: mistakeSettings,

@@ -166,6 +166,23 @@ test('practice URLs preserve quiz settings without embedding recorded questions'
   assert.equal(readPractice('my-mistakes', 'practice=Piano&leadIn=-1'), undefined)
 })
 
+test('direct progressions identify two triads and survive setup restarts', async () => {
+  const { practiceQuery, readPractice } = await import('../src/ear-training/practiceLinks.ts')
+  const { resultSchema } = await import('../src/ear-training/results/schema.ts')
+  const { quizId } = answer
+  const query = 'practice=I,IV,V&approach=direct'
+  const setup = readPractice(quizId, query)
+  assert.equal(setup.settings.predict, false)
+  assert.equal(readPractice(quizId, query + '&predict=1'), undefined)
+  const question = { home: 0, pair: false, direct: true, voicing: 0, phrase: [[48,52,55], [48,52,55]] }
+  const row = { ...answer, data: { ...answer.data, settings: setup.settings, question } }
+  assert.deepEqual(resultSchema.parse(row), row)
+  assert.deepEqual(readPractice(quizId, practiceQuery(row)), setup)
+  for (const change of [{ pair: true }, { direct: false }, { phrase: [[48,52,55]] }]) {
+    assert.equal(resultSchema.safeParse({ ...row, data: { ...row.data, question: { ...question, ...change } } }).success, false)
+  }
+})
+
 test('harmony settings round-trip through links, variation, grading and persistent history', async t => {
   const { readPractice, practiceQuery } = await import('../src/ear-training/practiceLinks.ts')
   const { round, compare, grade, options, pianoNote, keepBass } = await import('../src/ear-training/harmony.ts')
