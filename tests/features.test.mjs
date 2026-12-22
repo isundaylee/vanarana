@@ -456,7 +456,15 @@ test('Listen waits one second after the last edit and cancels pending mixes on e
   const wait = ms => act(async () => t.mock.timers.tick(ms))
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
-    await click('.mistake-modes button:last-child')
+    const mode = () => document.querySelector('.mistake-modes [aria-pressed=true]').textContent
+    await press('p', {}, document.querySelector('.dc-fields select'))
+    await press('l', { ctrlKey: true })
+    await press('p', { repeat: true })
+    assert.equal(mode(), 'Explore')
+    await press('p')
+    assert.equal(mode(), 'Practice')
+    await press('l', {}, document.activeElement)
+    assert.equal(mode(), 'Listen')
     assert.equal(builds.size, 1)
     await click('.dc-checks input')
     assert.ok([...builds][0].aborted)
@@ -467,7 +475,8 @@ test('Listen waits one second after the last edit and cancels pending mixes on e
     await wait(1)
     assert.equal(builds.size, 2)
     await click('.dc-checks input')
-    await click('.mistake-modes button:first-child')
+    await press('e', {}, document.activeElement)
+    assert.equal(mode(), 'Explore')
     await wait(1100)
     assert.equal(builds.size, 2)
   } finally {

@@ -56,7 +56,7 @@ A practice link opens a new round with the specified settings. For example, [pla
 
 In practice, a correct answer plays the next question after 750 ms or once the Chord Progressions resolution finishes. Incorrect and partial answers wait for Enter. History review stays manual.
 
-During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question. Press **Enter** again on the results screen to start a full new round.
+Switch modes with **E** for Explore, **P** for Practice and **L** for Listen where available. During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question. Press **Enter** again on the results screen to start a full new round.
 
 After grading, the keyboard shows the target voicing with note names and octaves. Dominant Colors highlights extensions in orange. Chord Progressions shows the arrival chord. For recorded My Mistakes prompts, the keyboard shows the piano comparison.
 

@@ -5,7 +5,8 @@ export type Mode = typeof modes[number]
 
 export function ModePicker({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
   return <div className="mistake-modes" role="group" aria-label="Mode">
-    {modes.map(m => <button key={m} aria-pressed={mode === m} onClick={() => onChange(m)}>{m}</button>)}
+    {modes.map(m => <button key={m} aria-keyshortcuts={m[0]} title={m + ' (' + m[0] + ')'}
+      aria-pressed={mode === m} onClick={() => onChange(m)}>{m}</button>)}
   </div>
 }
 
