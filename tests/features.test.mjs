@@ -713,6 +713,7 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
       const review = posts().at(-1)
       const original = posts().find(r => r.id === review.retryOf)
       assert.deepEqual(review.data.question, original.data.question)
+      assert.equal(find('button[aria-keyshortcuts="Backspace"]'), null)
       checkVoicing(original.data.question.phrase.at(original.data.settings.stage === 'order' ? 0 : -1))
       await act(async () => find('.quiz-breadcrumb button').click())
     }
@@ -796,4 +797,94 @@ test('practice plan promotes the last three distinct setups per track and keeps 
   assert.deepEqual(drills.filter(d => d.recent).map(d => d.href), [-2, -1, -3].map(i => track.drills.at(i).href))
   assert.deepEqual(drills.slice(3), track.drills.slice(0, -3))
   assert.deepEqual(sorted.filter(t => t.id !== track.id), baseline.filter(t => t.id !== track.id))
+})
+
+test('reset answer clears only the current guess and cancels auto-advance across practice tracks', async t => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const chart = { id: 'song', name: 'Example', sourceKey: 0, bars: [
+    { id: 'one', referenceText: '2m7', chords: [{ id: 'entry', root: 5, quality: 'major' }] },
+  ] }
+  const saved = new Map()
+  const audio = installAudioMock(window, { fetch: async (url, init) => {
+    if (url === '/api/transcriptions') return Response.json({ version: 1, charts: [chart] }, { headers: { ETag: '"v1"' } })
+    if (url === '/api/quiz-results/undo') saved.delete(JSON.parse(init.body).undoOf)
+    else if (url === '/api/quiz-results' && init.method === 'POST') {
+      const row = JSON.parse(init.body)
+      saved.set(row.id, row)
+    } else if (url === '/api/quiz-results') return Response.json({ results: [...saved.values()], imports: [] })
+    return new Response(new ArrayBuffer(16))
+  } })
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  const reset = () => find('button[aria-keyshortcuts="Backspace"]')
+  const open = path => changePage(() => { window.location.hash = '#quizzes/ear-training/' + path })
+  const tick = () => act(async () => t.mock.timers.tick(4000))
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    for (const path of [
+      'dominant-colors?practice=7,b13,13', 'chord-quality?practice=m7b5,dim7',
+      'bass-inversions?practice=inversion', 'voice-separation?practice=order',
+      'chord-progressions?practice=ii,iii,vi&approach=dominant&predict=1', 'my-mistakes?practice=Piano',
+    ]) {
+      await open(path)
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      const before = saved.size
+      const initial = find('.ear-meta').textContent
+      await press(' ')
+      await press('1')
+      const first = [...saved.values()].at(-1)
+      assert.equal(first.quizId, path.split('?')[0])
+      const correct = find('.ear-answer.correct').getAttribute('aria-keyshortcuts')
+      assert.match(reset().textContent, /Reset answer/)
+      await act(async () => reset().click())
+      assert.equal(saved.size, before)
+      assert.equal(find('.ear-feedback, .answer-piano, .ear-answer.correct'), null)
+      assert.equal(find('.ear-answer').disabled, false)
+
+      await press(correct === '1' ? '2' : '1')
+      assert.ok(find('.ear-feedback.missed'))
+      await press('Backspace')
+      assert.equal(find('.ear-feedback'), null)
+      assert.equal(saved.size, before)
+      await press(correct)
+      assert.match(find('.ear-meta').textContent, /1 (point|correct)/)
+      await press('Backspace', { ctrlKey: true })
+      await press('Backspace', { repeat: true })
+      const select = find('.quiz-setup select')
+      if (select) await press('Backspace', {}, select)
+      assert.ok(find('.ear-answer.correct'))
+      await press('Backspace', {}, find('.ear-answer'))
+      await tick()
+      assert.equal(reset(), null)
+      assert.equal(find('.ear-meta').textContent, initial)
+      assert.equal(saved.size, before)
+      await press(correct)
+      const replacement = [...saved.values()].at(-1)
+      assert.equal(replacement.sessionId, first.sessionId)
+      assert.equal(replacement.questionIndex, first.questionIndex)
+      assert.deepEqual(replacement.data.question, first.data.question)
+      assert.equal(replacement.correct, true)
+      await tick()
+      await press('Backspace')
+      assert.match(find('.ear-meta').textContent, /Question 2 .*1 (point|correct)/)
+      assert.equal(saved.size, before + 1)
+      t.mock.timers.reset()
+    }
+    await open('dominant-colors?practice=b9,13&combine=1')
+    const before = saved.size
+    await press(' ')
+    await press('1')
+    await press('2')
+    assert.equal(document.querySelectorAll('.ear-answer[aria-pressed=true]').length, 2)
+    await press('Backspace')
+    assert.equal(find('.ear-answer[aria-pressed=true]'), null)
+    assert.equal(find('.ear-primary').disabled, true)
+    assert.equal(saved.size, before)
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
 })
