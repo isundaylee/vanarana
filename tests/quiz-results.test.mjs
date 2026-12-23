@@ -216,8 +216,10 @@ test('progress details group matching answers and queue the original exercise se
     delete globalThis.window
     delete globalThis.document
   })
+  const settings = { ...answer.data.settings, pool: ['ii', 'vi'], approach: 'dominant', key: 0 }
   const results = Array.from({ length: 8 }, (_, questionIndex) => ({
     ...(questionIndex < 2 ? answer : replacement), id: String(questionIndex), questionIndex,
+    data: { ...answer.data, settings, expected: 'ii', response: questionIndex < 2 ? 'vi' : 'ii' },
   }))
   results.push({ ...answer, id: 'retry', sessionId: 'retry', retryOf: answer.id })
   const value = { history: { results, imports: [] } }
@@ -227,13 +229,13 @@ test('progress details group matching answers and queue the original exercise se
   assert.equal(find('.recent-rounds').open, false)
   assert.equal(find('.progress-breakdown'), null)
   await click('.progress-toggle')
-  assert.match(find('.progress-breakdown').textContent, /I → V 2×/)
-  assert.match(find('.progress-breakdown').textContent, /I 6\/8 · 75%/)
+  assert.match(find('.progress-breakdown').textContent, /ii → vi 2×/)
+  assert.match(find('.progress-breakdown').textContent, /ii 6\/8 · 75%/)
   await click('.progress-queue button')
   assert.equal(items.length, 1)
   const [path, query] = items[0].href.split('?')
   assert.equal(path, '#quizzes/ear-training/chord-progressions')
-  assert.deepEqual(readPractice(answer.quizId, query).settings, answer.data.settings)
+  assert.deepEqual(readPractice(answer.quizId, query).settings, settings)
   assert.match(find('.progress-queue').textContent, /1 queued/)
   await click('.progress-toggle')
   assert.equal(find('.progress-breakdown'), null)

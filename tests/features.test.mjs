@@ -694,7 +694,7 @@ test('practice plan groups valid links and returns from each track without start
 
     const seen = new Set()
     for (const track of practiceTracks) {
-      assert.equal(track.drills.filter(d => d.recommended).length, 1)
+      assert.equal(track.drills.filter(d => d.primary).length, 1)
       for (const drill of track.drills) {
         const [path, query] = drill.href.split('?')
         assert.equal(path, '#quizzes/ear-training/' + track.id)
@@ -705,7 +705,7 @@ test('practice plan groups valid links and returns from each track without start
         const link = find(`.practice-plan a[href="${drill.href}"]`)
         assert.ok(link, drill.name)
         assert.equal(link.closest('[hidden]'), null)
-        assert.equal(link.textContent.includes('Recommended'), drill.recommended)
+        assert.equal(link.textContent.includes('Primary target'), drill.primary)
         await follow(link)
         assert.equal(find('.quiz-sync[role=alert]'), null)
         assert.equal(find('.mistake-modes [aria-pressed=true]').textContent, setup.explore ? 'Explore' : 'Practice')
@@ -862,7 +862,7 @@ test('weekly calendar filters history by track and local date, excluding retries
     await act(async () => root.render(React.createElement(FeatureApp)))
     assert.equal(find('.quiz-card'), null)
     assert.equal(find('.play-queue').hash, '#quizzes/wait')
-    assert.equal(find('.practice-calendar thead th:last-child').textContent, 'Latest progress')
+    assert.equal(find('.practice-calendar thead th:last-child').textContent, 'Target progress')
     const tracks = ['dominant-colors', 'chord-quality', 'bass-inversions', 'voice-separation', 'chord-progressions', 'chromatic-solfege']
     const dates = Array.from({ length: 7 }, (_, i) => '2026-04-' + String(i + 4).padStart(2, '0'))
     assert.equal(document.querySelectorAll('.practice-calendar tbody tr').length, 6)

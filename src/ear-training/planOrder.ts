@@ -13,6 +13,11 @@ function setupKey(href: string) {
 const keys = new Map(practiceTracks.flatMap(track => track.drills.map(drill =>
   [drill.href, setupKey(drill.href)] as const)))
 
+export const primaryTargets = new Map(practiceTracks.map(track => {
+  const drill = track.drills.find(d => d.primary)!
+  return [track.id, { ...drill, key: keys.get(drill.href) }]
+}))
+
 export function queuedCounts(items: { href: string }[]) {
   const counts = new Map<string, number>()
   for (const { href } of items) {

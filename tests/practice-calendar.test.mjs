@@ -60,6 +60,8 @@ test('latest progress compares only two complete matching rounds, irrespective o
   assert.equal(result.trend, '↑')
   assert.equal(stages[result.stage], 'Developing')
   assert.deepEqual(result.rounds.map(r => r.correct), [7, 5])
+  assert.equal(progress(other), undefined)
+  assert.deepEqual(progress(round(2, 5), other), progress(round(2, 5)))
   assert.equal(progress(round(2, 8), other).trend, '')
   assert.equal(progress(round(1, 8), round(2, 7)).trend, '↓')
 })

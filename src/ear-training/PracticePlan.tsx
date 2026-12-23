@@ -11,10 +11,10 @@ function DrillLink({ drill, queued }: { drill: Drill, queued: number }) {
   const { busy, append } = useContext(QueueContext)
   const explore = new URLSearchParams(drill.href.split('?')[1]).get('mode') === 'explore'
   return <li>
-    <a className={'plan-drill' + (drill.recommended ? ' plan-recommended' : '')} href={drill.href}>
+    <a className={'plan-drill' + (drill.primary ? ' plan-recommended' : '')} href={drill.href}>
       <span>
         <strong>{drill.name}</strong>
-        {drill.recommended && <span className="plan-label">Recommended</span>}
+        {drill.primary && <span className="plan-label">Primary target</span>}
         <small>{drill.recent && 'Recent · '}{drill.detail}</small>
       </span>
       <span aria-hidden="true">→</span>

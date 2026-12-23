@@ -3,7 +3,7 @@ import { stages, trackProgress } from './trackProgress'
 import { practiceQuery } from './practiceLinks'
 import { usePracticeQueue } from './practiceQueueClient'
 import { groupBy, labels } from './results/analytics'
-import { queuedCounts } from './planOrder'
+import { primaryTargets, queuedCounts } from './planOrder'
 import { practiceWeek } from './practiceCalendarData'
 import type { QuizResult } from './results/schema'
 import './practice-calendar.css'
@@ -81,12 +81,13 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
               </time>
             </th>
           ))}
-          <th scope="col" className="calendar-progress">Latest progress</th>
+          <th scope="col" className="calendar-progress">Target progress</th>
         </tr>
       </thead>
       <tbody>
         {tracks.map(({ id, title, counts }) => {
           const current = progress.get(id)
+          const target = primaryTargets.get(id)!
           return <tr key={id}>
             <th scope="row">{title}</th>
             {counts.map((count, i) => {
@@ -111,7 +112,9 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
                 <span>{stages[current.stage]}</span>
                 <strong>{current.accuracy}% {current.trend}</strong>
                 <small>{current.skill}</small>
-              </button> : <small>Awaiting a full round</small>}
+              </button> : <a className="target-start" href={target.href} title={target.detail}>
+                Start target round →<small>{target.name}</small>
+              </a>}
             </td>
           </tr>
         })}
@@ -128,7 +131,7 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
         </p>)}
         <ExerciseDetails rows={detail.rounds.flatMap(round => round.rows)} skill={detail.skill} />
         <details><summary>How progress is estimated</summary>
-          <p>Accuracy covers the last one or two complete rounds with these settings, across all dates.
+          <p>Only the last one or two complete rounds matching the primary target count toward progress. Other exercises still count in the calendar.
           Arrows compare the latest score with the previous one. Linked retries are excluded.</p>
           <ol>
             <li>Learning · Fewer than 6 correct in the latest round.</li>

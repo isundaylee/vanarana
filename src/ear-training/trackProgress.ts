@@ -1,3 +1,4 @@
+import { primaryTargets } from './planOrder'
 import type { QuizResult } from './results/schema'
 import { describeSetup } from './results/setups'
 
@@ -39,8 +40,7 @@ function skillName(row: QuizResult, title: string) {
   return title
 }
 
-// Use the latest complete setup as the baseline. A partial round or a short
-// missed-question review shouldn't displace it.
+// Warm-ups remain in history but never replace a track's benchmark.
 export function trackProgress(results: QuizResult[]) {
   const sessions = new Map<string, QuizResult[]>()
   for (const row of results) {
@@ -52,16 +52,18 @@ export function trackProgress(results: QuizResult[]) {
   }
   const complete = [...sessions.values()].flatMap(rows => {
     if (rows.length !== roundSize || new Set(rows.map(r => r.questionIndex)).size !== roundSize) return []
+    const id = rows[0].quizId
+    if (id === 'my-mistakes') return []
     const setup = describeSetup(rows[0])
-    if (!setup || rows.some(r => describeSetup(r)?.key !== setup.key)) return []
-    return [{ rows, id: rows[0].quizId, skill: skillName(rows[0], setup.title), setup, ...summarizeRound(rows) }]
+    if (!setup || setup.key !== primaryTargets.get(id)?.key || rows.some(r => describeSetup(r)?.key !== setup.key)) return []
+    return [{ rows, id, skill: skillName(rows[0], setup.title), setup, ...summarizeRound(rows) }]
   }).sort((a, b) => b.end - a.end)
 
   const progress = new Map<QuizResult['quizId'], typeof complete>()
   for (const round of complete) {
     const rounds = progress.get(round.id)
     if (!rounds) progress.set(round.id, [round])
-    else if (rounds.length === 1 && rounds[0].setup.key === round.setup.key) rounds.push(round)
+    else if (rounds.length === 1) rounds.push(round)
   }
   return new Map([...progress].map(([id, rounds]) => {
     const [latest, previous] = rounds
