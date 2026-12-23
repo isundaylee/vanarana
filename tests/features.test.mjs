@@ -965,7 +965,7 @@ test('weekly calendar filters history by track and local date, excluding retries
   }
 })
 
-test('queued rounds survive leaving, consume only on completion and show later coach additions', async () => {
+test('queued rounds wait for Enter on existing items and automatically open later additions', { timeout: 10000 }, async () => {
   const plan = '#quizzes/practice-plan'
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/' + plan, pretendToBeVisual: true })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
@@ -1045,10 +1045,10 @@ test('queued rounds survive leaving, consume only on completion and show later c
     assert.equal(find('.queued-next a').hash, plan)
     assert.equal(find('.quiz-activity [aria-keyshortcuts="Enter"]').textContent, 'New round')
     items.push({ title: 'Added later', href: '#quizzes/ear-training/bass-inversions?practice=inversion', id: 'a'.repeat(32) })
+    const launched = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }))
     await act(async () => window.dispatchEvent(new window.Event('focus')))
-    assert.match(find('.queued-next a').textContent, /Added later/)
-    assert.equal(find('.quiz-activity [aria-keyshortcuts="Enter"]'), find('.queued-next a'))
-    await follow('.queued-next a')
+    await act(async () => launched)
+    assert.equal(window.location.hash, '#quizzes/queue/' + items[0].id)
     assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
     await changePage(() => { window.location.hash = first })
     assert.match(find('.quiz-sync').textContent, /no longer queued/)
@@ -1075,21 +1075,23 @@ test('an empty plan can wait for a queue push, cancel, and open exactly the firs
     Response.json(url.endsWith('/queue') ? { items } : { results: [], imports: [] }) })
   const root = createRoot(document.getElementById('root'))
   const find = selector => document.querySelector(selector)
-  const click = selector => act(async () => find(selector).click())
+  const follow = selector => changePage(() => find(selector).click())
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
     const socket = sockets[0]
     assert.equal(socket.url, 'wss://test.example/api/quiz-results/queue/events')
-    await click('.queue-wait')
-    assert.ok(find('.queue-waiting[role=status]'))
-    await click('.queue-cancel')
+    await follow('.queue-wait')
+    assert.equal(window.location.hash, '#quizzes/wait')
+    assert.ok(find('.quiz-activity .queue-waiting[role=status]'))
+    assert.equal(find('.practice-plan'), null)
+    await follow('.queue-cancel')
     items = [drill]
     await act(async () => socket.onmessage({ data: 'changed' }))
     assert.equal(window.location.hash, plan)
     assert.ok(find('.queue-start'))
     items = []
     await act(async () => socket.onopen())
-    await click('.queue-wait')
+    await follow('.queue-wait')
     items = [drill, { ...drill, id: 'b'.repeat(32) }]
     const navigated = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }))
     await act(async () => socket.onmessage({ data: 'changed' }))

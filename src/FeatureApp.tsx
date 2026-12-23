@@ -1,4 +1,5 @@
-import { QueueContext, usePracticeQueue } from './ear-training/practiceQueueClient'
+import WaitingPractice from './ear-training/WaitingPractice'
+import { QueueContext, queueHref, usePracticeQueue } from './ear-training/practiceQueueClient'
 import { practiceQuery, readPractice } from './ear-training/practiceLinks'
 import type { QuizResult } from './ear-training/results/schema'
 import { Results, useResults } from './ear-training/results/useResults'
@@ -18,6 +19,7 @@ const PracticePlan = lazy(() => import('./ear-training/PracticePlan'))
 const quizzes = quizCategories.flatMap(category => category.quizzes)
 const currentFeature = (hash: string) => {
   if (hash.startsWith('#quizzes/queue/')) return 'queue'
+  if (hash === '#quizzes/wait') return 'wait'
   if (hash === '#quizzes/practice-plan') return 'practice-plan'
   if (hash === '#quizzes/ear-training/easily-confused-progressions' ||
       hash === '#quizzes/ear-training/5-over-7-vs-7m7b5') return 'bass-seven'
@@ -47,7 +49,7 @@ export default function FeatureApp() {
   useEffect(() => {
     const navigate = (event: HashChangeEvent) => {
       const next = currentRoute()
-      if (window.scrollY && (next.feature === 'queue' || (next.practice && event.oldURL?.endsWith('#quizzes/practice-plan')))) window.scrollTo(0, 0)
+      if (window.scrollY && (next.feature === 'queue' || next.feature === 'wait' || (next.practice && event.oldURL?.endsWith('#quizzes/practice-plan')))) window.scrollTo(0, 0)
       setRoute(next)
       setVisited(previous => new Set([...previous, next.feature]))
     }
@@ -78,10 +80,18 @@ export default function FeatureApp() {
 
 function QueuePage({ route }: { route: ReturnType<typeof currentRoute> }) {
   const queue = usePracticeQueue(route.queueId)
+  const waiting = route.feature === 'wait'
+  const first = queue.items[0]
+  useEffect(() => {
+    if (waiting && first && !queue.busy && !queue.error && window.location.hash === '#quizzes/wait') {
+      // Back should return to the plan instead of reopening the waiting screen.
+      window.location.replace(queueHref(first))
+    }
+  }, [waiting, first, queue.busy, queue.error])
   const queued = useMemo(() => queue.active && currentRoute(queue.active.href), [queue.active])
   const exercise = route.feature === 'queue' ? queued : route
   return <QueueContext.Provider value={queue}>
-    {route.feature === 'practice-plan' ? <Suspense fallback={<p className="quiz-sync" role="status">Loading practice plan…</p>}>
+    {waiting ? <WaitingPractice /> : route.feature === 'practice-plan' ? <Suspense fallback={<p className="quiz-sync" role="status">Loading practice plan…</p>}>
       <PracticePlan />
     </Suspense> : exercise ? <TrainingQuiz route={exercise} /> :
       <p className="quiz-sync" role="status">{queue.busy ? 'Loading exercise…' : <>

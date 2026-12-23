@@ -56,7 +56,7 @@ The [practice plan](#quizzes/practice-plan) lists all curated exercises by track
 
 Use **+ Queue** to add a graded round to the shared practice queue. You can add the same setup more than once. Choose **Start** at the top of the plan or in the queue below quiz settings. The sidebar marks the active round and lets you remove upcoming exercises. When you reach the score screen, the completed round leaves the queue and **Next in queue** opens the next exercise. The plan, sidebar and score screen receive live queue changes over WebSocket. If disconnected, visible pages check once per second while reconnecting. Leaving early, changing the setup, or using a regular practice link leaves the queued round pending. Reopening it starts a fresh round. Use × to remove an exercise.
 
-On an empty practice plan, choose **Wait for next exercise** to open the next queued round when it arrives. Press Space to play the first question. Waiting ends after one launch, when you select **Cancel**, or when you leave the page.
+Choose **Wait for next exercise** on an empty queue to open the [waiting screen](#quizzes/wait). The first round that arrives opens automatically. You can also stay on the score screen after finishing the queue. A new addition opens automatically there too. Press Space to play the first question. Leaving either page stops waiting.
 
 [Practice history](#quizzes/history) shows the five training tracks across the last seven days in your local time zone. Each cell counts graded answers, excluding linked retries. Select a count to see that day's rounds and scores for the track. Select it again to clear the filter. My Mistakes remains available in the history dropdown.
 
@@ -66,7 +66,7 @@ In practice, a correct answer plays the next question after 750 ms or after the 
 
 If you mistype during practice, press **Backspace** or choose **Reset answer** while the question is still on screen. This cancels auto-advance and clears your answer from the score and synced practice history. Answer the same question again to record the correction. Once you advance, the previous answer is final.
 
-Switch modes with **E** for Explore, **P** for Practice and **L** for Listen where available. During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question. On the results screen, **Enter** opens the next queued exercise even if you missed questions. With no next exercise, it starts a new round.
+Switch modes with **E** for Explore, **P** for Practice and **L** for Listen where available. During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question. On the results screen, **Enter** opens the next queued exercise even if you missed questions. If the queue is empty, Enter starts a new round.
 
 After grading, the keyboard shows the target voicing with note names and octaves. Dominant Colors highlights extensions in orange. Chord Progressions shows the arrival chord. For recorded My Mistakes prompts, the keyboard shows the piano comparison.
 
