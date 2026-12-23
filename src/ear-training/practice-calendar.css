@@ -50,3 +50,43 @@
   .practice-calendar time span { display: block; }
   .practice-calendar .calendar-day { min-height: 34px; }
 }
+
+.calendar-progress { width: 220px; text-align: left; }
+.calendar-progress small { color: var(--muted); font-size: 12px; }
+.progress-toggle {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px 7px;
+  width: 100%;
+  padding: 5px 8px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.progress-toggle:hover, .progress-toggle[aria-expanded=true] { background: var(--green-soft); }
+.progress-toggle small { grid-column: 1 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.progress-dots { display: flex; gap: 3px; }
+.progress-dots i { width: 7px; height: 7px; border-radius: 50%; background: #d9ded6; }
+.progress-dots [data-filled=true] { background: #39745e; }
+#progress-detail { margin: 8px 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+#progress-detail button { float: right; }
+#progress-detail p { margin: 4px 0; }
+#progress-detail summary { cursor: pointer; text-decoration: underline; }
+@media (max-width: 760px) {
+  .practice-calendar table, .practice-calendar thead, .practice-calendar tbody { display: block; }
+  .practice-calendar tr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; align-items: center; }
+  .practice-calendar tbody tr { margin-top: 6px; }
+  .practice-calendar th:first-child { grid-column: span 3; width: auto; }
+  .practice-calendar .calendar-progress { grid-column: span 4; width: auto; }
+  .practice-calendar thead th:nth-child(-n+2) { display: none; }
+  .practice-calendar time span { display: inline; }
+  .progress-toggle { padding: 4px 2px; gap: 2px 4px; }
+  .progress-dots { gap: 2px; }
+  .progress-dots i { width: 5px; height: 5px; }
+}

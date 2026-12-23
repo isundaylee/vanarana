@@ -1,3 +1,5 @@
+import { useMemo, useState } from 'react'
+import { stages, trackProgress } from './trackProgress'
 import { practiceWeek } from './practiceCalendarData'
 import type { QuizResult } from './results/schema'
 import './practice-calendar.css'
@@ -15,6 +17,9 @@ const thresholds = [72, 36, 12, 1, 0]
 
 export default function PracticeCalendar({ results, selected, selectedTrack, onSelect }: Props) {
   const { days, tracks } = practiceWeek(results, new Date())
+  const progress = useMemo(() => trackProgress(results), [results])
+  const [expanded, setExpanded] = useState<QuizResult['quizId']>()
+  const detail = expanded && progress.get(expanded)
   const dates = days.map(day => new Date(day + 'T12:00'))
 
   return <section className="practice-calendar" aria-label="Weekly practice">
@@ -26,6 +31,7 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
       <thead>
         <tr>
           <th scope="col">Track</th>
+          <th scope="col" className="calendar-progress">Latest progress</th>
           {dates.map((date, i) => (
             <th key={days[i]} scope="col" aria-current={i === days.length - 1 ? 'date' : undefined}>
               <time dateTime={days[i]} title={fullDate.format(date)}>
@@ -36,9 +42,22 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
         </tr>
       </thead>
       <tbody>
-        {tracks.map(({ id, title, counts }) => (
-          <tr key={id}>
+        {tracks.map(({ id, title, counts }) => {
+          const current = progress.get(id)
+          return <tr key={id}>
             <th scope="row">{title}</th>
+            <td className="calendar-progress">
+              {current ? <button type="button" className="progress-toggle" title={current.setup.title + " · " + current.setup.detail}
+                aria-expanded={expanded === id} aria-controls="progress-detail"
+                aria-label={`${title} · ${current.skill} · ${stages[current.stage]} · ${current.accuracy}% ${current.trend} · Progress details`}
+                onClick={() => setExpanded(expanded === id ? undefined : id)}>
+                <span className="progress-dots" aria-hidden="true">{stages.map((name, index) =>
+                  <i key={name} data-filled={index <= current.stage} />)}</span>
+                <span>{stages[current.stage]}</span>
+                <strong>{current.accuracy}% {current.trend}</strong>
+                <small>{current.skill}</small>
+              </button> : <small>Awaiting a full round</small>}
+            </td>
             {counts.map((count, i) => {
               const pressed = selected === days[i] && selectedTrack === id
               const label = `${title} · ${fullDate.format(dates[i])} · ${count} ${count === 1 ? 'answer' : 'answers'}`
@@ -52,8 +71,30 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
               </td>
             })}
           </tr>
-        ))}
+        })}
       </tbody>
     </table>
+    <div id="progress-detail" hidden={!detail}>
+      {detail && <>
+        <button className="ear-text-button" onClick={() => setExpanded(undefined)}>Close</button>
+        <strong>{tracks.find(t => t.id === expanded)?.title} · {detail.setup.title}</strong>
+        <p>{detail.setup.detail}</p>
+        {detail.rounds.map((r, i) => <p key={r.end}>
+          <b>{i ? 'Previous' : 'Latest'}</b> · {new Date(r.end).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+          {' · '}{r.correct}/8 · {r.median.toFixed(2)}s median · {r.replays} {r.replays === 1 ? 'replay' : 'replays'}
+        </p>)}
+        <p>Accuracy covers the last one or two complete rounds with these settings, across all dates.
+          Arrows compare the latest score with the previous one. Linked retries are excluded.</p>
+        <details><summary>How progress is estimated</summary>
+          <ol>
+            <li>Learning · Fewer than 6 correct in the latest round.</li>
+            <li>Developing · At least 6 correct in the latest round.</li>
+            <li>Reliable · At least 7 correct in each of two rounds.</li>
+            <li>Fluent · Also within 5 seconds median and 4 replays per round.</li>
+            <li>Retained · Two fluent rounds separated by at least 8 hours.</li>
+          </ol>
+        </details>
+      </>}
+    </div>
   </section>
 }

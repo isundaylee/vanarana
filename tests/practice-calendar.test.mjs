@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { practiceWeek, dayKey } from '../src/ear-training/practiceCalendarData.ts'
 import { practiceTracks } from '../src/ear-training/practicePlanData.ts'
+import { trackProgress, stages } from "../src/ear-training/trackProgress.ts"
 
 test('the past week ends today and includes all six tracks in practice plan order', () => {
   const today = new Date(2024, 2, 2, 22)
@@ -34,4 +35,44 @@ test('practice counts use local days and exclude retries, My Mistakes and dates 
   assert.deepEqual(tracks.find(t => t.id === 'chord-quality').counts, [1, 0, 0, 0, 0, 1, 2])
   assert.deepEqual(tracks.find(t => t.id === 'bass-inversions').counts, [0, 0, 0, 0, 0, 0, 1])
   assert.equal(tracks.flatMap(t => t.counts).reduce((sum, count) => sum + count), 5)
+})
+
+
+function round(hour, score, options = {}) {
+  return Array.from({ length: 8 }, (_, questionIndex) => ({
+    quizId: 'chromatic-solfege', sessionId: String(hour), questionIndex,
+    timestamp: new Date(hour * 3600000 + questionIndex * 1000).toISOString(),
+    correct: questionIndex < score, replayCount: 0, responseTimeMs: 2400,
+    data: { settings: { pool: ['b2', 'b3'], randomKey: true, instrument: 'Piano' } },
+    ...options,
+  }))
+}
+
+const progress = (...rounds) => trackProgress(rounds.flat()).get('chromatic-solfege')
+
+test('latest progress compares only two complete matching rounds, irrespective of input order', () => {
+  const other = round(3, 8, { data: { settings: { pool: ['b2', 'b3'], randomKey: false, instrument: 'Piano' } } })
+  const incomplete = round(5, 8).slice(0, 6)
+  const retry = round(6, 8, { retryOf: 'original' })
+  assert.equal(progress(incomplete, retry), undefined)
+  const result = progress(round(4, 7), other, incomplete, retry, round(1, 8), round(2, 5))
+  assert.equal(result.accuracy, 75)
+  assert.equal(result.trend, '↑')
+  assert.equal(stages[result.stage], 'Developing')
+  assert.deepEqual(result.rounds.map(r => r.correct), [7, 5])
+  assert.equal(progress(round(2, 8), other).trend, '')
+  assert.equal(progress(round(1, 8), round(2, 7)).trend, '↓')
+})
+
+test('progress needs repeat accuracy, fluency and a delayed check for retention', () => {
+  const first = round(1, 7)
+  assert.equal(stages[progress(round(1, 5)).stage], 'Learning')
+  assert.equal(stages[progress(first).stage], 'Developing')
+  assert.equal(stages[progress(first, round(12, 8, { replayCount: 1 })).stage], 'Reliable')
+  assert.equal(stages[progress(first, round(12, 8, { responseTimeMs: 5001 })).stage], 'Reliable')
+  assert.equal(stages[progress(first, round(2, 7)).stage], 'Fluent')
+  const result = progress(first, round(12, 7))
+  assert.equal(result.trend, '→')
+  assert.equal(result.rounds[0].median, 2.4)
+  assert.equal(stages[result.stage], 'Retained')
 })
