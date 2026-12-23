@@ -888,3 +888,59 @@ test('reset answer clears only the current guess and cancels auto-advance across
     window.close()
   }
 })
+
+test('activity calendar filters local days by quiz, excluding retries only for the daily view', async t => {
+  const { round, grade } = await import('../src/ear-training/harmony.ts')
+  const { readPractice } = await import('../src/ear-training/practiceLinks.ts')
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 3, 10, 12).getTime() })
+  const quality = round(readPractice('chord-quality', 'practice=m7b5,dim7').settings)[0]
+  const bass = round(readPractice('bass-inversions', 'practice=inversion').settings)[0]
+  const answer = (id, day, prompt) => ({
+    ...grade(prompt, prompt.expected), correct: true, version: 1, id: id.repeat(32), sessionId: id.repeat(32),
+    timestamp: new Date(2026, 3, day, 23, 59).toISOString(), questionIndex: 0, replayCount: 0, responseTimeMs: 500,
+  })
+  const first = answer('a', 7, quality)
+  const results = [first, answer('b', 8, quality), answer('c', 8, bass),
+    { ...answer('d', 8, quality), retryOf: first.id }, { ...answer('e', 9, quality), retryOf: first.id }]
+  const audio = installAudioMock(window, { fetch: async () => Response.json({ results, imports: [] }) })
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  const day = n => find(`.calendar-day[data-day="2026-04-0${n}"]`)
+  const selectDay = n => act(async () => day(n).click())
+  const rounds = () => document.querySelectorAll('.history-round').length
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    assert.equal(rounds(), 5)
+    assert.equal(day(7).disabled, false)
+    assert.equal(day(9).disabled, true)
+    await selectDay(8)
+    assert.equal(day(8).getAttribute('aria-pressed'), 'true')
+    assert.equal(rounds(), 2)
+    const tracks = [...document.querySelectorAll('.history-day-tracks li')]
+    assert.deepEqual(tracks.map(li => li.querySelector('strong').textContent).sort(), ['Bass & Inversions', 'Chord Quality'])
+    for (const track of tracks) assert.match(track.querySelector('small').textContent, /1 answer · 100% correct/)
+    await selectDay(8)
+    assert.equal(rounds(), 5)
+    assert.equal(find('.history-day-tracks'), null)
+
+    await selectDay(7)
+    await act(async () => {
+      const filter = find('select[aria-label="Filter quiz history"]')
+      filter.value = 'bass-inversions'
+      filter.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    assert.equal(find('.calendar-day[aria-pressed=true]'), null)
+    assert.equal(find('.history-day-tracks'), null)
+    assert.equal(day(7).disabled, true)
+    assert.equal(day(8).disabled, false)
+    assert.equal(rounds(), 1)
+    assert.match(find('.history-round').textContent, /Bass & Inversions/)
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})
