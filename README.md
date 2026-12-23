@@ -52,7 +52,7 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 
 ## Quizzes
 
-The [practice plan](#quizzes/practice-plan) groups exercises by track. Each track shows one curated recommendation. Expand a track for more configurations or select **Show all exercises** to browse the full plan.
+The [practice plan](#quizzes/practice-plan) lists all curated exercises by track, with one recommended starting point in each group. Up to three recently practiced setups appear first, followed by the remaining exercises in teaching order.
 
 A practice link opens a new round with the specified settings. For example, [plain 7, ♭9 and 9](#quizzes/ear-training/dominant-colors?practice=7,b9,9&randomRoot=1&vary=1) uses random roots and varied voicings. Starting from Practice history also gives you a link you can bookmark. The URL captures the starting setup. Later edits stay in the current session.
 

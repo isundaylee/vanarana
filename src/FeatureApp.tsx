@@ -52,7 +52,7 @@ export default function FeatureApp() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   const inQuizzes = feature !== 'chords' && feature !== 'transcription'
-  const results = useResults(inQuizzes && feature !== 'practice-plan')
+  const results = useResults(inQuizzes)
   return <>
     <nav className="feature-nav" aria-label="Features">
       <div className="feature-nav-inner">
@@ -67,11 +67,10 @@ export default function FeatureApp() {
       {quizzes.some(q => q.id === feature) && new URLSearchParams(query).has('practice') && !practice &&
         <p className="quiz-sync" role="alert">Invalid practice link. Choose a setup to start.</p>}
       {feature === 'quizzes' && <QuizHub restart={restart} />}
-      {visited.has('practice-plan') && <div hidden={feature !== 'practice-plan'}>
+      {feature === 'practice-plan' &&
         <Suspense fallback={<p className="quiz-sync" role="status">Loading practice plan…</p>}>
           <PracticePlan />
-        </Suspense>
-      </div>}
+        </Suspense>}
       {(feature === 'my-mistakes' || feature === 'bass-seven') &&
         <MistakeQuiz initial={practice?.quizId === 'my-mistakes' ? practice.settings : undefined}
           key={feature + query} bassSeven={feature === 'bass-seven'} />}

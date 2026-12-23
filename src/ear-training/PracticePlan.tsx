@@ -1,21 +1,25 @@
-import { practiceTracks } from './practicePlanData'
+import { useContext, useMemo } from 'react'
+import { Results } from './results/useResults'
+import { orderedTracks } from './planOrder'
 import './practice-plan.css'
 
-type Drill = (typeof practiceTracks)[number]['drills'][number]
-const exerciseCount = practiceTracks.reduce((total, track) => total + track.drills.length, 0)
+type Drill = ReturnType<typeof orderedTracks>[number]['drills'][number]
 
 function DrillLink({ drill }: { drill: Drill }) {
   return <a className={'plan-drill' + (drill.recommended ? ' plan-recommended' : '')} href={drill.href}>
     <span>
       <strong>{drill.name}</strong>
       {drill.recommended && <span className="plan-label">Recommended</span>}
-      <small>{drill.detail}</small>
+      <small>{drill.recent && 'Recent · '}{drill.detail}</small>
     </span>
     <span aria-hidden="true">→</span>
   </a>
 }
 
 export default function PracticePlan() {
+  const { history } = useContext(Results)
+  const practiceTracks = useMemo(() => orderedTracks(history.results), [history.results])
+  const exerciseCount = practiceTracks.reduce((total, track) => total + track.drills.length, 0)
   return <main className="ear-training practice-plan">
     <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb">
       <a href="#quizzes">← Quizzes</a>

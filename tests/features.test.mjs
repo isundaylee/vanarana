@@ -736,23 +736,15 @@ test('practice plan groups valid links and returns from each track without start
   const follow = link => changePage(() => link.click())
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
-    assert.equal(audio.fetches.length, 0)
     assert.equal(find('.feature-nav [aria-current]').textContent, 'Quizzes')
     const page = find('main.practice-plan')
     assert.ok(page)
     const ids = practiceTracks.map(t => t.id).sort()
     assert.deepEqual(ids, ['bass-inversions', 'chord-progressions', 'chord-quality', 'dominant-colors', 'voice-separation'])
-    const groups = [...page.querySelectorAll('details')]
-    assert.equal(groups.length, ids.length)
-    const toggle = () => act(async () => page.querySelector('.quiz-heading button').click())
-    assert.equal(page.querySelectorAll('.plan-recommended').length, ids.length)
-    assert.ok(groups.every(g => !g.open))
-    await toggle()
-    assert.ok(groups.every(g => g.open))
-    await toggle()
-    assert.ok(groups.every(g => !g.open))
-    await toggle()
-    const links = [...page.querySelectorAll('a')]
+    assert.equal(page.querySelectorAll('section').length, ids.length)
+    assert.equal(page.querySelectorAll('details').length, 0)
+    assert.equal(page.querySelectorAll('.plan-drill').length, practiceTracks.flatMap(t => t.drills).length)
+
     const seen = new Set()
     for (const track of practiceTracks) {
       assert.equal(track.drills.filter(d => d.recommended).length, 1)
@@ -763,20 +755,21 @@ test('practice plan groups valid links and returns from each track without start
         assert.equal(setup?.quizId, track.id, drill.href)
         assert.ok(!seen.has(drill.href), drill.href)
         seen.add(drill.href)
-        const link = links.find(a => a.getAttribute('href') === drill.href)
+        const link = find(`.practice-plan a[href="${drill.href}"]`)
         assert.ok(link, drill.name)
+        assert.equal(link.closest('[hidden]'), null)
+        assert.equal(link.textContent.includes('Recommended'), drill.recommended)
         await follow(link)
         assert.equal(find('.quiz-sync[role=alert]'), null)
         assert.equal(find('.mistake-modes [aria-pressed=true]').textContent, setup.explore ? 'Explore' : 'Practice')
         if (!setup.explore) assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
         await follow(find('.quiz-breadcrumb a[href="#quizzes/practice-plan"]'))
-        assert.ok(groups.every(g => g.open))
-        assert.equal(page.closest('[hidden]'), null)
+        assert.ok(find('main.practice-plan'))
       }
     }
-    await follow(page.querySelector('a[href="#quizzes"]'))
+    await follow(find('.practice-plan a[href="#quizzes"]'))
     await follow(find('.quiz-hub a[href="#quizzes/practice-plan"]'))
-    assert.equal(page.closest('[hidden]'), null)
+    assert.ok(find('main.practice-plan'))
     assert.equal(audio.sources.length, 0)
     assert.ok(audio.fetches.every(f => f.url === '/api/quiz-results' && !f.init.method))
   } finally {
@@ -784,4 +777,23 @@ test('practice plan groups valid links and returns from each track without start
     audio.restore()
     window.close()
   }
+})
+
+test('practice plan promotes the last three distinct setups per track and keeps the remaining progression', async () => {
+  const { orderedTracks } = await import('../src/ear-training/planOrder.ts')
+  const { readPractice } = await import('../src/ear-training/practiceLinks.ts')
+  const baseline = orderedTracks([])
+  const track = baseline.find(t => t.id === 'chord-quality')
+  const result = (index, seconds) => {
+    const { settings } = readPractice(track.id, track.drills.at(index).href.split('?')[1])
+    return { quizId: track.id, data: { settings }, timestamp: new Date(seconds * 1000).toISOString() }
+  }
+  const latest = result(-2, 5)
+  latest.data.settings.pool.reverse()
+  const sorted = orderedTracks([latest, result(-4, 1), result(-2, 2), result(-1, 4), result(-3, 3),
+    { ...result(-5, 6), retryOf: 'previous' }])
+  const drills = sorted.find(t => t.id === track.id).drills
+  assert.deepEqual(drills.filter(d => d.recent).map(d => d.href), [-2, -1, -3].map(i => track.drills.at(i).href))
+  assert.deepEqual(drills.slice(3), track.drills.slice(0, -3))
+  assert.deepEqual(sorted.filter(t => t.id !== track.id), baseline.filter(t => t.id !== track.id))
 })
