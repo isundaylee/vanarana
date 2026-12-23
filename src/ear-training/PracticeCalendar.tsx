@@ -1,64 +1,59 @@
-import { useLayoutEffect, useRef } from 'react'
-import { calendarDays } from './practiceCalendarData'
+import { practiceWeek } from './practiceCalendarData'
 import type { QuizResult } from './results/schema'
 import './practice-calendar.css'
 
 type Props = {
   results: QuizResult[]
   selected: string
-  onSelect: (day: string) => void
+  selectedTrack: string
+  onSelect: (day: string, track: string) => void
 }
 
 const fullDate = new Intl.DateTimeFormat('en', { dateStyle: 'full' })
-const month = new Intl.DateTimeFormat('en', { month: 'short' })
-const levels = [0, 1, 12, 36, 72]
-const thresholds = [...levels].reverse()
+const weekday = new Intl.DateTimeFormat('en', { weekday: 'short' })
+const thresholds = [72, 36, 12, 1, 0]
 
-export default function PracticeCalendar({ results, selected, onSelect }: Props) {
-  const { days, activeDays, total } = calendarDays(results, new Date())
-  const scroller = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (el) el.scrollLeft = el.scrollWidth
-  }, [])
+export default function PracticeCalendar({ results, selected, selectedTrack, onSelect }: Props) {
+  const { days, tracks } = practiceWeek(results, new Date())
+  const dates = days.map(day => new Date(day + 'T12:00'))
 
-  return <section className="practice-calendar" aria-label="Daily practice">
+  return <section className="practice-calendar" aria-label="Weekly practice">
     <div className="calendar-summary">
-      <strong>{total.toLocaleString()} {total === 1 ? 'answer' : 'answers'} · {activeDays} active {activeDays === 1 ? 'day' : 'days'} over 53 weeks</strong>
-      <span className="calendar-legend">Less
-        {levels.map(level => <i key={level} data-level={level} title={level ? level + '+ answers' : 'No answers'} />)}
-        More
-      </span>
+      <strong>Graded answers · Last 7 days</strong>
+      {selected && <button type="button" className="ear-text-button" onClick={() => onSelect('', '')}>Clear filter</button>}
     </div>
-    <div className="calendar-chart">
-      <div className="calendar-week" aria-hidden="true">
-        {['', '', 'Mon', '', 'Wed', '', 'Fri', ''].map((label, i) => <span key={i}>{label}</span>)}
-      </div>
-      <div className="calendar-scroll" ref={scroller}>
-        {days.map((start, i) => {
-          if (i % 7) return null
-          const sunday = new Date(start.key + 'T12:00')
-          return <div className="calendar-week" key={start.key}>
-            <span aria-hidden="true">{sunday.getDate() <= 7 && month.format(sunday)}</span>
-            {days.slice(i, i + 7).map(({ key, count, correct, tracks }) => {
-              const date = fullDate.format(new Date(key + 'T12:00'))
-              const label = count
-                ? `${date} · ${correct} of ${count} correct · ${tracks} ${tracks === 1 ? 'track' : 'tracks'}`
-                : `${date} · No practice`
-              return <button key={key} type="button" className="calendar-day" data-day={key}
-                data-level={thresholds.find(level => count >= level)}
-                title={label} aria-label={label} aria-pressed={selected === key} disabled={!count}
-                onClick={() => onSelect(selected === key ? '' : key)} />
+    <table aria-label="Graded answers by track and day, excluding retries">
+      <thead>
+        <tr>
+          <th scope="col">Track</th>
+          {dates.map((date, i) => (
+            <th key={days[i]} scope="col" aria-current={i === days.length - 1 ? 'date' : undefined}>
+              <time dateTime={days[i]} title={fullDate.format(date)}>
+                {weekday.format(date)} <span>{date.getDate()}</span>
+              </time>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {tracks.map(({ id, title, counts }) => (
+          <tr key={id}>
+            <th scope="row">{title}</th>
+            {counts.map((count, i) => {
+              const pressed = selected === days[i] && selectedTrack === id
+              const label = `${title} · ${fullDate.format(dates[i])} · ${count} ${count === 1 ? 'answer' : 'answers'}`
+              return <td key={days[i]}>
+                <button type="button" className="calendar-day" data-track={id} data-day={days[i]}
+                  data-level={thresholds.find(level => count >= level)}
+                  title={label} aria-label={label} aria-pressed={pressed} disabled={!count}
+                  onClick={() => pressed ? onSelect('', '') : onSelect(days[i], id)}>
+                  {count || ''}
+                </button>
+              </td>
             })}
-          </div>
-        })}
-      </div>
-    </div>
-    <div className="calendar-filter" aria-live="polite">
-      {selected ? <>
-        {fullDate.format(new Date(selected + 'T12:00'))}
-        <button className="ear-text-button" type="button" onClick={() => onSelect('')}>Clear date</button>
-      </> : 'Select a day to filter practice history.'}
-    </div>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   </section>
 }
