@@ -24,6 +24,30 @@ function subscribeGrid(listener: () => void) {
   return () => media?.removeEventListener('change', listener)
 }
 
+function AuditionPiano({ mode, tonic, disabled, onPlay }: {
+  mode: 'degrees' | 'letters'
+  tonic: number
+  disabled: boolean
+  onPlay: (notes: number[]) => void
+}) {
+  let column = 0
+  return <div className="tx-piano" role="group" aria-label="Preview individual notes">
+    {Array.from({ length: 25 }, (_, index) => {
+      const midi = 48 + index
+      const pitch = midi % 12
+      const white = scaleRoots.includes(pitch)
+      if (white) column++
+      const degree = degreeName((pitch - tonic + 12) % 12)
+      const name = KEYS[pitch] + (Math.floor(midi / 12) - 1)
+      const label = `Play ${name} · degree ${degree}`
+      return <button key={midi} className={white ? 'tx-white' : 'tx-black'} style={{ gridColumn: column }}
+        disabled={disabled} aria-label={label} title={label} onClick={() => onPlay([midi])}>
+        {mode === 'degrees' ? degree : pitch === 0 ? name : KEYS[pitch]}
+      </button>
+    })}
+  </div>
+}
+
 function AuditionGrid({ mode, tonic, adding, disabled, last, onPlay }: {
   mode: 'degrees' | 'letters'
   tonic: number
@@ -335,12 +359,16 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
     else sequencer.current?.pause()
   }
 
+  const previewNotes = (notes: number[]) => {
+    player.current ??= new ChordPlayer()
+    setAudioError('')
+    void player.current.play(notes).catch(error => setAudioError(error instanceof Error ? error.message : 'Audio could not play. Try again.'))
+  }
+
   const audition = (value: Chord) => {
     if (playback.playing) return
     setLastAudition({ tonic: auditionKey, chord: value })
-    player.current ??= new ChordPlayer()
-    setAudioError('')
-    void player.current.play(chordMidi(value, auditionKey)).catch(error => setAudioError(error instanceof Error ? error.message : 'Audio could not play. Try again.'))
+    previewNotes(chordMidi(value, auditionKey))
   }
 
   const commitCharts = (next: Chart[], chordEdit = false) => {
@@ -928,6 +956,7 @@ function Editor({ active, initial, saveDelay = 300 }: Props & { initial: Awaited
       </div>
       {audioError && <p role="alert" className="tx-notice">{audioError}</p>}
       <div id="tx-chords" className={collapsed ? 'is-collapsed' : undefined}>
+        <AuditionPiano mode={mode} tonic={auditionKey} disabled={playback.playing && !chart?.timing} onPlay={previewNotes} />
         <div className="tx-grid-scroll">
           <AuditionGrid mode={mode} tonic={auditionKey} adding={Boolean(bar && !readOnly)} disabled={playback.playing}
             last={lastAudition?.tonic === auditionKey ? lastAudition.chord : undefined} onPlay={addChord} />
