@@ -1,5 +1,6 @@
 import { useRecorder } from './results/useResults'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { QueueContext } from './practiceQueueClient'
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { samples, type Instrument } from '../data/samples'
 import { ChordPlayer } from '../transcription/player'
 
@@ -13,6 +14,7 @@ export function useAutoAdvance(enabled: boolean, advance: () => void, delayMs = 
 }
 
 type RoundControls<Q> = {
+  initialSetup: boolean
   mode: string
   onAdvance: (question: Q | undefined) => void
   onResetAnswer: () => void
@@ -21,7 +23,7 @@ type RoundControls<Q> = {
 }
 
 export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer: A) => number,
-  { mode, onAdvance, onResetAnswer, loading, delayMs }: RoundControls<Q>) {
+  { initialSetup, mode, onAdvance, onResetAnswer, loading, delayMs }: RoundControls<Q>) {
   const recorder = useRecorder()
   const [round, setRound] = useState(generate)
   const [index, setIndex] = useState(0)
@@ -31,7 +33,20 @@ export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer:
   const score = Number(scores.reduce((sum, n) => sum + n, 0).toFixed(2))
   const missed = round.filter((_, i) => scores[i] < 1)
 
+  // Only the original, unmodified round may consume a queue entry. Wait
+  // for the final advance so the last answer can still be corrected.
+  const { active, finish } = useContext(QueueContext)
+  const [eligible, setEligible] = useState(initialSetup)
+  const finished = useRef(false)
+  const queueComplete = eligible && initialSetup && !!active && index === round.length && answers.length === round.length
+  useEffect(() => {
+    if (!queueComplete || finished.current) return
+    finished.current = true
+    finish()
+  }, [queueComplete, finish])
+
   function start(order = generate()) {
+    setEligible(false)
     recorder.reset()
     setRound(order)
     setIndex(0)
@@ -46,6 +61,11 @@ export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer:
     onAdvance(round[index + 1])
   }
 
+  function submit(answer: A) {
+    if (!initialSetup) setEligible(false)
+    setAnswers([...answers, answer])
+  }
+
   function resetAnswer() {
     if (answers.length > index) {
       recorder.undo()
@@ -58,7 +78,7 @@ export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer:
 
   return {
     round, index, answers, heard, played: () => { recorder.played(); setHeard(true) }, record: recorder.record, score, missed, start, advance,
-    target: round[index], guess: answers[index], submit: (answer: A) => setAnswers([...answers, answer]), resetAnswer,
+    target: round[index], guess: answers[index], submit, resetAnswer, queueComplete,
   }
 }
 

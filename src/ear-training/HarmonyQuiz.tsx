@@ -1,3 +1,4 @@
+import QueuedNext from './QueuedNext'
 import { useLayoutEffect, useRef, useState } from 'react'
 import * as voices from './voices'
 import { guidedPhrase, voiceName, voicePitch, voicePrompt } from './voicePractice'
@@ -94,14 +95,16 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
         : qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? bass.directions(settings) :
         'Hear the root, then name the chord tone in the bass.'} Hear the answer after three seconds, then {separation && settings.stage === 'order' ? 'the notes from low to high' : 'the replay'}.
     </ListeningMix>}
-    <Session key={JSON.stringify([{ ...settings, boost: undefined, balance: undefined }, instrument, generation])} mode={mode} settings={{ ...settings, instrument }} />
+    <Session initialSetup={settings === initial && instrument === initial.instrument && !generation}
+      key={JSON.stringify([{ ...settings, boost: undefined, balance: undefined }, instrument, generation])} mode={mode} settings={{ ...settings, instrument }} />
   </QuizPage>
 }
 
-function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
+function Session({ initialSetup, settings, mode }: { initialSetup: boolean; settings: Settings; mode: Mode }) {
   const audio = usePlayback(settings.instrument, mode)
   const ordering = 'balance' in settings && settings.stage === 'order'
   const session = useRound<Prompt, string>(() => round(settings), (p, answer) => Number(p.expected === answer), {
+    initialSetup,
     mode, loading: ordering && audio.loading,
     onResetAnswer: audio.stop,
     // The three-note reveal lasts 0.9 + 0.9 + 1.4 seconds.
@@ -206,6 +209,7 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
   </>
   return <div ref={practice} className="dc-practice">
     {!target ? <RoundResults session={session} restart={restart}>
+      {session.queueComplete && <QueuedNext />}
       <ul className="round-misses">{session.round.map((p, i) => p.expected !== session.answers[i] &&
         <li key={i}>{hint(p)} · {label(settings, p.expected)}<span>Heard as {label(settings, session.answers[i])}</span></li>)}</ul>
     </RoundResults> : <>

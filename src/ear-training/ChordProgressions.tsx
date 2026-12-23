@@ -1,3 +1,4 @@
+import QueuedNext from './QueuedNext'
 import { DURATION_SECONDS } from '../transcription/player'
 import AnswerPiano from './AnswerPiano'
 import type { SavedSettings } from './results/setups'
@@ -84,7 +85,8 @@ export default function ChordProgressions({ initial }: { initial?: SavedSettings
         {predict ? 'Sing the destination root in the three-second gap. Hear the resolution, then the spoken answer.' :
           'Name the final chord in the home key. You have three seconds before the spoken answer.'} The complete progression plays again after each answer.
       </ListeningMix>}
-      <Session key={JSON.stringify([settings, instrument, generation])} mode={mode} instrument={instrument} settings={settings} />
+      <Session initialSetup={settings === initial && instrument === initial.instrument && !generation}
+        key={JSON.stringify([settings, instrument, generation])} mode={mode} instrument={instrument} settings={settings} />
   </QuizPage>
 }
 
@@ -97,10 +99,11 @@ function Analysis({ question }: { question: Question }) {
   </>
 }
 
-function Session({ settings, mode, instrument }: { settings: Settings; mode: Mode; instrument: Instrument }) {
+function Session({ initialSetup, settings, mode, instrument }: { initialSetup: boolean; settings: Settings; mode: Mode; instrument: Instrument }) {
   const { pool, predict, approach } = settings
   const { play, stop, loading, error } = usePlayback(instrument, mode)
   const session = useRound<Question, Arrival>(() => questions(settings), (q, a) => Number(q.answer === a), {
+    initialSetup,
     mode, loading, delayMs: DURATION_SECONDS * 1000,
     onResetAnswer: stop,
     onAdvance(next) {
@@ -184,6 +187,7 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
     })
     return <div ref={practice} className="dc-practice">
       <RoundResults session={session} restart={restart}>
+        {session.queueComplete && <QueuedNext />}
         {!!confusions.size && <>
           <h3>Common confusions</h3>
           <ul className="round-misses">{[...confusions].map(([label, count]) =>

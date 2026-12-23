@@ -1,3 +1,4 @@
+import QueuedNext from './QueuedNext'
 import AnswerPiano from './AnswerPiano'
 import QuizPage from './QuizPage'
 import { colorAnswer } from './results/answers'
@@ -115,7 +116,8 @@ export default function DominantColors({ initial }: { initial?: SavedSettings<'d
       </details>
     </>}>
       {mode === 'Listen' && <DominantListen instrument={instrument} settings={settings} />}
-      <Session instrument={instrument} key={JSON.stringify([restart, settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
+      <Session initialSetup={settings === initial && instrument === initial.instrument && !restart}
+        instrument={instrument} key={JSON.stringify([restart, settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
   </QuizPage>
 }
 
@@ -128,7 +130,8 @@ function Progression({ example }: { example: Question }) {
   })}</p>
 }
 
-function Session({ instrument, settings, mode, selection, setSelection }: {
+function Session({ initialSetup, instrument, settings, mode, selection, setSelection }: {
+  initialSetup: boolean
   instrument: Instrument; settings: Settings; mode: Mode; selection: Color[]; setSelection: (value: Color[]) => void
 }) {
   const { pool, context, plain, combine, vary } = settings
@@ -140,6 +143,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
   const multi = combine && new Set(pool.map(c => tones[c].family)).size > 1
   const [voicing, setVoicing] = useState(0)
   const session = useRound<Question, Color[]>(() => questions(settings), (q, a) => grade(q.answer, a).score, {
+    initialSetup,
     mode, onAdvance(next) {
       setDraft(null)
       if (next) void playTarget(next.answer, next, 'question')
@@ -303,6 +307,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
       </>}
     </div> : <div className="dc-practice" ref={practice}>
       <RoundResults session={session} restart={start}>
+        {session.queueComplete && <QueuedNext />}
         {multi && <p>Partial credit counts the colors you heard divided by all distinct colors in your answer and the target.</p>}
       </RoundResults>
     </div>}
