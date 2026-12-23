@@ -54,6 +54,8 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 
 The [practice plan](#quizzes/practice-plan) lists all curated exercises by track, with one recommended starting point in each group. Up to three recently practiced setups appear first, followed by the remaining exercises in teaching order.
 
+[Practice history](#quizzes/history) shows the five training tracks across the last seven days in your local time zone. Each cell counts graded answers, excluding linked retries. Select a count to see that day's rounds and scores for the track. Select it again to clear the filter. My Mistakes remains available in the history dropdown.
+
 A practice link opens a new round with the specified settings. For example, [plain 7, ♭9 and 9](#quizzes/ear-training/dominant-colors?practice=7,b9,9&randomRoot=1&vary=1) uses random roots and varied voicings. Starting from Practice history also gives you a link you can bookmark. The URL captures the starting setup. Later edits stay in the current session.
 
 In practice, a correct answer plays the next question after 750 ms or after the audio reveal in Chord Progressions and Pitch Order. Incorrect and partial answers wait for Enter. History review stays manual.

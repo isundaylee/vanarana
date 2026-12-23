@@ -892,7 +892,7 @@ test('reset answer clears only the current guess and cancels auto-advance across
 test('weekly calendar filters history by track and local date, excluding retries only for a selected cell', async t => {
   const { round, grade } = await import('../src/ear-training/harmony.ts')
   const { readPractice } = await import('../src/ear-training/practiceLinks.ts')
-  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes' })
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes/history' })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 3, 10, 12).getTime() })
@@ -914,6 +914,7 @@ test('weekly calendar filters history by track and local date, excluding retries
   const filter = () => find('select[aria-label="Filter quiz history"]')
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
+    assert.equal(find('.quiz-card'), null)
     const tracks = ['dominant-colors', 'chord-quality', 'bass-inversions', 'voice-separation', 'chord-progressions']
     const dates = Array.from({ length: 7 }, (_, i) => '2026-04-' + String(i + 4).padStart(2, '0'))
     assert.equal(document.querySelectorAll('.practice-calendar tbody tr').length, 5)
@@ -945,6 +946,9 @@ test('weekly calendar filters history by track and local date, excluding retries
     assert.equal(document.querySelectorAll('.calendar-day').length, 35)
     assert.equal(rounds(), 1)
     assert.match(find('.history-round').textContent, /Bass & Inversions/)
+    await changePage(() => find('.quiz-breadcrumb a[href="#quizzes"]').click())
+    assert.ok(find('.quiz-card'))
+    assert.equal(document.querySelectorAll('.calendar-day').length, 35)
   } finally {
     await act(async () => root.unmount())
     audio.restore()

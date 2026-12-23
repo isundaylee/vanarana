@@ -29,11 +29,11 @@ const currentFeature = (hash: string) => {
 function currentRoute() {
   const [path, query = ''] = window.location.hash.split(/\?(.*)/)
   const feature = currentFeature(path)
-  return { feature, query, practice: readPractice(feature, query) }
+  return { feature, query, practice: readPractice(feature, query), historyOnly: path === '#quizzes/history' }
 }
 
 export default function FeatureApp() {
-  const [{ feature, query, practice }, setRoute] = useState(currentRoute)
+  const [{ feature, query, practice, historyOnly }, setRoute] = useState(currentRoute)
   function restart(result: QuizResult) {
     const quiz = quizzes.find(q => q.id === result.quizId)
     if (!quiz) return
@@ -66,7 +66,7 @@ export default function FeatureApp() {
       {inQuizzes && results.status && <p className="quiz-sync" role="status">{results.status}</p>}
       {quizzes.some(q => q.id === feature) && new URLSearchParams(query).has('practice') && !practice &&
         <p className="quiz-sync" role="alert">Invalid practice link. Choose a setup to start.</p>}
-      {feature === 'quizzes' && <QuizHub restart={restart} />}
+      {feature === 'quizzes' && <QuizHub restart={restart} historyOnly={historyOnly} />}
       {feature === 'practice-plan' &&
         <Suspense fallback={<p className="quiz-sync" role="status">Loading practice plan…</p>}>
           <PracticePlan />

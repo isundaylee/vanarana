@@ -1,4 +1,6 @@
 import PreviousSetups from './ear-training/PreviousSetups'
+import PracticeCalendar from './ear-training/PracticeCalendar'
+import { dayKey } from './ear-training/practiceCalendarData'
 import { describeSetup } from './ear-training/results/setups'
 import { useContext, useState } from 'react'
 import { quizCategories } from './ear-training/quizRegistry'
@@ -26,12 +28,20 @@ function QuizIcon({ id }: { id: string }) {
   </div>
 }
 
-export default function QuizHub({ restart }: { restart: (result: QuizResult) => void }) {
+export default function QuizHub({ restart, historyOnly }: { restart: (result: QuizResult) => void; historyOnly?: boolean }) {
   const { history } = useContext(Results)
   const [filter, setFilter] = useState('')
+  const [day, setDay] = useState('')
   const [review, setReview] = useState<ReviewPlan>()
   const [limit, setLimit] = useState(5)
-  const rows = history.results.filter(r => !filter || r.quizId === filter).sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+  const rows = history.results.filter(r => (!filter || r.quizId === filter) &&
+    (!day || (!r.retryOf && dayKey(new Date(r.timestamp)) === day)))
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+  function selectDay(value: string, track: string) {
+    setFilter(track)
+    setDay(value)
+    setLimit(5)
+  }
   const missed = rows.filter(r => !r.correct)
   const sessions = groupBy(rows, r => r.sessionId).sort((a, b) => b[1][0].timestamp.localeCompare(a[1][0].timestamp))
   const confusions = groupBy(missed, r => title(r) + ' · ' + labels(r).join(' → '))
@@ -42,7 +52,9 @@ export default function QuizHub({ restart }: { restart: (result: QuizResult) => 
   }
   if (review) return <Review {...review} close={() => setReview(undefined)} />
   return <main className="quiz-hub" aria-label="Quizzes">
-    <div className="quiz-category-list">{quizCategories.map(category => <section key={category.id} aria-labelledby={`category-${category.id}`}>
+    <div className="quiz-category-list">{historyOnly ? <nav className="quiz-breadcrumb">
+      <a href="#quizzes">← All quizzes</a><a href="#quizzes/practice-plan">Practice plan</a>
+    </nav> : quizCategories.map(category => <section key={category.id} aria-labelledby={`category-${category.id}`}>
       <header className="quiz-category-heading">
         <h1 id={`category-${category.id}`}>{category.title}</h1>
         {category.id === 'ear-training' &&
@@ -60,14 +72,15 @@ export default function QuizHub({ restart }: { restart: (result: QuizResult) => 
     </section>)}
     <section className="quiz-history">
       <header><h2>Practice history</h2>
-        <select aria-label="Filter quiz history" value={filter} onChange={e => { setFilter(e.target.value); setLimit(5) }}>
+        <select aria-label="Filter quiz history" value={filter} onChange={e => selectDay('', e.target.value)}>
           <option value="">All quizzes</option>
           {quizzes.map(q => <option key={q.id} value={q.id}>{q.title}</option>)}
         </select>
       </header>
+      <PracticeCalendar results={history.results} selected={day} selectedTrack={filter} onSelect={selectDay} />
       {!rows.length ? <p>Graded answers will appear here as you practice.</p> : <>
         <p>{summary(rows)} · {sessions.length} {sessions.length === 1 ? 'round' : 'rounds'}</p>
-        <PreviousSetups key={filter} filter={filter} start={restart} showQuiz={!filter} />
+        {!day && <PreviousSetups key={filter} filter={filter} start={restart} showQuiz={!filter} />}
         {!!missed.length && <div className="history-actions">
           <button onClick={() => practice(shuffled(missed.slice(0, 12)))}>Replay recent misses ({Math.min(12, missed.length)})</button>
           <button onClick={() => practice(adaptive(rows), 'adaptive')}>Practice weak spots</button>
@@ -116,7 +129,7 @@ export default function QuizHub({ restart }: { restart: (result: QuizResult) => 
           </div>
         </div>
       </>}
-      {!!history.imports.length && (!filter || filter === 'my-mistakes') &&
+      {!day && !!history.imports.length && (!filter || filter === 'my-mistakes') &&
         <small>Earlier My Mistakes totals count toward skill scores in that quiz. Individual answers were unavailable.</small>}
     </section></div>
   </main>
