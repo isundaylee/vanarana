@@ -1,9 +1,10 @@
+import { QueueContext, usePracticeQueue } from './ear-training/practiceQueueClient'
 import { practiceQuery, readPractice } from './ear-training/practiceLinks'
 import type { QuizResult } from './ear-training/results/schema'
 import { Results, useResults } from './ear-training/results/useResults'
 import HarmonyQuiz from './ear-training/HarmonyQuiz'
 import ChordProgressions from './ear-training/ChordProgressions'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import Chords from './App'
 import './ear-training/ear-training.css'
 import MistakeQuiz from './ear-training/MistakeQuiz'
@@ -16,6 +17,7 @@ import './features.css'
 const PracticePlan = lazy(() => import('./ear-training/PracticePlan'))
 const quizzes = quizCategories.flatMap(category => category.quizzes)
 const currentFeature = (hash: string) => {
+  if (hash.startsWith('#quizzes/queue/')) return 'queue'
   if (hash === '#quizzes/practice-plan') return 'practice-plan'
   if (hash === '#quizzes/ear-training/easily-confused-progressions' ||
       hash === '#quizzes/ear-training/5-over-7-vs-7m7b5') return 'bass-seven'
@@ -26,14 +28,15 @@ const currentFeature = (hash: string) => {
   return 'chords'
 }
 
-function currentRoute() {
-  const [path, query = ''] = window.location.hash.split(/\?(.*)/)
+function currentRoute(hash = window.location.hash) {
+  const [path, query = ''] = hash.split(/\?(.*)/)
   const feature = currentFeature(path)
-  return { feature, query, practice: readPractice(feature, query), historyOnly: path === '#quizzes/history' }
+  return { feature, query, queueId: feature === 'queue' ? path.slice('#quizzes/queue/'.length) : '', practice: readPractice(feature, query), historyOnly: path === '#quizzes/history' }
 }
 
 export default function FeatureApp() {
-  const [{ feature, query, practice, historyOnly }, setRoute] = useState(currentRoute)
+  const [route, setRoute] = useState(() => currentRoute())
+  const { feature, query, practice, historyOnly, queueId } = route
   function restart(result: QuizResult) {
     const quiz = quizzes.find(q => q.id === result.quizId)
     if (!quiz) return
@@ -44,7 +47,7 @@ export default function FeatureApp() {
   useEffect(() => {
     const navigate = (event: HashChangeEvent) => {
       const next = currentRoute()
-      if (next.practice && event.oldURL?.endsWith('#quizzes/practice-plan') && window.scrollY) window.scrollTo(0, 0)
+      if (window.scrollY && (next.feature === 'queue' || (next.practice && event.oldURL?.endsWith('#quizzes/practice-plan')))) window.scrollTo(0, 0)
       setRoute(next)
       setVisited(previous => new Set([...previous, next.feature]))
     }
@@ -67,19 +70,38 @@ export default function FeatureApp() {
       {quizzes.some(q => q.id === feature) && new URLSearchParams(query).has('practice') && !practice &&
         <p className="quiz-sync" role="alert">Invalid practice link. Choose a setup to start.</p>}
       {feature === 'quizzes' && <QuizHub restart={restart} historyOnly={historyOnly} />}
-      {feature === 'practice-plan' &&
-        <Suspense fallback={<p className="quiz-sync" role="status">Loading practice plan…</p>}>
-          <PracticePlan />
-        </Suspense>}
+      {(feature === 'practice-plan' || feature === 'queue') &&
+        <QueuePage key={queueId} id={queueId} />}
       {(feature === 'my-mistakes' || feature === 'bass-seven') &&
         <MistakeQuiz initial={practice?.quizId === 'my-mistakes' ? practice.settings : undefined}
           key={feature + query} bassSeven={feature === 'bass-seven'} />}
-      {(feature === 'chord-quality' || feature === 'bass-inversions' || feature === 'voice-separation') &&
-        <HarmonyQuiz key={feature + query} quizId={feature} explore={practice?.quizId === 'voice-separation' && practice.explore}
-          initial={practice?.quizId === feature ? practice.settings : undefined} />}
-      {feature === 'chord-progressions' && <ChordProgressions key={query} initial={practice?.quizId === 'chord-progressions' ? practice.settings : undefined} />}
-      {feature === 'dominant-colors' && <DominantColors key={query} initial={practice?.quizId === 'dominant-colors' ? practice.settings : undefined} />}
+      <TrainingQuiz route={route} />
     </Results.Provider>
     <div hidden={feature !== 'transcription'}>{visited.has('transcription') && <Transcription active={feature === 'transcription'} />}</div>
+  </>
+}
+
+function QueuePage({ id }: { id: string }) {
+  const queue = usePracticeQueue(id)
+  const route = useMemo(() => queue.active && currentRoute(queue.active.href), [queue.active])
+  return <QueueContext.Provider value={queue}>
+    {!id ? <Suspense fallback={<p className="quiz-sync" role="status">Loading practice plan…</p>}>
+      <PracticePlan />
+    </Suspense> : route ? <TrainingQuiz route={route} /> :
+      <p className="quiz-sync" role="status">{queue.busy ? 'Loading exercise…' : <>
+        {queue.error ? <>{queue.error} <button onClick={queue.refresh}>Retry</button></> : 'This exercise is no longer queued.'}
+        {' '}<a href="#quizzes/practice-plan">Back to practice plan</a>
+      </>}</p>}
+  </QueueContext.Provider>
+}
+
+function TrainingQuiz({ route }: { route: ReturnType<typeof currentRoute> }) {
+  const { feature, query, practice } = route
+  return <>
+    {(feature === 'chord-quality' || feature === 'bass-inversions' || feature === 'voice-separation') &&
+      <HarmonyQuiz key={feature + query} quizId={feature} explore={practice?.quizId === 'voice-separation' && practice.explore}
+        initial={practice?.quizId === feature ? practice.settings : undefined} />}
+    {feature === 'chord-progressions' && <ChordProgressions key={query} initial={practice?.quizId === 'chord-progressions' ? practice.settings : undefined} />}
+    {feature === 'dominant-colors' && <DominantColors key={query} initial={practice?.quizId === 'dominant-colors' ? practice.settings : undefined} />}
   </>
 }

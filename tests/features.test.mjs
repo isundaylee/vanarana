@@ -731,7 +731,7 @@ test('practice plan groups valid links and returns from each track without start
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/' + plan })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  const audio = installAudioMock(window, { fetch: async () => Response.json({ results: [], imports: [] }) })
+  const audio = installAudioMock(window, { fetch: async url => Response.json(url.endsWith('/queue') ? { items: [] } : { results: [], imports: [] }) })
   const root = createRoot(document.getElementById('root'))
   const find = selector => document.querySelector(selector)
   const follow = link => changePage(() => link.click())
@@ -742,7 +742,7 @@ test('practice plan groups valid links and returns from each track without start
     assert.ok(page)
     const ids = practiceTracks.map(t => t.id).sort()
     assert.deepEqual(ids, ['bass-inversions', 'chord-progressions', 'chord-quality', 'dominant-colors', 'voice-separation'])
-    assert.equal(page.querySelectorAll('section').length, ids.length)
+    assert.equal(page.querySelectorAll('.plan-track').length, ids.length)
     assert.equal(page.querySelectorAll('details').length, 0)
     assert.equal(page.querySelectorAll('.plan-drill').length, practiceTracks.flatMap(t => t.drills).length)
 
@@ -772,7 +772,7 @@ test('practice plan groups valid links and returns from each track without start
     await follow(find('.quiz-hub a[href="#quizzes/practice-plan"]'))
     assert.ok(find('main.practice-plan'))
     assert.equal(audio.sources.length, 0)
-    assert.ok(audio.fetches.every(f => f.url === '/api/quiz-results' && !f.init.method))
+    assert.ok(audio.fetches.every(f => ['/api/quiz-results', '/api/quiz-results/queue'].includes(f.url) && !f.init.method))
   } finally {
     await act(async () => root.unmount())
     audio.restore()
@@ -949,6 +949,76 @@ test('weekly calendar filters history by track and local date, excluding retries
     await changePage(() => find('.quiz-breadcrumb a[href="#quizzes"]').click())
     assert.ok(find('.quiz-card'))
     assert.equal(document.querySelectorAll('.calendar-day').length, 35)
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})
+
+test('queued rounds survive leaving, consume only on completion and show later coach additions', async () => {
+  const plan = '#quizzes/practice-plan'
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/' + plan, pretendToBeVisual: true })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  let items = []
+  let serial = 0
+  const changes = []
+  const audio = installAudioMock(window, { fetch: async (url, init) => {
+    if (url === '/api/quiz-results/queue') {
+      if (init.method === 'POST') {
+        const change = JSON.parse(init.body)
+        changes.push(change.action)
+        if (change.action === 'append') items.push({ ...change.items[0], id: String(++serial).padStart(32, '0') })
+        else items = items.filter(i => i.id !== change.id)
+      }
+      return Response.json({ items })
+    }
+    if (url === '/api/quiz-results') return Response.json({ results: [], imports: [] })
+    return new Response(new ArrayBuffer(16))
+  } })
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  const click = selector => act(async () => find(selector).click())
+  const follow = selector => changePage(() => find(selector).click())
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    for (const track of ['dominant-colors', 'chord-quality', 'chord-quality']) {
+      await click(`[aria-labelledby="plan-${track}"] .queue-add`)
+    }
+    await click('.queue-remove')
+    assert.equal(items.length, 2)
+    assert.equal(items[0].href, items[1].href)
+    await follow('.queue-start')
+    const first = window.location.hash
+    await press(' ')
+    await press('1')
+    await follow('.quiz-breadcrumb a[href="#quizzes/practice-plan"]')
+    assert.equal(items.length, 2)
+    await follow('.queue-start')
+    assert.equal(window.location.hash, first)
+    for (let round = 0; round < 2; round++) {
+      await press(' ')
+      for (let i = 0; i < 8; i++) {
+        await press('1')
+        assert.equal(items.length, 2 - round)
+        await press('Enter')
+      }
+      assert.equal(items.length, 1 - round)
+      if (!round) {
+        await follow('.queued-next a')
+        assert.notEqual(window.location.hash, first)
+      }
+    }
+    assert.deepEqual(changes, ['append', 'append', 'append', 'remove', 'complete', 'complete'])
+    assert.equal(find('.queued-next a').hash, plan)
+    items.push({ title: 'Added later', href: '#quizzes/ear-training/bass-inversions?practice=inversion', id: 'a'.repeat(32) })
+    await act(async () => window.dispatchEvent(new window.Event('focus')))
+    assert.match(find('.queued-next a').textContent, /Added later/)
+    await follow('.queued-next a')
+    assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
+    await changePage(() => { window.location.hash = first })
+    assert.match(find('.quiz-sync').textContent, /no longer queued/)
   } finally {
     await act(async () => root.unmount())
     audio.restore()

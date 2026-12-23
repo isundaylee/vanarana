@@ -54,6 +54,8 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 
 The [practice plan](#quizzes/practice-plan) lists all curated exercises by track, with one recommended starting point in each group. Up to three recently practiced setups appear first, followed by the remaining exercises in teaching order.
 
+Use **+ Queue** to add a graded round to the shared practice queue. You can add the same setup more than once. Choose **Start** at the top of the plan. When you reach the score screen, the completed round leaves the queue and **Next in queue** opens the next exercise. The plan and score screen check for additions every ten seconds while visible. Leaving early, changing the setup, or using a regular practice link leaves the queued round pending. Reopening it starts a fresh round. Use × to remove an exercise.
+
 [Practice history](#quizzes/history) shows the five training tracks across the last seven days in your local time zone. Each cell counts graded answers, excluding linked retries. Select a count to see that day's rounds and scores for the track. Select it again to clear the filter. My Mistakes remains available in the history dropdown.
 
 A practice link opens a new round with the specified settings. For example, [plain 7, ♭9 and 9](#quizzes/ear-training/dominant-colors?practice=7,b9,9&randomRoot=1&vary=1) uses random roots and varied voicings. Starting from Practice history also gives you a link you can bookmark. The URL captures the starting setup. Later edits stay in the current session.
