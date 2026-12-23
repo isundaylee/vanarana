@@ -29,7 +29,7 @@ For other quizzes, use the corresponding results folder or API. Preserve all qui
 
 Whenever recommending a next exercise, especially when the learner is ready to move on, include a clickable Markdown link that opens the exact setup at question one. Include it in the response even if the journal already has the link. Keep the next block's link current in the journal.
 
-Build links from the most recent Vanarana address in the conversation or journal. Skip browser checks, server probes and link validation for every coaching recommendation, including new setups. Only troubleshoot links if the learner asks.
+Use https://vanarana.ljh.me for all Vanarana links unless the learner explicitly requests another address. This origin opens the installed Mac web app. Skip browser checks, server probes and link validation for every coaching recommendation, including new setups. Only troubleshoot links if the learner asks.
 
 Append the query **after** the hash route. Examples below are paths to join to the saved origin. The parser and serializer are in `src/ear-training/practiceLinks.ts`.
 
