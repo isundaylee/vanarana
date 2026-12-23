@@ -965,11 +965,13 @@ test('queued rounds survive leaving, consume only on completion and show later c
   let items = []
   let serial = 0
   const changes = []
+  const completion = Promise.withResolvers()
   const audio = installAudioMock(window, { fetch: async (url, init) => {
     if (url === '/api/quiz-results/queue') {
       if (init.method === 'POST') {
         const change = JSON.parse(init.body)
         changes.push(change.action)
+        if (change.action === 'complete') await completion.promise
         if (change.action === 'append') items.push({ ...change.items[0], id: String(++serial).padStart(32, '0') })
         else items = items.filter(i => i.id !== change.id)
       }
@@ -1017,17 +1019,27 @@ test('queued rounds survive leaving, consume only on completion and show later c
         assert.equal(items.length, 2 - round)
         await press('Enter')
       }
-      assert.equal(items.length, 1 - round)
       if (!round) {
-        await follow('.queued-next a')
-        assert.notEqual(window.location.hash, first)
+        assert.match(find('.quiz-activity').textContent, /Practice missed questions/)
+        await press('Enter')
+        assert.ok(find('.ear-score'), 'Enter waits for the queue update')
+        await act(async () => completion.resolve())
+        const next = find('.queued-next a').hash
+        assert.notEqual(next, first)
+        assert.equal(find('.quiz-activity [aria-keyshortcuts="Enter"]'), find('.queued-next a'))
+        await changePage(() => window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', cancelable: true })))
+        assert.equal(window.location.hash, next)
+        assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
       }
+      assert.equal(items.length, 1 - round)
     }
     assert.deepEqual(changes, ['append', 'append', 'append', 'remove', 'remove', 'complete', 'complete'])
     assert.equal(find('.queued-next a').hash, plan)
+    assert.equal(find('.quiz-activity [aria-keyshortcuts="Enter"]').textContent, 'New round')
     items.push({ title: 'Added later', href: '#quizzes/ear-training/bass-inversions?practice=inversion', id: 'a'.repeat(32) })
     await act(async () => window.dispatchEvent(new window.Event('focus')))
     assert.match(find('.queued-next a').textContent, /Added later/)
+    assert.equal(find('.quiz-activity [aria-keyshortcuts="Enter"]'), find('.queued-next a'))
     await follow('.queued-next a')
     assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
     await changePage(() => { window.location.hash = first })
