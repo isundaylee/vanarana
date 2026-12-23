@@ -15,7 +15,7 @@ For a quick “check”, use the active drill and last reviewed UTC timestamp fr
 python3 scripts/practice.py --quiz chord-quality --after "$last_reviewed"
 ```
 
-Choose `dominant-colors` (default), `chord-quality`, `bass-inversions`, `voice-separation`, or `chord-progressions`. Use `--quiz all` for a shared time window across those five. Omit `--after` for a full baseline. Use `--through` for an inclusive cutoff. The helper reads `~/.vanarana/quiz-results` or the root specified by `VANARANA_QUIZ_DIR` or `--directory`. Offline uploads can arrive late. Investigate discrepancies only when needed.
+Choose `dominant-colors` (default), `chord-quality`, `bass-inversions`, `voice-separation`, or `chord-progressions`. Use `--quiz all` for a shared time window across those five. Omit `--after` for a full baseline. Use `--through` for an inclusive cutoff. The helper reads `~/.vanarana/quiz-results` or the root specified by `VANARANA_QUIZ_DIR` or `--directory`. Session files live under `<quiz>/YYYY/MM/DD/<session>.json` in UTC. The helper uses each quiz’s `cross-date.json` when present to include sessions crossing UTC dates. Offline uploads can arrive late. If you suspect a missing answer, widen the timestamp window. Investigate discrepancies only when needed.
 
 Keep routine replies short. Lead with the score, one useful observation and the next drill link. If there are no new answers, say so and stop. Reuse session context and batch local reads. Avoid unrelated history checks and repeated explanations.
 

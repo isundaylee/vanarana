@@ -2,8 +2,9 @@
 import argparse
 import json
 import os
+import re
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from statistics import median
 
@@ -138,9 +139,40 @@ def main():
         print("No matching graded answers.")
 
 
+def session_files(folder, after, through):
+    start = after.date().isoformat() if after else date.min.isoformat()
+    end = through.date().isoformat() if through else date.max.isoformat()
+
+    # Exclude entire years and months before listing individual sessions.
+    for year in folder.glob("[0-9]" * 4):
+        if not start[:4] <= year.name <= end[:4]:
+            continue
+        for month in year.glob("[0-9]" * 2):
+            prefix = f"{year.name}-{month.name}"
+            if not start[:7] <= prefix <= end[:7]:
+                continue
+            for day in month.glob("[0-9]" * 2):
+                if start <= f"{prefix}-{day.name}" <= end:
+                    yield from day.glob("*.json")
+
+    # A session stays under its first received answer's day. An offline
+    # batch can extend its range in either direction, even across years.
+    index = folder / "cross-date.json"
+    if (after or through) and index.is_file():
+        for session, span in json.loads(index.read_text(encoding="utf-8")).items():
+            if start <= span["day"] <= end or span["last"] < start or span["first"] > end:
+                continue
+            if not re.fullmatch("[a-f0-9]{32}", session):
+                continue
+            day = date.fromisoformat(span["day"])
+            path = folder / day.isoformat().replace("-", "/") / f"{session}.json"
+            if path.is_file():
+                yield path
+
+
 def read_answers(folder, after, through):
     answers = {}
-    for path in folder.glob("*.json"):
+    for path in session_files(folder, after, through):
         for row in json.loads(path.read_text(encoding="utf-8")):
             if row["quizId"] != folder.name or row.get("retryOf"):
                 continue
