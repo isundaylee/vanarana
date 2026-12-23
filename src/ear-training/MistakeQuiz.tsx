@@ -2,7 +2,7 @@ import { useAutoAdvance } from './usePractice'
 import AnswerPiano from './AnswerPiano'
 import type { SavedSettings } from './results/setups'
 import QuizPage from './QuizPage'
-import { NewRoundButton, ProgressBar } from './PracticeControls'
+import { NewRoundButton, ProgressBar, ResetAnswerButton } from './PracticeControls'
 import { Results, useRecorder } from './results/useResults'
 import { mistakeAnswer, totals } from './results/answers'
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -31,8 +31,9 @@ const descriptions: Record<Group, string> = {
   'Shared notes': 'Look for a missing, extra or replaced note. The labels describe your earlier entry relative to the reference.',
 }
 
-export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, padding, setPadding, onPlay, onGrade, onNext, last }: {
+export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, padding, setPadding, onPlay, onGrade, onReset, onNext, last }: {
   autoPlay?: boolean
+  onReset?: () => void
   savedPhrase?: number[][]
   group: Group
   padding: typeof defaultContext
@@ -234,6 +235,11 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
       </button>
     })}</div>
     {answer ? <>
+      {onReset && <ResetAnswerButton reset={() => {
+        stop()
+        setAnswer(undefined)
+        onReset()
+      }} />}
       <div role="status" className={'ear-feedback' + (answer === target ? '' : ' missed')}>
         <h3>{answer === target ? 'Correct' : 'Answer · ' + label(target)}</h3>
         <AnswerPiano label={clip ? 'Piano comparison' : 'Target voicing'}
@@ -354,7 +360,12 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
         </> : question ? <>
           <ProgressBar index={index} total={round.length} completed={index + Number(results[index] !== undefined)} score={score + ' correct'} />
           <div className="quiz-caption">{mode} · {group}</div>
-          <Prompt key={index} autoPlay={index > 0} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode} onPlay={recorder.played} onGrade={grade} onNext={advance} last={index === round.length - 1} />
+          <Prompt key={index} autoPlay={index > 0} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode}
+            onPlay={recorder.played} onGrade={grade} onNext={advance} last={index === round.length - 1}
+            onReset={() => {
+              recorder.undo()
+              setResults(results.slice(0, index))
+            }} />
         </> : <>
           <h2>Round complete</h2>
           <div className="ear-score">{score} / {answered}</div>

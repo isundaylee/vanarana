@@ -1,4 +1,5 @@
 import VoiceBreakdown from './VoiceBreakdown'
+import { ResetAnswerButton } from './PracticeControls'
 import { ascending, isolate, voiceName, voicePitch } from './voicePractice'
 import { directions } from './bass'
 import AnswerPiano from './AnswerPiano'
@@ -22,8 +23,9 @@ export function Breakdown({ prompt, audio }: { prompt: Prompt; audio: Playback }
   </>
 }
 
-export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, submit, next, last }: {
+export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, submit, reset, next, last }: {
   prompt: Prompt; audio: Playback; heard: boolean; guess?: string
+  reset?: () => void
   listen: () => void; submit: (choice: string) => void; next: () => void; last: boolean
 }) {
   const { settings, expected } = prompt
@@ -69,6 +71,7 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, sub
       })}
     </div>
     {guess && <>
+      {reset && <ResetAnswerButton reset={reset} />}
       <div role="status" className={'ear-feedback' + (guess === expected ? '' : ' missed')}>
         <h3>{guess === expected ? '✓ Correct' : 'You chose ' + label(settings, guess) + '. Answer'} · {label(settings, expected)}</h3>
         {otherVoice && <p>You heard another note in the same voicing. Sing the highlighted note and replay them together.</p>}

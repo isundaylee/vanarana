@@ -20,12 +20,13 @@ export default function QuizPage({ title, controls, setup, summary, shortcut, ba
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       const key = event.key === ' ' || event.code === 'Space' ? 'Space' : event.key
       const modeKey = /^[epl]$/i.test(key)
-      if (!modeKey && !/^(Space|Enter|[1-9])$/.test(key)) return
+      if (!modeKey && !/^(Space|Enter|Backspace|[1-9])$/.test(key)) return
       const target = event.target instanceof window.HTMLElement ? event.target : null
       if (target?.isContentEditable || target?.closest('input, select, textarea, summary, a, [role="slider"]')) return
       // A click can leave focus on the mode picker or the previous answer.
       const focused = target?.closest('button')
-      if (!modeKey && focused && !focused.matches('.quiz-activity [aria-keyshortcuts], .mistake-modes [aria-pressed=true]')) return
+      if (focused?.matches('.ear-reset-answer') && (key === 'Enter' || key === 'Space')) return
+      if (!modeKey && key !== 'Backspace' && focused && !focused.matches('.quiz-activity [aria-keyshortcuts], .mistake-modes [aria-pressed=true]')) return
       const shortcut = modeKey ? key.toUpperCase() : key
       const button = page.current?.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${shortcut}"]`)
       if (!button) return

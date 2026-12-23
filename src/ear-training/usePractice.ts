@@ -15,12 +15,13 @@ export function useAutoAdvance(enabled: boolean, advance: () => void, delayMs = 
 type RoundControls<Q> = {
   mode: string
   onAdvance: (question: Q | undefined) => void
+  onResetAnswer: () => void
   loading?: boolean
   delayMs?: number
 }
 
 export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer: A) => number,
-  { mode, onAdvance, loading, delayMs }: RoundControls<Q>) {
+  { mode, onAdvance, onResetAnswer, loading, delayMs }: RoundControls<Q>) {
   const recorder = useRecorder()
   const [round, setRound] = useState(generate)
   const [index, setIndex] = useState(0)
@@ -45,11 +46,19 @@ export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer:
     onAdvance(round[index + 1])
   }
 
+  function resetAnswer() {
+    if (answers.length > index) {
+      recorder.undo()
+      setAnswers(answers.slice(0, index))
+    }
+    onResetAnswer()
+  }
+
   useAutoAdvance(mode === 'Practice' && !loading && scores[index] === 1, advance, delayMs)
 
   return {
     round, index, answers, heard, played: () => { recorder.played(); setHeard(true) }, record: recorder.record, score, missed, start, advance,
-    target: round[index], guess: answers[index], submit: (answer: A) => setAnswers([...answers, answer]),
+    target: round[index], guess: answers[index], submit: (answer: A) => setAnswers([...answers, answer]), resetAnswer,
   }
 }
 

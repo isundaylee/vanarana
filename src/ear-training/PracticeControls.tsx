@@ -35,6 +35,11 @@ export function NewRoundButton({ start, secondary = false }: { start: () => void
     aria-keyshortcuts="Enter" onClick={() => start()}>New round</button>
 }
 
+export function ResetAnswerButton({ reset }: { reset: () => void }) {
+  return <button className="ear-text-button ear-reset-answer" aria-keyshortcuts="Backspace"
+    onClick={reset}>Reset answer</button>
+}
+
 export function RoundResults<Q>({ session, restart, children }: {
   session: Progress & { missed: Q[] }; restart: (order?: Q[]) => void; children?: React.ReactNode
 }) {

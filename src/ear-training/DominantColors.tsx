@@ -1,7 +1,7 @@
 import AnswerPiano from './AnswerPiano'
 import QuizPage from './QuizPage'
 import { colorAnswer } from './results/answers'
-import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
+import { ModePicker, ResetAnswerButton, RoundProgress, RoundResults, type Mode } from './PracticeControls'
 import PreviousSetups from './PreviousSetups'
 import { lessonFor, type SavedSettings } from './results/setups'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -145,6 +145,10 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
       if (next) void playTarget(next.answer, next, 'question')
       else stop()
     },
+    onResetAnswer() {
+      stop()
+      setDraft(null)
+    },
   })
   const { round, index, heard, target, guess } = session
   const [draft, setDraft] = useState<Color[] | null>(null)
@@ -282,6 +286,7 @@ function Session({ instrument, settings, mode, selection, setSelection }: {
         })}
       </div>
       {multi && !guess && <button aria-keyshortcuts="Enter" className="ear-primary" disabled={!draft || loading} onClick={() => draft && submit(draft)}>Check answer</button>}
+      {(guess || draft) && <ResetAnswerButton reset={session.resetAnswer} />}
       {guess && <AnswerPiano pitches={notes(target.answer, target).full} dominant={target} />}
       {result && !correct && <>
         <div role="status" className="ear-feedback missed">

@@ -103,6 +103,7 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
   const ordering = 'balance' in settings && settings.stage === 'order'
   const session = useRound<Prompt, string>(() => round(settings), (p, answer) => Number(p.expected === answer), {
     mode, loading: ordering && audio.loading,
+    onResetAnswer: audio.stop,
     // The three-note reveal lasts 0.9 + 0.9 + 1.4 seconds.
     delayMs: ordering ? 3500 : undefined,
     onAdvance(next) {
@@ -210,6 +211,7 @@ function Session({ settings, mode }: { settings: Settings; mode: Mode }) {
     </RoundResults> : <>
       <RoundProgress session={session} loading={audio.loading} restart={() => restart()} />
       <HarmonyPrompt prompt={withLevel(target, boost)} audio={audio} heard={heard} guess={guess} listen={() => ask(target)}
+        reset={session.resetAnswer}
         submit={choice => {
           session.record(index, grade(withLevel(target, heardBoost.current), choice))
           session.submit(choice)

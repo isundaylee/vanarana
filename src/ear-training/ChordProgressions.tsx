@@ -4,7 +4,7 @@ import type { SavedSettings } from './results/setups'
 import PreviousSetups from './PreviousSetups'
 import QuizPage from './QuizPage'
 import { progressionAnswer } from './results/answers'
-import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
+import { ModePicker, ResetAnswerButton, RoundProgress, RoundResults, type Mode } from './PracticeControls'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Instrument } from '../data/samples'
 import { KEYS } from '../transcription/model'
@@ -102,6 +102,7 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
   const { play, stop, loading, error } = usePlayback(instrument, mode)
   const session = useRound<Question, Arrival>(() => questions(settings), (q, a) => Number(q.answer === a), {
     mode, loading, delayMs: DURATION_SECONDS * 1000,
+    onResetAnswer: stop,
     onAdvance(next) {
       if (next) void ask(next)
       else stop()
@@ -213,6 +214,7 @@ function Session({ settings, mode, instrument }: { settings: Settings; mode: Mod
       })}
     </div>
     {guess && <>
+      <ResetAnswerButton reset={session.resetAnswer} />
       <div role="status" className={'ear-feedback' + (guess !== target.answer ? ' missed' : '')}>
         <h3>{guess === target.answer ? '✓ Correct' : 'You chose ' + guess} · Destination {target.answer}</h3>
         <Analysis question={target} />
