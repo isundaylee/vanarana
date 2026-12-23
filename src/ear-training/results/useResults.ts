@@ -1,3 +1,5 @@
+import { watchRevisions } from '../../watchRevisions'
+import { milestoneState } from '../milestones'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { empty, load, merge, newId, Outbox, type Submission } from './client'
 import type { Answer, QuizResult } from './schema'
@@ -31,7 +33,12 @@ export function useResults(active: boolean) {
       try {
         const remote = await load(controller.signal)
         if (!controller.signal.aborted && loading.current === updates) {
-          setHistory(merge(remote, updates))
+          setHistory(current => {
+            const merged = merge(remote, updates)
+            // A coach update can arrive while the larger history snapshot is loading.
+            return (current.milestones?.revision ?? 0) > (remote.milestones?.revision ?? 0)
+              ? { ...merged, milestones: current.milestones } : merged
+          })
           setFailed(false)
         }
       } catch { if (!controller.signal.aborted && loading.current === updates) setFailed(true) }
@@ -48,6 +55,19 @@ export function useResults(active: boolean) {
       window.clearInterval(timer)
     }
   }, [active, outbox, flush])
+
+  const hasMilestones = !!history.milestones
+  useEffect(() => {
+    if (!active || !hasMilestones) return
+    const endpoint = '/api/quiz-results/milestones'
+    return watchRevisions(endpoint, async signal => {
+      const response = await fetch(endpoint, { signal, cache: 'no-store' })
+      if (!response.ok) return
+      const { revision, completed } = await response.json()
+      const milestones = milestoneState.parse({ revision, completed })
+      setHistory(h => (h.milestones?.revision ?? -1) < revision ? { ...h, milestones } : h)
+    })
+  }, [active, hasMilestones])
 
   function save(result: Submission) {
     outbox.add(result)

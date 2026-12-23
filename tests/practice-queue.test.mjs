@@ -21,7 +21,7 @@ async function fixture(t) {
   })
   const url = 'http://127.0.0.1:' + server.address().port + '/api/quiz-results'
   return {
-    url,
+    url, directory,
     restart: () => { api = quizApi(directory) },
     get: async (path = '/queue') => (await fetch(url + path)).json(),
     post: (value, headers = {}) => fetch(url + '/queue', {
@@ -80,7 +80,7 @@ test('queue keeps simultaneous batches, including repeated setups, across restar
   }
   restart()
   assert.deepEqual(await get(), { items: saved.slice(2) })
-  assert.deepEqual(await get(''), { results: [], imports: [] })
+  assert.deepEqual(await get(''), { results: [], imports: [], milestones: { revision: 0, completed: {} } })
 })
 
 test('queue rejects invalid batches atomically and accepts only graded internal practice links', async t => {
@@ -99,4 +99,50 @@ test('queue rejects invalid batches atomically and accepts only graded internal 
   }
   assert.equal((await post({ action: 'remove', id: '' })).status, 400)
   assert.deepEqual(await get(), { items: [] })
+})
+
+test('only local coach commands change milestones and a restart keeps state separate from queue and results', async t => {
+  const { url, directory, restart, get } = await fixture(t)
+  const { writeFileSync } = await import('node:fs')
+  const endpoint = url + '/milestones'
+  const serverOrigin = new URL(url).origin
+  const change = { revision: 0, track: 'dominant-colors', action: 'advance', milestone: 'ninths' }
+  const send = (body, headers = {}) => fetch(endpoint, { method: 'POST', body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer local-test', ...headers } })
+  assert.equal((await send(change)).status, 403)
+  writeFileSync(join(directory, '.coach-token'), 'local-test')
+  assert.equal((await send(change, { Authorization: 'Bearer wrong' })).status, 403)
+  assert.equal((await send(change, { Origin: serverOrigin })).status, 403)
+  assert.equal((await send({ ...change, track: 'bad' })).status, 400)
+  assert.equal((await send({ ...change, milestone: 'extended' })).status, 409)
+  const socket = new WebSocket(endpoint.replace('http:', 'ws:') + '/events', { origin: serverOrigin })
+  t.after(() => socket.terminate())
+  await once(socket, 'open')
+  const received = once(socket, 'message')
+  const replies = await Promise.all([send(change), send(change)])
+  assert.deepEqual(replies.map(r => r.status).sort(), [200, 409])
+  assert.equal((await received)[0].toString(), '1')
+  restart()
+  const saved = await get('/milestones')
+  assert.equal(saved.completed['dominant-colors'][0].id, 'ninths')
+  assert.equal(saved.curriculum.length, 6)
+  assert.equal((await get('')).milestones.revision, 1)
+  assert.deepEqual((await get('')).results, [])
+  assert.deepEqual(await get(), { items: [] })
+  assert.equal((await send({ ...change, revision: 1, action: 'undo' })).status, 200)
+  assert.deepEqual((await get('/milestones')).completed['dominant-colors'], [])
+})
+
+test('coach helper advances and corrects a milestone using the local API', async t => {
+  const { execFile } = await import('node:child_process')
+  const { promisify } = await import('node:util')
+  const { directory, url, get } = await fixture(t)
+  const run = (...args) => promisify(execFile)('python3', [
+    '.agents/skills/ear-practice-coach/scripts/milestones.py', '--origin', new URL(url).origin, 'dominant-colors', ...args,
+  ], { env: { ...process.env, VANARANA_QUIZ_DIR: directory } })
+  assert.match((await run()).stdout, /ninths · active/)
+  assert.match((await run('--advance', 'ninths')).stdout, /thirteenths · active/)
+  assert.equal((await get('/milestones')).revision, 1)
+  assert.match((await run('--undo', 'ninths')).stdout, /ninths · active/)
+  assert.equal((await get('/milestones')).revision, 2)
 })

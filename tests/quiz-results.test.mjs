@@ -109,8 +109,8 @@ test('session files survive restart, accept concurrent answers and reject confli
   assert.equal(await post(legacy, '/legacy'), 201)
   assert.equal(await post(legacy, '/legacy'), 200)
   url = await start()
-  assert.deepEqual(await (await fetch(url)).json(), { results: [answer, second], imports: [legacy] })
-  assert.deepEqual(await (await fetch(url + '?quizId=dominant-colors')).json(), { results: [], imports: [] })
+  assert.deepEqual(await (await fetch(url)).json(), { results: [answer, second], imports: [legacy], milestones: { revision: 0, completed: {} } })
+  assert.deepEqual(await (await fetch(url + '?quizId=dominant-colors')).json(), { results: [], imports: [], milestones: { revision: 0, completed: {} } })
 })
 
 test('UTC session folders survive midnight, offline uploads, retries and restarts', async t => {
@@ -228,7 +228,7 @@ test('progress details group matching answers and queue the original exercise se
   const click = selector => act(async () => find(selector).click())
   assert.equal(find('.recent-rounds').open, false)
   assert.equal(find('.progress-breakdown'), null)
-  await click('.progress-toggle')
+  await click('.progress-toggle[aria-label^="Chord Progressions"]')
   assert.match(find('.progress-breakdown').textContent, /ii → vi 2×/)
   assert.match(find('.progress-breakdown').textContent, /ii 6\/8 · 75%/)
   await click('.progress-queue button')
@@ -237,7 +237,7 @@ test('progress details group matching answers and queue the original exercise se
   assert.equal(path, '#quizzes/ear-training/chord-progressions')
   assert.deepEqual(readPractice(answer.quizId, query).settings, settings)
   assert.match(find('.progress-queue').textContent, /1 queued/)
-  await click('.progress-toggle')
+  await click('.progress-toggle[aria-label^="Chord Progressions"]')
   assert.equal(find('.progress-breakdown'), null)
 })
 

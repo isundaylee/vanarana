@@ -694,7 +694,7 @@ test('practice plan groups valid links and returns from each track without start
 
     const seen = new Set()
     for (const track of practiceTracks) {
-      assert.equal(track.drills.filter(d => d.primary).length, 1)
+      assert.equal(track.drills.filter(d => d.milestone).length > 1, true)
       for (const drill of track.drills) {
         const [path, query] = drill.href.split('?')
         assert.equal(path, '#quizzes/ear-training/' + track.id)
@@ -705,7 +705,7 @@ test('practice plan groups valid links and returns from each track without start
         const link = find(`.practice-plan a[href="${drill.href}"]`)
         assert.ok(link, drill.name)
         assert.equal(link.closest('[hidden]'), null)
-        assert.equal(link.textContent.includes('Primary target'), drill.primary)
+        assert.equal(link.textContent.includes('Primary target'), track.drills.find(d => d.milestone) === drill)
         await follow(link)
         assert.equal(find('.quiz-sync[role=alert]'), null)
         assert.equal(find('.mistake-modes [aria-pressed=true]').textContent, setup.explore ? 'Explore' : 'Practice')

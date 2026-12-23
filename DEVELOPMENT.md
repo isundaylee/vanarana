@@ -25,7 +25,7 @@ DOM and playback tests mock Web Audio and MIDI. Passing tests do not verify audi
 
 Vite dev and preview include the API. Keep the server on a trusted internal network. Anyone with access can read, change, or delete transcriptions without signing in.
 
-For production, build with Node 24+ and run `npm start` from the repository root. The Node server needs `dist/`, `server.mjs`, `library.mjs`, `revision-feed.mjs`, `src/transcription/model.ts`, `src/transcription/package.ts` and production dependencies. Static hosting alone cannot save charts. The server binds to `127.0.0.1:3000` by default. Override `HOST` and `PORT` as needed. For direct LAN access, set `HOST` to the internal interface address. If using a reverse proxy, preserve the public Host, Origin, If-Match, If-None-Match and ETag headers and pass WebSocket upgrades on `/api/transcriptions/events` and `/api/quiz-results/queue/events`. Allow requests up to 36 MB for ZIP imports.
+For production, build with Node 24+ and run `npm start` from the repository root. The Node server needs `dist/`, `server.mjs`, `library.mjs`, `revision-feed.mjs`, `src/transcription/model.ts`, `src/transcription/package.ts` and production dependencies. Static hosting alone cannot save charts. The server binds to `127.0.0.1:3000` by default. Override `HOST` and `PORT` as needed. For direct LAN access, set `HOST` to the internal interface address. If using a reverse proxy, preserve the public Host, Origin, If-Match, If-None-Match and ETag headers and pass WebSocket upgrades on `/api/transcriptions/events`, `/api/quiz-results/queue/events` and `/api/quiz-results/milestones/events`. Allow requests up to 36 MB for ZIP imports.
 
 Set `VANARANA_DATA_DIR` to a persistent, private directory outside the project and web root. It defaults to `~/.vanarana/transcriptions`. Use one server process per directory, including dev and preview. Back up the entire directory while writes are paused. Each chart has a stable ID folder holding a JSON file named by its content hash. The ordered `index.json` references the current files. A save writes changed files, atomically replaces the index, then removes old files. An interrupted save can leave unreferenced files. Avoid editing files directly.
 
@@ -138,7 +138,8 @@ Keep chart editing/recording actions in the top settings grid. Done and Undo sta
 
 Run one server process per private results directory. Set `VANARANA_QUIZ_DIR` to override
 `~/.vanarana/quiz-results`. Back up this directory alongside the transcription library.
-Include `quiz-results.mjs`, `practice-queue.mjs`, `src/ear-training/results/schema.ts`,
+Include `content/quizzes/categories.json`, `src/ear-training/quizRegistry.ts`,
+`src/ear-training/milestones.ts`, `src/ear-training/practicePlanData.ts`, `quiz-results.mjs`, `practice-queue.mjs`, `src/ear-training/results/schema.ts`,
 `src/ear-training/practiceLinks.ts`, `src/ear-training/dominantVoicings.ts`,
 `src/ear-training/mistakes.ts`, `src/transcription/model.ts`,
 `src/ear-training/voices.ts`, `src/ear-training/bass.ts`, `src/ear-training/chromatic.ts`,
@@ -149,7 +150,7 @@ reference excerpts. Recording replay depends on the original chart audio remaini
 
 POST a versioned graded answer as JSON to `/api/quiz-results`. Reuse its ID, session ID
 and question index on retry. GET the same path (optionally with `?quizId=...`) for
-`{ results, imports }`. Each round is one array at
+`{ results, imports, milestones }`. Each round is one array at
 `<quizId>/YYYY/MM/DD/<sessionId>.json`. The timestamp on the first accepted
 answer determines the UTC folder. Later answers stay in that file, even across
 midnight or when offline submissions arrive out of order. For rounds spanning
@@ -157,6 +158,14 @@ multiple dates, `<quizId>/cross-date.json` records the folder date and the first
 and last answer dates. Include this index in backups so date-filtered coaching
 checks can find those answers. The `legacy` directory holds separate browser
 imports of My Mistakes tag totals.
+
+### Coach-managed milestones
+
+GET `/api/quiz-results/milestones` returns the curriculum, revision and completed steps with UTC completion times. The first unfinished step is active. Milestone IDs live in `practicePlanData.ts`. Preserve their order and setup once completed. The server stores changes in `milestones.json` at the archive root. Absence means revision zero. Keep the directory private and outside the web root.
+
+Use `python3 .agents/skills/ear-practice-coach/scripts/milestones.py` on the server host. The helper supports the same local origin and results directory overrides as the queue and score tools. Its first write creates a private `.coach-token` file. POST to the same endpoint accepts `{ track, action, milestone, revision }` from a local non-browser client with that bearer token. Use `advance` with the active ID or `undo` with the most recently completed ID. A stale revision or step returns 409. The milestones event feed broadcasts the new revision. Neither action changes quiz results or queued exercises.
+
+### Shared queue
 
 GET `/api/quiz-results/queue` for the shared pending exercises in order. POST
 `{ action: "append", items: [{ title, href }] }` with graded practice links or

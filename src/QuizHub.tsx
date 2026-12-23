@@ -59,7 +59,7 @@ export default function QuizHub({ restart, historyOnly }: { restart: (result: Qu
           {quizzes.map(q => <option key={q.id} value={q.id}>{q.title}</option>)}
         </select>
       </header>
-      <PracticeCalendar results={history.results} selected={day} selectedTrack={filter} onSelect={selectDay} />
+      <PracticeCalendar results={history.results} milestones={history.milestones} selected={day} selectedTrack={filter} onSelect={selectDay} />
       {!rows.length ? <p>Graded answers will appear here as you practice.</p> : <>
         <p>{summary(rows)} · {sessions.length} {sessions.length === 1 ? 'round' : 'rounds'}</p>
         <details className="recent-rounds" key={day + filter} open={!!(day || filter)}>

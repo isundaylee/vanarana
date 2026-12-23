@@ -9,12 +9,15 @@ type Drill = ReturnType<typeof orderedTracks>[number]['drills'][number]
 
 function DrillLink({ drill, queued }: { drill: Drill, queued: number }) {
   const { busy, append } = useContext(QueueContext)
+  const primary = drill.step?.status === 'Active'
   const explore = new URLSearchParams(drill.href.split('?')[1]).get('mode') === 'explore'
   return <li>
-    <a className={'plan-drill' + (drill.primary ? ' plan-recommended' : '')} href={drill.href}>
+    <a className={'plan-drill' + (primary ? ' plan-recommended' : '')} href={drill.href}>
       <span>
         <strong>{drill.name}</strong>
-        {drill.primary && <span className="plan-label">Primary target</span>}
+        {drill.step && <span className="plan-label" data-status={drill.step.status}>
+          {primary ? 'Primary target' : drill.step.status}
+        </span>}
         <small>{drill.recent && 'Recent · '}{drill.detail}</small>
       </span>
       <span aria-hidden="true">→</span>
@@ -30,7 +33,7 @@ function DrillLink({ drill, queued }: { drill: Drill, queued: number }) {
 export default function PracticePlan() {
   const { history } = useContext(Results)
   const { items, remove, busy, error } = useContext(QueueContext)
-  const practiceTracks = useMemo(() => orderedTracks(history.results), [history.results])
+  const practiceTracks = useMemo(() => orderedTracks(history.results, history.milestones), [history.results, history.milestones])
   const queued = useMemo(() => queuedCounts(items), [items])
   const exerciseCount = practiceTracks.reduce((total, track) => total + track.drills.length, 0)
   return <main className="ear-training practice-plan">

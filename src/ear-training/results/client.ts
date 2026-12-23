@@ -1,10 +1,11 @@
+import { milestoneState, type MilestoneState } from '../milestones'
 import { legacySchema, resultSchema, undoSchema, type Legacy, type QuizResult, type Undo } from './schema'
 
 const api = '/api/quiz-results'
 const prefix = 'vanarana.pending.'
 const migration = 'vanarana.mistakes.import'
 export type Submission = QuizResult | Legacy | Undo
-export type History = { results: QuizResult[]; imports: Legacy[] }
+export type History = { results: QuizResult[]; imports: Legacy[]; milestones?: MilestoneState }
 export const empty: History = { results: [], imports: [] }
 
 // getRandomValues also works on HTTP LAN addresses.
@@ -20,14 +21,14 @@ export function merge(history: History, additions: Submission[]): History {
     else if ('undoOf' in item) results.delete(item.undoOf)
     else results.set(item.id, item)
   }
-  return { results: [...results.values()], imports: [...imports.values()] }
+  return { ...history, results: [...results.values()], imports: [...imports.values()] }
 }
 
 export async function load(signal: AbortSignal): Promise<History> {
   const response = await fetch(api, { signal, cache: 'no-store' })
   if (!response.ok) throw Error()
-  const { results, imports } = await response.json()
-  return { results: resultSchema.array().parse(results), imports: legacySchema.array().parse(imports) }
+  const { results, imports, milestones } = await response.json()
+  return { milestones: milestoneState.optional().parse(milestones), results: resultSchema.array().parse(results), imports: legacySchema.array().parse(imports) }
 }
 
 export class Outbox {

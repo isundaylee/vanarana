@@ -1,10 +1,11 @@
+import { milestonesFor, initialMilestones } from './milestones'
 import { readPractice } from './practiceLinks'
 import { practiceTracks } from './practicePlanData'
 import type { QuizResult } from './results/schema'
 import { describeSetup } from './results/setups'
 
 // Share setup identity with history. Explore links don't record answers.
-function setupKey(href: string) {
+export function setupKey(href: string) {
   const [path, query] = href.split('?')
   const setup = readPractice(path.split('/').at(-1)!, query)
   return setup && !('explore' in setup) ? describeSetup(setup)?.key : undefined
@@ -12,11 +13,6 @@ function setupKey(href: string) {
 
 const keys = new Map(practiceTracks.flatMap(track => track.drills.map(drill =>
   [drill.href, setupKey(drill.href)] as const)))
-
-export const primaryTargets = new Map(practiceTracks.map(track => {
-  const drill = track.drills.find(d => d.primary)!
-  return [track.id, { ...drill, key: keys.get(drill.href) }]
-}))
 
 export function queuedCounts(items: { href: string }[]) {
   const counts = new Map<string, number>()
@@ -30,7 +26,7 @@ export function queuedCounts(items: { href: string }[]) {
   }
 }
 
-export function orderedTracks(results: QuizResult[]) {
+export function orderedTracks(results: QuizResult[], state = initialMilestones) {
   const latest = new Map<string, number>()
   for (const result of results) {
     if (result.retryOf || result.quizId === 'my-mistakes') continue
@@ -39,13 +35,14 @@ export function orderedTracks(results: QuizResult[]) {
   }
 
   return practiceTracks.map(track => {
+    const steps = milestonesFor(track.id, state)
     const recent = track.drills.flatMap(drill => {
       const key = keys.get(drill.href)
       const time = key && latest.get(key)
       return time ? [{ drill, time }] : []
     }).sort((a, b) => b.time - a.time).slice(0, 3).map(item => item.drill)
     const remaining = track.drills.filter(drill => !recent.includes(drill))
-    const drills = [...recent, ...remaining].map(drill => ({ ...drill, recent: recent.includes(drill) }))
+    const drills = [...recent, ...remaining].map(drill => ({ ...drill, step: steps.find(s => s.id === drill.milestone), recent: recent.includes(drill) }))
     return { ...track, drills }
   })
 }

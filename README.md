@@ -52,7 +52,7 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 
 ## Quizzes
 
-The [practice plan](#quizzes/practice-plan) lists all curated exercises by track, with one graded primary target in each group. Up to three recently practiced setups appear first, followed by the remaining exercises in teaching order.
+The [practice plan](#quizzes/practice-plan) lists all curated exercises by track, with one active milestone per unfinished track. Up to three recently practiced setups appear first, followed by the remaining exercises in teaching order.
 
 Use **+ Queue** to add a graded round to the shared practice queue. You can add the same setup more than once. Choose **Start** at the top of the plan or in the queue below quiz settings. The sidebar marks the active round and lets you remove upcoming exercises. When you reach the score screen, the completed round leaves the queue and **Next in queue** opens the next exercise. The plan, sidebar and score screen receive live queue changes over WebSocket. If disconnected, visible pages check once per second while reconnecting. Leaving early, changing the setup, or using a regular practice link leaves the queued round pending. Reopening it starts a fresh round. Use × to remove an exercise.
 
@@ -69,6 +69,8 @@ If you mistype during practice, press **Backspace** or choose **Reset answer** w
 Switch modes with **E** for Explore, **P** for Practice and **L** for Listen where available. During practice, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question. On the results screen, **Enter** opens the next queued exercise even if you missed questions. When the queue is empty, Enter leaves the score screen open for the next addition. In standalone practice, Enter starts a new round.
 
 After grading, the keyboard shows the target voicing with note names and octaves. Dominant Colors highlights extensions in orange. Chord Progressions shows the arrival chord. For recorded My Mistakes prompts, the keyboard shows the piano comparison.
+
+Each segment under **Target progress** represents one milestone in teaching order. Deeper greens indicate higher accuracy. A checkmark means completed, gold means the active target has no full round yet, and grey marks upcoming checks. Only a coach can advance a track. A new milestone starts with a fresh score. Completed milestones retain the scores from their active period.
 
 In **Practice history**, select a track’s **Target progress** to see skill accuracy and common confusions for the last one or two complete rounds matching its primary target. Warm-ups and other exercises still appear in the calendar and archive. Use **+ Queue** to add that exercise to the practice queue. Expand **Recent rounds** and select **Practice again** to generate a fresh round with the same settings. If you changed settings during a round, the last graded question supplies the settings. Expand a round to see its answers.
 

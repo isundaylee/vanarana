@@ -51,12 +51,12 @@
   .practice-calendar .calendar-day { min-height: 34px; }
 }
 
-.calendar-progress { width: 220px; text-align: left; }
+.calendar-progress { width: 254px; text-align: left; }
 .practice-calendar th.calendar-progress { padding-left: 8px; }
 .calendar-progress small { color: var(--muted); font-size: 12px; }
 .progress-toggle {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2px 7px;
   width: 100%;
@@ -71,10 +71,7 @@
   font-variant-numeric: tabular-nums;
 }
 .progress-toggle:hover, .progress-toggle[aria-expanded=true] { background: var(--green-soft); }
-.progress-toggle small { grid-column: 1 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.progress-dots { display: flex; gap: 3px; }
-.progress-dots i { width: 7px; height: 7px; border-radius: 50%; background: #d9ded6; }
-.progress-dots [data-filled=true] { background: #39745e; }
+.progress-toggle small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #progress-detail { margin: 8px 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
 #progress-detail > button { float: right; }
 #progress-detail p { margin: 4px 0; }
@@ -88,8 +85,6 @@
   .practice-calendar thead :is(th:first-child, .calendar-progress) { display: none; }
   .practice-calendar time span { display: inline; }
   .progress-toggle { padding: 4px 2px; gap: 2px 4px; }
-  .progress-dots { gap: 2px; }
-  .progress-dots i { width: 5px; height: 5px; }
 }
 
 .progress-breakdown {
@@ -101,6 +96,27 @@
 .progress-queue { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 12px; }
 .progress-queue .ear-primary { width: auto; margin: 0; }
 .progress-queue [role=alert] { color: #904623; }
-.target-start { display: block; padding: 5px 8px; color: var(--green); font-weight: 600; text-decoration: none; }
-.target-start:hover { text-decoration: underline; }
-.target-start small { font-weight: 400; }
+
+.milestone-strip { display: flex; grid-column: 1 / -1; gap: 3px; }
+.milestone-strip span {
+  flex: 1; min-height: 20px; text-align: center; background: #e8e9e1; border-radius: 4px;
+  font-size: 11px; line-height: 20px; color: var(--muted); font-weight: 600;
+}
+.milestone-strip [data-status="Active"] { background: #eed7a7; }
+.milestone-strip [data-accuracy="0"] { color: #174138; background: #daeee2; }
+.milestone-strip [data-accuracy="60"] { color: #153f34; background: #b6dcc9; }
+.milestone-strip [data-accuracy="70"] { color: #103a2f; background: #83c2a5; }
+.milestone-strip [data-accuracy="80"] { color: white; background: #39745e; }
+.milestone-strip [data-accuracy="90"] { color: white; background: #245747; }
+.milestone-strip [data-accuracy="100"] { color: white; background: #123e32; }
+.progress-toggle > span:last-child { font-size: 11px; font-weight: 600; }
+.milestone-list { list-style: none; padding: 0; margin: 10px 0; }
+.milestone-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; padding: 6px 8px; border-radius: 5px; }
+.milestone-list [data-status="Active"] { background: var(--green-soft); font-weight: 650; }
+.milestone-list [data-status="Upcoming"] { color: var(--muted); }
+.milestone-list a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 760px) {
+  .milestone-strip span { font-size: 10px; }
+  .progress-toggle > span:last-child { display: none; }
+  .progress-toggle small { grid-column: 1 / -1; }
+}

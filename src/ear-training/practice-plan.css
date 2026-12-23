@@ -61,3 +61,6 @@
   .plan-track, .practice-plan .practice-queue { padding: 12px 14px 6px; }
   .plan-track ul { grid-template-columns: minmax(0, 1fr); }
 }
+
+.plan-label[data-status="Upcoming"] { background: #edede7; color: var(--muted); }
+.plan-label[data-status="Completed"] { color: white; background: var(--green); }

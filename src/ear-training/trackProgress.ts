@@ -1,4 +1,5 @@
-import { primaryTargets } from './planOrder'
+import { setupKey } from './planOrder'
+import { curriculum, initialMilestones, milestonesFor } from './milestones'
 import type { QuizResult } from './results/schema'
 import { describeSetup } from './results/setups'
 
@@ -41,7 +42,7 @@ function skillName(row: QuizResult, title: string) {
 }
 
 // Warm-ups remain in history but never replace a track's benchmark.
-export function trackProgress(results: QuizResult[]) {
+export function trackProgress(results: QuizResult[], state = initialMilestones) {
   const sessions = new Map<string, QuizResult[]>()
   for (const row of results) {
     if (row.retryOf || row.quizId === 'my-mistakes') continue
@@ -55,21 +56,24 @@ export function trackProgress(results: QuizResult[]) {
     const id = rows[0].quizId
     if (id === 'my-mistakes') return []
     const setup = describeSetup(rows[0])
-    if (!setup || setup.key !== primaryTargets.get(id)?.key || rows.some(r => describeSetup(r)?.key !== setup.key)) return []
+    if (!setup || rows.some(r => describeSetup(r)?.key !== setup.key)) return []
     return [{ rows, id, skill: skillName(rows[0], setup.title), setup, ...summarizeRound(rows) }]
   }).sort((a, b) => b.end - a.end)
 
-  const progress = new Map<QuizResult['quizId'], typeof complete>()
-  for (const round of complete) {
-    const rounds = progress.get(round.id)
-    if (!rounds) progress.set(round.id, [round])
-    else if (rounds.length === 1) rounds.push(round)
-  }
-  return new Map([...progress].map(([id, rounds]) => {
-    const [latest, previous] = rounds
-    const correct = latest.correct + (previous?.correct ?? 0)
-    const trend = !previous ? '' : latest.correct > previous.correct ? '↑' : latest.correct < previous.correct ? '↓' : '→'
-    return [id, { rounds, skill: latest.skill, setup: latest.setup, stage: stage(rounds), trend,
-      accuracy: Math.round(100 * correct / (roundSize * rounds.length)) }]
+  return new Map(curriculum.map(({ id }) => {
+    const steps = milestonesFor(id, state).map(step => {
+      const key = setupKey(step.href)
+      // Exclude practice before promotion and freeze the completed benchmark.
+      const rounds = step.status === 'Upcoming' ? [] : complete.filter(round =>
+        round.id === id && round.setup.key === key && round.start > step.start && round.end <= step.end).slice(0, 2)
+      const [latest, previous] = rounds
+      if (!latest) return { ...step, score: undefined }
+      const correct = latest.correct + (previous?.correct ?? 0)
+      const trend = !previous ? '' : latest.correct > previous.correct ? '↑' : latest.correct < previous.correct ? '↓' : '→'
+      return { ...step, score: { rounds, skill: latest.skill, setup: latest.setup, stage: stage(rounds), trend,
+        accuracy: Math.round(100 * correct / (roundSize * rounds.length)) } }
+    })
+    const current = steps.find(step => step.status === 'Active') ?? steps[steps.length - 1]
+    return [id, { steps, current }]
   }))
 }

@@ -4,6 +4,7 @@ import { dirname, join, relative, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
+import { changeMilestone, curriculum, initialMilestones, milestoneChange, milestoneState } from './src/ear-training/milestones.ts'
 import { queueChange, queueSchema, updateQueue } from './practice-queue.mjs'
 import { legacySchema, resultSchema, undoSchema } from './src/ear-training/results/schema.ts'
 
@@ -73,6 +74,10 @@ function write(file, value) {
 /** @param {string} [directory] @param {import("node:events").EventEmitter | null} [server] */
 export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedir(), '.vanarana', 'quiz-results'), server) {
   const notify = server && revisionFeed(server, '/api/quiz-results/queue/events')
+  const notifyMilestones = server && revisionFeed(server, '/api/quiz-results/milestones/events')
+  const milestoneFile = join(directory, 'milestones.json')
+  const coachFile = join(directory, '.coach-token')
+  const milestones = () => existsSync(milestoneFile) ? milestoneState.parse(read(milestoneFile)) : initialMilestones
   const legacyFolder = join(directory, 'legacy')
   // Index paths once per quiz, including after restart. Only the first accepted
   // answer selects the UTC day, even when offline answers arrive out of order.
@@ -88,10 +93,15 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
     const legacy = path === '/api/quiz-results/legacy'
     const undo = path === '/api/quiz-results/undo'
     const queued = path === '/api/quiz-results/queue'
-    if (!legacy && !undo && !queued && path !== '/api/quiz-results') return next()
+    const coaching = path === '/api/quiz-results/milestones'
+    if (!coaching && !legacy && !undo && !queued && path !== '/api/quiz-results') return next()
     res.setHeader('Cache-Control', 'no-store')
     const end = status => { res.statusCode = status; res.end() }
     try {
+      if (coaching && req.method === 'GET') {
+        res.setHeader('Content-Type', 'application/json')
+        return res.end(JSON.stringify({ ...milestones(), curriculum }))
+      }
       if (queued && req.method === 'GET') {
         res.setHeader('Content-Type', 'application/json')
         return res.end(JSON.stringify(queue()))
@@ -105,10 +115,16 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
           .filter(entry => entry.isFile() && entry.name.endsWith('.json'))
           .flatMap(entry => read(join(legacyFolder, entry.name))) : []
         res.setHeader('Content-Type', 'application/json')
-        return res.end(JSON.stringify({ results, imports }))
+        return res.end(JSON.stringify({ results, imports, milestones: milestones() }))
       }
       if (req.method !== 'POST') return end(405)
       if (req.headers['content-type'] !== 'application/json' || req.headers['sec-fetch-site'] === 'cross-site') return end(403)
+      if (coaching) {
+        // Coach commands originate on the server host. Browser clients only read.
+        if (req.headers.origin || req.socket.remoteAddress !== req.socket.localAddress || !existsSync(coachFile)) return end(403)
+        const token = readFileSync(coachFile, 'utf8').trim()
+        if (!token || req.headers.authorization !== 'Bearer ' + token) return end(403)
+      }
       const chunks = []
       let size = 0
       for await (const chunk of req) {
@@ -118,10 +134,18 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
       }
       let value
       try {
-        const schema = queued ? queueChange : legacy ? legacySchema : undo ? undoSchema : resultSchema
+        const schema = coaching ? milestoneChange : queued ? queueChange : legacy ? legacySchema : undo ? undoSchema : resultSchema
         value = schema.parse(JSON.parse(Buffer.concat(chunks).toString()))
       }
       catch { return end(400) }
+      if (coaching) {
+        const updated = changeMilestone(milestones(), value, new Date().toISOString())
+        if (!updated) return end(409)
+        write(milestoneFile, updated)
+        notifyMilestones?.(String(updated.revision))
+        res.setHeader('Content-Type', 'application/json')
+        return res.end(JSON.stringify({ ...updated, curriculum }))
+      }
       if (queued) {
         const { items } = queue()
         const updated = updateQueue(items, value)

@@ -43,6 +43,12 @@ Append the query **after** the hash route. Examples below are paths to join to t
 - `/#quizzes/ear-training/chord-progressions?practice=I,ii,iii,IV,V,vi&approach=mixed&key=random&vary=1` uses at least two destinations. Default exercise is prediction. Use `predict=0` to identify. Approach can also be `pair` or `dominant`. Fixed keys are 0–11 from C.
 - `/#quizzes/ear-training/my-mistakes?practice=Piano&group=Root+pairs` uses Piano or Recordings with optional URL-encoded group and focus, leadIn and release. Check the local library has eligible material.
 
+## Manual milestones
+
+Run `python3 scripts/milestones.py` at session start for the current primary checks, or pass one track ID to see its full path and practice links. The API is authoritative if the journal differs. The calendar counts practice across setups. The benchmark uses the latest two complete, matching eight-question rounds during that milestone, excluding linked retries. After promotion only rounds started after the change count. Earlier checks keep their scores.
+
+Make promotion decisions in chat. Look for two consistent checks of at least 7/8, evidence after a break, manageable replays and response times, and what the learner reports hearing. Treat these as guidance. Scores alone never advance a track. Keep the existing target during warm-ups for a harder exercise. Explain the decision and use `python3 scripts/milestones.py TRACK --advance ACTIVE_ID` to complete one milestone. Read back the result and log the decision, including the next check and link, in the journal. Use `--undo LAST_COMPLETED_ID` only to correct an erroneous promotion. A conflict requires a fresh read. Leave the queue intact and use the queue helper separately for warm-ups, checks and maintenance. The final completion leaves no active target.
+
 ## Shared practice queue
 
 When asked to prepare a practice block, use the local queue API through the helper in this skill directory. Run `python3 scripts/queue_practice.py` to read pending rounds. Append only missing rounds in the intended order. For example:
