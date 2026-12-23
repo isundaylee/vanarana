@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { queueChange, queueSchema, updateQueue } from './practice-queue.mjs'
 import { favoriteChange, legacySchema, resultSchema, undoSchema } from './src/ear-training/results/schema.ts'
 
-const quizzes = ['dominant-colors', 'chord-progressions', 'my-mistakes', 'chord-quality', 'bass-inversions', 'voice-separation']
+const quizzes = ['dominant-colors', 'chord-progressions', 'my-mistakes', 'chord-quality', 'bass-inversions', 'voice-separation', 'chromatic-solfege']
 function read(file) {
   return JSON.parse(readFileSync(file, 'utf8'))
 }

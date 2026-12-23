@@ -343,3 +343,45 @@ test('harmony settings round-trip through links, variation, grading and persiste
   assert.deepEqual(pianoNote({ expected: 'maj7', question: { root: 7 } }, 66), { name: 'F#', degree: '7' })
   assert.equal(pianoNote({ expected: 'root', settings: { task: 'inversion' }, question: { root: 11, key: 6, quality: 'major' } }, 59).name, 'Cb')
 })
+
+test('chromatic solfège preserves the exact degree spelling, phrase and setup in saved history', async t => {
+  const { makeQuestion } = await import('../src/ear-training/chromatic.ts')
+  const { resultSchema, chromaticSettings } = await import('../src/ear-training/results/schema.ts')
+  const { labels } = await import('../src/ear-training/results/analytics.ts')
+  const { describeSetup } = await import('../src/ear-training/results/setups.ts')
+  const { expected, ...question } = makeQuestion(3, 'b2')
+  const settings = { instrument: 'Strings', randomKey: true, pool: ['b2', '2'] }
+  const response = '2'
+  const errors = [{ type: 'substitution', expected, response }]
+  const row = { ...answer, quizId: 'chromatic-solfege', tags: ['Ra'], data: { question, settings, expected, response, errors } }
+  assert.deepEqual(labels(row), ['♭2 · Ra', '2 · Re'])
+  const setup = describeSetup(row)
+  assert.equal(setup.title, 'Ra vs Re')
+  assert.equal(setup.key, describeSetup({ quizId: row.quizId, settings: { ...settings, pool: ['2', 'b2'] } }).key)
+  assert.notEqual(setup.key, describeSetup({ quizId: row.quizId, settings: { ...settings, pool: ['s1', '2'] } }).key)
+  for (const pool of [['b2', 's1'], ['1'], ['b1', '1'], ['2', '2']]) {
+    assert.equal(chromaticSettings.safeParse({ ...settings, pool }).success, false)
+  }
+  for (const change of [
+    { expected: 's1' }, { response: '3' }, { settings: { ...settings, randomKey: false } },
+    { question: { ...question, phrase: makeQuestion(3, '2').phrase } },
+    { question: { ...question, phrase: [question.phrase[0]] } },
+    { question: { ...question, phrase: [[60], question.phrase[1]] } },
+  ]) {
+    assert.equal(resultSchema.safeParse({ ...row, data: { ...row.data, ...change } }).success, false)
+  }
+
+  const directory = mkdtempSync(join(tmpdir(), 'chromatic-quiz-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const server = createServer(quizApi(directory))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/quiz-results'
+  const post = value => fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
+  })
+  assert.equal((await post(row)).status, 201)
+  for (const query of ['', '?quizId=' + row.quizId]) {
+    assert.deepEqual((await (await fetch(url + query)).json()).results, [row])
+  }
+})

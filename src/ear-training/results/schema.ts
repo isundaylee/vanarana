@@ -3,6 +3,7 @@ import { validQuality, type Quality } from '../../transcription/qualities.ts'
 import { choices, stages } from '../voices.ts'
 import { major } from '../bass.ts'
 import { qualities } from '../chordQuality.ts'
+import { degrees, semitones, validPool } from '../chromatic.ts'
 
 const qualityName = z.enum(qualities)
 const id = z.string().regex(/^[a-f0-9]{32}$/)
@@ -56,6 +57,20 @@ const voiceData = substitution(z.string().regex(/^[1-7]$/)).extend({
   if (change) return expected === String(voice + 1) && first.every((n, i) => (n !== last[i]) === (i === voice))
   return major[Number(expected) - 1] === (last[voice] - key + 12) % 12
 })
+const degree = z.enum(degrees)
+export const chromaticSettings = z.object({
+  instrument, pool: z.array(degree).refine(validPool), randomKey: z.boolean(),
+})
+const chromaticData = substitution(degree).extend({
+  settings: chromaticSettings,
+  question: z.object({ key, phrase: phrase.length(2) }),
+}).refine(({ settings, question, expected, response }) => {
+  const { key, phrase: [tonic, target] } = question
+  if (!tonic || !target) return false
+  return settings.pool.includes(expected) && settings.pool.includes(response) && (settings.randomKey || key === 0)
+    && tonic.length === 3 && [0, 4, 7].every((step, i) => (tonic[i] - key + 12) % 12 === step)
+    && target.length === 1 && (target[0] - key + 12) % 12 === semitones[expected]
+})
 export const qualitySettings = z.object({
   instrument, pool: z.array(qualityName).min(2).max(8).refine(p => new Set(p).size === p.length),
   randomRoot: z.boolean(), vary: z.boolean(), inversions: z.boolean(),
@@ -83,6 +98,7 @@ export const resultSchema = z.discriminatedUnion('quizId', [
     expected: colors, response: colors, errors: z.object({ missed: colors, added: colors }),
   }) }),
   z.object({ ...common, quizId: z.literal('voice-separation'), data: voiceData }),
+  z.object({ ...common, quizId: z.literal('chromatic-solfege'), data: chromaticData }),
   z.object({ ...common, quizId: z.literal('chord-quality'), data: substitution(qualityName).extend({
     settings: qualitySettings, question: harmony.extend({ phrase: phrase.length(1) }),
   }).refine(d => d.settings.pool.includes(d.expected) && d.settings.pool.includes(d.response)) }),

@@ -141,7 +141,7 @@ Run one server process per private results directory. Set `VANARANA_QUIZ_DIR` to
 Include `quiz-results.mjs`, `practice-queue.mjs`, `src/ear-training/results/schema.ts`,
 `src/ear-training/practiceLinks.ts`, `src/ear-training/dominantVoicings.ts`,
 `src/ear-training/mistakes.ts`, `src/transcription/model.ts`,
-`src/ear-training/voices.ts`, `src/ear-training/bass.ts`,
+`src/ear-training/voices.ts`, `src/ear-training/bass.ts`, `src/ear-training/chromatic.ts`,
 `src/ear-training/chordQuality.ts`, `src/ear-training/shuffle.ts`, and
 `src/transcription/qualities.ts` in production. All visitors share the same results.
 Keep this API on a trusted network. Session files include answers and transcription

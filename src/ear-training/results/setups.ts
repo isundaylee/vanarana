@@ -1,5 +1,6 @@
 import { titles } from '../voices'
 import * as bass from '../bass'
+import * as chromatic from '../chromatic'
 import { labels } from '../chordQuality'
 import { KEYS } from '../../transcription/model'
 import { cadences, contexts, isSecondary, lessons, resolutions, usesHome, type Settings } from '../dominantVoicings'
@@ -38,6 +39,14 @@ export function describeSetup(result: QuizResult | NonNullable<ReturnType<typeof
       title: titles[stage],
       detail: [instrument, randomKey ? 'Random keys' : 'C major',
         balance ? (balance > 0 ? '+' : '') + balance + ' dB target' : 'Equal levels'].join(' · '),
+    }
+  }
+  if (result.quizId === 'chromatic-solfege') {
+    const { pool, instrument, randomKey } = settingsOf(result)
+    return {
+      key: JSON.stringify([result.quizId, instrument, [...pool].sort(), randomKey]),
+      title: chromatic.lessons[chromatic.lessonIndex({ pool })]?.name ?? pool.map(d => chromatic.syllables[d]).join(' · '),
+      detail: [instrument, randomKey ? 'Random keys' : 'C major'].join(' · '),
     }
   }
   if (result.quizId === 'chord-quality') {
