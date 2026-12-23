@@ -1,0 +1,90 @@
+import { quizCategories } from './quizRegistry'
+import type { QuizResult } from './results/schema'
+
+type TrackId = Exclude<QuizResult['quizId'], 'my-mistakes'>
+type Drill = [name: string, detail: string, practice: string]
+
+// Put the next drill first. The remaining links are alternatives for focused work and review.
+function track(id: TrackId, cue: string, drills: Drill[]) {
+  const quiz = quizCategories.flatMap(category => category.quizzes).find(entry => entry.id === id)!
+  return {
+    id, title: quiz.title, cue,
+    drills: drills.map(([name, detail, practice], i) => ({
+      name, detail, href: quiz.href + '?practice=' + practice, recommended: i === 0,
+    })),
+  }
+}
+
+const varied = '&randomRoot=1&vary=1'
+const minor = '&context=tonic&quality=minor' + varied
+const mixed = '&context=tonic&quality=both' + varied
+const identify = '&approach=dominant&predict=0'
+const predict = '&approach=dominant&predict=1'
+const six = 'I,ii,iii,IV,V,vi'
+
+export const practiceTracks = [
+  track('dominant-colors', 'Listen for Me or Mi during the dominant. If neither is there, choose plain 7.', [
+    ['Plain 7, ♭13 and 13', 'Minor cadences · random roots · varied voicings', '7,b13,13' + minor],
+    ['Plain 7 vs ♭13', 'Minor cadences · listen for Me', '7,b13' + minor],
+    ['Plain 7 vs 13', 'Minor cadences · listen for Mi', '7,13' + minor],
+    ['♭13 vs 13', 'Minor cadences · Me or Mi', 'b13,13' + minor],
+    ['♭13 vs 13', 'Major and minor cadences', 'b13,13' + mixed],
+    ['Plain 7, ♭13 and 13', 'Major and minor cadences', '7,b13,13' + mixed],
+    ['Plain 7 vs 9', 'Isolated chords · random roots', '7,9' + varied],
+    ['Plain 7, ♭9 and 9', 'Isolated chords · random roots', '7,b9,9' + varied],
+    ['Plain 7 and all ninths', 'Isolated chords · ♭9, 9 or ♯9', '7,b9,9,s9' + varied],
+    ['Plain 7 and all ninths', 'Minor cadences · ♭9, 9 or ♯9', '7,b9,9,s9' + minor],
+    ['Plain 7 and all ninths', 'Major and minor cadences · ♭9, 9 or ♯9', '7,b9,9,s9' + mixed],
+    ['Plain 7 vs ♯11', 'Major and minor cadences', '7,s11' + mixed],
+  ]),
+  track('chord-quality', 'Hear the shared diminished triad, then sing the seventh. On C, compare B♭ with A.', [
+    ['Half vs fully diminished', 'Random roots · fixed spacing', 'm7b5,dim7&randomRoot=1'],
+    ['Half vs fully diminished', 'C root · fixed spacing', 'm7b5,dim7'],
+    ['Half vs fully diminished', 'C root · varied spacing', 'm7b5,dim7&vary=1'],
+    ['Half vs fully diminished', 'Random roots · varied spacing', 'm7b5,dim7' + varied],
+    ['Minor and diminished sevenths', 'm7, m7♭5 and dim7 · random roots · varied spacing', 'm7,m7b5,dim7' + varied],
+    ['Major vs minor sevenths', 'maj7 and m7 · random roots · varied spacing', 'maj7,m7' + varied],
+    ['Common sevenths', 'maj7, 7 and m7 · root position · varied spacing', 'maj7,7,m7' + varied],
+    ['Common sevenths', 'maj7, 7 and m7 · inversions · fixed spacing', 'maj7,7,m7&randomRoot=1&inversions=1'],
+    ['Common sevenths', 'maj7, 7 and m7 · inversions · varied spacing', 'maj7,7,m7' + varied + '&inversions=1'],
+    ['Triads', 'Major, minor, diminished and augmented · random roots', 'major,minor,dim,aug&randomRoot=1'],
+  ]),
+  track('bass-inversions', 'Hum the lowest pitch before naming its role. After a miss, use Bass only to check the pitch you picked.', [
+    ['Triad inversions', 'C major · root, third or fifth in the bass', 'inversion'],
+    ['Bass alone', 'C major · name one note after the tonic', 'degree&stage=solo'],
+    ['Bass with one upper note', 'C major · sing the lower note', 'degree&stage=pair'],
+    ['Bass an octave lower', 'C major · hear the bass below two upper notes', 'degree&stage=octave'],
+    ['Bass in triads', 'C major · name the bass scale degree', 'degree'],
+    ['Moving bass lines', 'C major · follow four chords and name the last bass degree', 'degree&stage=line'],
+    ['Bass in triads', 'Random keys · name the bass scale degree', 'degree&randomKey=1'],
+    ['Seventh chord inversions', 'C major · root, third, fifth or seventh in the bass', 'inversion&sevenths=1'],
+    ['Bass in seventh chords', 'C major · name the bass scale degree', 'degree&sevenths=1'],
+  ]),
+  track('voice-separation', 'Compare three pitches in the same chord. Use 1, 2 and 3 to hear each one, then check the order from low to high.', [
+    ['Explore pitch order', 'C major · switch notes on one triad at equal levels', 'order&mode=explore'],
+    ['Pitch order in a triad', 'C major · lowest, middle or highest', 'order'],
+    ['Pitch order in a triad', 'Random keys · lowest, middle or highest', 'order&randomKey=1'],
+    ['Thirds and fourths', 'C major · name the requested voice', 'wide'],
+    ['Major seconds', 'C major · lower or upper note', 'major'],
+    ['Major seconds', 'Random keys · lower or upper note', 'major&randomKey=1'],
+    ['Minor seconds', 'C major · Mi–Fa or Ti–Do', 'minor'],
+    ['Minor seconds', 'Random keys · Mi–Fa or Ti–Do', 'minor&randomKey=1'],
+    ['Explore four voices', 'C major · chord, isolated note, same chord', 'embedded&mode=explore'],
+    ['Seconds inside chords', 'C major · four voices at equal levels', 'embedded'],
+    ['Which voice moved?', 'C major · follow one change across two chords', 'change'],
+  ]),
+  track('chord-progressions', 'Keep the original Do in mind. Sing the root you expect before choosing where V7 leads.', [
+    ['Predict all six after V7', 'C major · I, ii, iii, IV, V and vi', six + predict],
+    ['Predict ii vs iii', 'C major · A7 to Dm7 or B7 to Em7', 'ii,iii' + predict],
+    ['Predict ii, iii or vi', 'C major · minor destinations after V7', 'ii,iii,vi' + predict],
+    ['Predict I, ii, iii or vi', 'C major · four destinations after V7', 'I,ii,iii,vi' + predict],
+    ['Predict I, ii, iii, V or vi', 'C major · five destinations after V7', 'I,ii,iii,V,vi' + predict],
+    ['Identify iii vs vi', 'C major · hear the resolution after V7', 'iii,vi' + identify],
+    ['Identify ii, iii or vi', 'C major · hear the resolution after V7', 'ii,iii,vi' + identify],
+    ['Identify all six after V7', 'C major · hear the resolution', six + identify],
+    ['Identify ii vs vi', 'From the tonic · random keys · varied spacing', 'ii,vi&approach=direct&key=random&vary=1'],
+    ['Identify all six from the tonic', 'Random keys · varied spacing', six + '&approach=direct&key=random&vary=1'],
+    ['Identify all six after ii–V', 'C major · hear the resolution', six + '&approach=pair&predict=0'],
+    ['Predict all six after ii–V', 'C major · sing the missing root', six + '&approach=pair&predict=1'],
+  ]),
+]
