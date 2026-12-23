@@ -1,6 +1,6 @@
-import { cadences, destinations } from './dominantVoicings'
-import { defaultContext } from './mistakes'
-import { voiceSettings, bassSettings, qualitySettings, colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema'
+import { cadences, destinations } from './dominantVoicings.ts'
+import { defaultContext } from './mistakes.ts'
+import { voiceSettings, bassSettings, qualitySettings, colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema.ts'
 
 /** Hash query parameters are local to a quiz and don't affect other routes. */
 export function practiceQuery(result: QuizResult) {

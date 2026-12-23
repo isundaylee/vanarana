@@ -3,6 +3,7 @@ import { dirname, join, relative, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
+import { queueChange, queueSchema, updateQueue } from './practice-queue.mjs'
 import { favoriteChange, legacySchema, resultSchema, undoSchema } from './src/ear-training/results/schema.ts'
 
 const quizzes = ['dominant-colors', 'chord-progressions', 'my-mistakes', 'chord-quality', 'bass-inversions', 'voice-separation']
@@ -79,15 +80,22 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
   }
   const favoritesFile = join(directory, 'dominant-colors-favorites.json')
   const favorites = () => existsSync(favoritesFile) ? read(favoritesFile) : []
+  const queueFile = join(directory, 'practice-queue.json')
+  const queue = () => existsSync(queueFile) ? queueSchema.parse(read(queueFile)) : { items: [] }
   return async (req, res, next) => {
     const [path, query] = req.url.split('?')
     const legacy = path === '/api/quiz-results/legacy'
     const favorite = path === '/api/quiz-results/favorite'
     const undo = path === '/api/quiz-results/undo'
-    if (!legacy && !favorite && !undo && path !== '/api/quiz-results') return next()
+    const queued = path === '/api/quiz-results/queue'
+    if (!legacy && !favorite && !undo && !queued && path !== '/api/quiz-results') return next()
     res.setHeader('Cache-Control', 'no-store')
     const end = status => { res.statusCode = status; res.end() }
     try {
+      if (queued && req.method === 'GET') {
+        res.setHeader('Content-Type', 'application/json')
+        return res.end(JSON.stringify(queue()))
+      }
       if (req.method === 'GET' && path === '/api/quiz-results') {
         const quiz = new URLSearchParams(query).get('quizId')
         if (quiz && !quizzes.includes(quiz)) return end(400)
@@ -110,10 +118,20 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
       }
       let value
       try {
-        const schema = favorite ? favoriteChange : legacy ? legacySchema : undo ? undoSchema : resultSchema
+        const schema = queued ? queueChange : favorite ? favoriteChange : legacy ? legacySchema : undo ? undoSchema : resultSchema
         value = schema.parse(JSON.parse(Buffer.concat(chunks).toString()))
       }
       catch { return end(400) }
+      if (queued) {
+        const { items } = queue()
+        const updated = updateQueue(items, value)
+        if (updated.length !== items.length) {
+          mkdirSync(directory, { recursive: true, mode: 0o700 })
+          write(queueFile, { items: updated })
+        }
+        res.setHeader('Content-Type', 'application/json')
+        return res.end(JSON.stringify({ items: updated }))
+      }
       if (favorite) {
         const keys = new Set(favorites())
         if (value.favorite) keys.add(value.key)

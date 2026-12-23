@@ -1,5 +1,5 @@
-import { barKeys, barTime, chartVersions, degreeName, qualityDefinition, type Chart, type Chord } from '../transcription/model'
-import { shuffled } from './shuffle'
+import { barKeys, barTime, chartVersions, degreeName, qualityDefinition, type Chart, type Chord } from '../transcription/model.ts'
+import { shuffled } from './shuffle.ts'
 
 export type Mode = 'Piano' | 'Recordings'
 export type History = Record<string, { correct: number; attempts: number }>

@@ -1,4 +1,4 @@
-import { shuffled } from './shuffle'
+import { shuffled } from './shuffle.ts'
 
 export const colors = ['♭9', '9', '♯9', '♯11', '♭13', '13'] as const
 export type Color = typeof colors[number]
