@@ -9,7 +9,10 @@
 
 .feature-nav:has(a[href="#quizzes"][aria-current]) .feature-nav-inner { max-width: 1056px; padding-inline: 32px; }
 .quiz-category-list { display: grid; gap: 36px; padding-top: 22px; }
-.quiz-hub h1 { margin-bottom: 22px; }
+.quiz-category-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
+.quiz-category-heading h1 { margin: 0; }
+.practice-plan-link { display: inline-flex; gap: 12px; align-items: center; min-height: 44px; background: var(--green); color: white; padding: 0 16px; border-radius: 9px; text-decoration: none; font-weight: 600; }
+.practice-plan-link:hover { text-decoration: underline; }
 .quiz-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .quiz-card { display: flex; flex-direction: column; padding: 22px; color: var(--ink); text-decoration: none; }
 .quiz-card:hover { border-color: var(--green); }

@@ -20,6 +20,7 @@
 .ear-training button:disabled { cursor: default; opacity: .6; }
 :is(.ear-training, .quiz-hub) :focus-visible { outline: 3px solid var(--ochre); outline-offset: 3px; }
 .ear-training a { color: var(--green); }
+.quiz-breadcrumb { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .quiz-breadcrumb a, .ear-text-button { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--green); background: transparent; padding: 0; border: 0; text-decoration: none; }
 .quiz-breadcrumb a:hover, .ear-text-button:hover { text-decoration: underline; }
 .ear-text-button + .ear-text-button { margin-left: 14px; }

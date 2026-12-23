@@ -3,6 +3,7 @@ import { practiceTracks } from './practicePlanData'
 import './practice-plan.css'
 
 type Drill = (typeof practiceTracks)[number]['drills'][number]
+const exerciseCount = practiceTracks.reduce((total, track) => total + track.drills.length, 0)
 
 function DrillLink({ drill }: { drill: Drill }) {
   return <a className={'plan-drill' + (drill.recommended ? ' plan-recommended' : '')} href={drill.href}>
@@ -29,7 +30,10 @@ export default function PracticePlan() {
       <a href="#quizzes">← Quizzes</a>
     </nav>
     <header className="quiz-heading">
-      <h1>Practice plan</h1>
+      <div>
+        <h1>Practice plan</h1>
+        <p>{exerciseCount} exercises across {practiceTracks.length} tracks</p>
+      </div>
       <button className="ear-text-button" onClick={toggleAll}>
         {allOpen ? 'Show recommended only' : 'Show all exercises'}
       </button>

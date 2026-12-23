@@ -43,7 +43,11 @@ export default function QuizHub({ restart }: { restart: (result: QuizResult) => 
   if (review) return <Review {...review} close={() => setReview(undefined)} />
   return <main className="quiz-hub" aria-label="Quizzes">
     <div className="quiz-category-list">{quizCategories.map(category => <section key={category.id} aria-labelledby={`category-${category.id}`}>
-      <h1 id={`category-${category.id}`}>{category.title}</h1>
+      <header className="quiz-category-heading">
+        <h1 id={`category-${category.id}`}>{category.title}</h1>
+        {category.id === 'ear-training' &&
+          <a className="practice-plan-link" href="#quizzes/practice-plan">Practice plan <span aria-hidden="true">→</span></a>}
+      </header>
       <div className="quiz-card-grid">{category.quizzes.map(quiz => {
         const attempts = history.results.filter(r => r.quizId === quiz.id)
         return <a className="quiz-card" href={quiz.href} key={quiz.id}>

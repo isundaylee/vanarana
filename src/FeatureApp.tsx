@@ -3,7 +3,7 @@ import type { QuizResult } from './ear-training/results/schema'
 import { Results, useResults } from './ear-training/results/useResults'
 import HarmonyQuiz from './ear-training/HarmonyQuiz'
 import ChordProgressions from './ear-training/ChordProgressions'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import Chords from './App'
 import './ear-training/ear-training.css'
 import MistakeQuiz from './ear-training/MistakeQuiz'
@@ -13,8 +13,10 @@ import { quizCategories } from './ear-training/quizRegistry'
 import DominantColors from './ear-training/DominantColors'
 import './features.css'
 
+const PracticePlan = lazy(() => import('./ear-training/PracticePlan'))
 const quizzes = quizCategories.flatMap(category => category.quizzes)
 const currentFeature = (hash: string) => {
+  if (hash === '#quizzes/practice-plan') return 'practice-plan'
   if (hash === '#quizzes/ear-training/easily-confused-progressions' ||
       hash === '#quizzes/ear-training/5-over-7-vs-7m7b5') return 'bass-seven'
   if (hash === '#transcription' || hash.startsWith('#transcription/')) return 'transcription'
@@ -40,8 +42,9 @@ export default function FeatureApp() {
   }
   const [visited, setVisited] = useState(() => new Set([feature]))
   useEffect(() => {
-    const navigate = () => {
+    const navigate = (event: HashChangeEvent) => {
       const next = currentRoute()
+      if (next.practice && event.oldURL?.endsWith('#quizzes/practice-plan') && window.scrollY) window.scrollTo(0, 0)
       setRoute(next)
       setVisited(previous => new Set([...previous, next.feature]))
     }
@@ -49,7 +52,7 @@ export default function FeatureApp() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   const inQuizzes = feature !== 'chords' && feature !== 'transcription'
-  const results = useResults(inQuizzes && feature !== 'chord-progressions')
+  const results = useResults(inQuizzes && feature !== 'practice-plan')
   return <>
     <nav className="feature-nav" aria-label="Features">
       <div className="feature-nav-inner">
@@ -64,6 +67,11 @@ export default function FeatureApp() {
       {quizzes.some(q => q.id === feature) && new URLSearchParams(query).has('practice') && !practice &&
         <p className="quiz-sync" role="alert">Invalid practice link. Choose a setup to start.</p>}
       {feature === 'quizzes' && <QuizHub restart={restart} />}
+      {visited.has('practice-plan') && <div hidden={feature !== 'practice-plan'}>
+        <Suspense fallback={<p className="quiz-sync" role="status">Loading practice plan…</p>}>
+          <PracticePlan />
+        </Suspense>
+      </div>}
       {(feature === 'my-mistakes' || feature === 'bass-seven') &&
         <MistakeQuiz initial={practice?.quizId === 'my-mistakes' ? practice.settings : undefined}
           key={feature + query} bassSeven={feature === 'bass-seven'} />}

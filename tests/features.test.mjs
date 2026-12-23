@@ -722,3 +722,66 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
     window.close()
   }
 })
+
+test('practice plan groups valid links and returns from each track without starting audio or recording answers', async () => {
+  const { practiceTracks } = await import('../src/ear-training/practicePlanData.ts')
+  const { readPractice } = await import('../src/ear-training/practiceLinks.ts')
+  const plan = '#quizzes/practice-plan'
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/' + plan })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const audio = installAudioMock(window, { fetch: async () => Response.json({ results: [], imports: [] }) })
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  const follow = link => changePage(() => link.click())
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    assert.equal(audio.fetches.length, 0)
+    assert.equal(find('.feature-nav [aria-current]').textContent, 'Quizzes')
+    const page = find('main.practice-plan')
+    assert.ok(page)
+    const ids = practiceTracks.map(t => t.id).sort()
+    assert.deepEqual(ids, ['bass-inversions', 'chord-progressions', 'chord-quality', 'dominant-colors', 'voice-separation'])
+    const groups = [...page.querySelectorAll('details')]
+    assert.equal(groups.length, ids.length)
+    const toggle = () => act(async () => page.querySelector('.quiz-heading button').click())
+    assert.equal(page.querySelectorAll('.plan-recommended').length, ids.length)
+    assert.ok(groups.every(g => !g.open))
+    await toggle()
+    assert.ok(groups.every(g => g.open))
+    await toggle()
+    assert.ok(groups.every(g => !g.open))
+    await toggle()
+    const links = [...page.querySelectorAll('a')]
+    const seen = new Set()
+    for (const track of practiceTracks) {
+      assert.equal(track.drills.filter(d => d.recommended).length, 1)
+      for (const drill of track.drills) {
+        const [path, query] = drill.href.split('?')
+        assert.equal(path, '#quizzes/ear-training/' + track.id)
+        const setup = readPractice(track.id, query)
+        assert.equal(setup?.quizId, track.id, drill.href)
+        assert.ok(!seen.has(drill.href), drill.href)
+        seen.add(drill.href)
+        const link = links.find(a => a.getAttribute('href') === drill.href)
+        assert.ok(link, drill.name)
+        await follow(link)
+        assert.equal(find('.quiz-sync[role=alert]'), null)
+        assert.equal(find('.mistake-modes [aria-pressed=true]').textContent, setup.explore ? 'Explore' : 'Practice')
+        if (!setup.explore) assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
+        await follow(find('.quiz-breadcrumb a[href="#quizzes/practice-plan"]'))
+        assert.ok(groups.every(g => g.open))
+        assert.equal(page.closest('[hidden]'), null)
+      }
+    }
+    await follow(page.querySelector('a[href="#quizzes"]'))
+    await follow(find('.quiz-hub a[href="#quizzes/practice-plan"]'))
+    assert.equal(page.closest('[hidden]'), null)
+    assert.equal(audio.sources.length, 0)
+    assert.ok(audio.fetches.every(f => f.url === '/api/quiz-results' && !f.init.method))
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})

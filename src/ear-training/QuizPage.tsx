@@ -45,7 +45,7 @@ export default function QuizPage({ title, controls, setup, summary, shortcut, ba
   return <main ref={page} className={'ear-training' + (setup ? '' : ' quiz-focused')}>
     <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb">
       {back ? <button className="ear-text-button" onClick={back}>← Back to history</button>
-        : <a href="#quizzes">← All quizzes</a>}
+        : <><a href="#quizzes">← All quizzes</a><a href="#quizzes/practice-plan">Practice plan</a></>}
     </nav>
     <header className="quiz-heading"><h1>{title}</h1>{controls}</header>
     <div className="quiz-layout">
