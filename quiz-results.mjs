@@ -1,3 +1,4 @@
+import { revisionFeed } from './revision-feed.mjs'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { homedir } from 'node:os'
@@ -69,7 +70,9 @@ function write(file, value) {
   renameSync(temp, file)
 }
 
-export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedir(), '.vanarana', 'quiz-results')) {
+/** @param {string} [directory] @param {import("node:events").EventEmitter | null} [server] */
+export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedir(), '.vanarana', 'quiz-results'), server) {
+  const notify = server && revisionFeed(server, '/api/quiz-results/queue/events')
   const legacyFolder = join(directory, 'legacy')
   // Index paths once per quiz, including after restart. Only the first accepted
   // answer selects the UTC day, even when offline answers arrive out of order.
@@ -128,6 +131,7 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
         if (updated.length !== items.length) {
           mkdirSync(directory, { recursive: true, mode: 0o700 })
           write(queueFile, { items: updated })
+          notify?.('changed')
         }
         res.setHeader('Content-Type', 'application/json')
         return res.end(JSON.stringify({ items: updated }))

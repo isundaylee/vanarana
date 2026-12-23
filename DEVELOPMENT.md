@@ -25,7 +25,7 @@ DOM and playback tests mock Web Audio and MIDI. Passing tests do not verify audi
 
 Vite dev and preview include the API. Keep the server on a trusted internal network. Anyone with access can read, change, or delete transcriptions without signing in.
 
-For production, build with Node 24+ and run `npm start` from the repository root. The Node server needs `dist/`, `server.mjs`, `library.mjs`, `src/transcription/model.ts`, `src/transcription/package.ts` and production dependencies. Static hosting alone cannot save charts. The server binds to `127.0.0.1:3000` by default. Override `HOST` and `PORT` as needed. For direct LAN access, set `HOST` to the internal interface address. If using a reverse proxy, preserve the public Host, Origin, If-Match, If-None-Match and ETag headers and pass WebSocket upgrades on `/api/transcriptions/events`. Allow requests up to 36 MB for ZIP imports.
+For production, build with Node 24+ and run `npm start` from the repository root. The Node server needs `dist/`, `server.mjs`, `library.mjs`, `revision-feed.mjs`, `src/transcription/model.ts`, `src/transcription/package.ts` and production dependencies. Static hosting alone cannot save charts. The server binds to `127.0.0.1:3000` by default. Override `HOST` and `PORT` as needed. For direct LAN access, set `HOST` to the internal interface address. If using a reverse proxy, preserve the public Host, Origin, If-Match, If-None-Match and ETag headers and pass WebSocket upgrades on `/api/transcriptions/events` and `/api/quiz-results/queue/events`. Allow requests up to 36 MB for ZIP imports.
 
 Set `VANARANA_DATA_DIR` to a persistent, private directory outside the project and web root. It defaults to `~/.vanarana/transcriptions`. Use one server process per directory, including dev and preview. Back up the entire directory while writes are paused. Each chart has a stable ID folder holding a JSON file named by its content hash. The ordered `index.json` references the current files. A save writes changed files, atomically replaces the index, then removes old files. An interrupted save can leave unreferenced files. Avoid editing files directly.
 
@@ -163,6 +163,9 @@ GET `/api/quiz-results/queue` for the shared pending exercises in order. POST
 `{ action: "complete", id }` or `{ action: "remove", id }` to drop one item.
 All three actions return the updated `{ items: [{ id, title, href }] }`.
 The queue lives in `practice-queue.json` at the archive root, separate from scores.
+Subscribe to `/api/quiz-results/queue/events` over a same-origin WebSocket.
+After a queue change is saved the server sends `changed`. Fetch the queue on
+connection and on each message to catch changes made by other clients.
 
 To reset the current answer, POST `{ id, undoOf, quizId, sessionId, questionIndex }`
 to `/api/quiz-results/undo`. Use a new request ID and the original answer ID as

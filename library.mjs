@@ -1,4 +1,4 @@
-import { WebSocket, WebSocketServer } from 'ws'
+import { revisionFeed } from './revision-feed.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -65,36 +65,13 @@ function library(directory) {
   return { read, save, recording }
 }
 
-// Route only our upgrade path so Vite can keep using its own WebSocket.
-function revisionFeed(server) {
-  const feed = new WebSocketServer({ noServer: true, maxPayload: 256 })
-  server.on('upgrade', (req, socket, head) => {
-    if (req.url !== '/api/transcriptions/events') return
-    const origin = req.headers.origin
-    if (!origin || !['http://', 'https://'].some(scheme => origin === scheme + req.headers.host)) {
-      socket.destroy()
-      return
-    }
-    feed.handleUpgrade(req, socket, head, client => {
-      client.on('error', () => client.terminate())
-      client.on('message', () => client.close(1008))
-    })
-  })
-  server.once('close', () => feed.close())
-  return revision => {
-    for (const client of feed.clients) {
-      if (client.readyState === WebSocket.OPEN) client.send(revision)
-    }
-  }
-}
-
 /** @param {{ directory?: string, server?: import("node:events").EventEmitter | null }} [options] */
 export function transcriptionApi({
   server = undefined,
   directory = process.env.VANARANA_DATA_DIR || join(homedir(), '.vanarana', 'transcriptions'),
 } = {}) {
   const store = library(directory)
-  const notify = server && revisionFeed(server)
+  const notify = server && revisionFeed(server, '/api/transcriptions/events')
   return async (req, res, next) => {
     const path = req.url.split('?')[0]
     const asset = /^\/api\/transcriptions\/([a-zA-Z0-9_-]{1,128})\/(audio|package)$/.exec(path)
