@@ -41,7 +41,7 @@ test('practice counts use local days and exclude retries, My Mistakes and dates 
 function round(hour, score, options = {}) {
   return Array.from({ length: 8 }, (_, questionIndex) => ({
     quizId: 'chromatic-solfege', sessionId: String(hour), questionIndex,
-    timestamp: new Date(hour * 3600000 + questionIndex * 1000).toISOString(),
+    timestamp: new Date(Math.round(hour * 3600000) + questionIndex * 1000).toISOString(),
     correct: questionIndex < score, replayCount: 0, responseTimeMs: 2400,
     data: { settings: { pool: ['b2', 'b3'], randomKey: true, instrument: 'Piano' } },
     ...options,
@@ -50,31 +50,31 @@ function round(hour, score, options = {}) {
 
 const progress = (...rounds) => trackProgress(rounds.flat()).get('chromatic-solfege').current.score
 
-test('latest progress compares only two complete matching rounds, irrespective of input order', () => {
+test('progress uses all available matching rounds until eight, irrespective of input order', () => {
   const other = round(3, 8, { data: { settings: { pool: ['b2', 'b3'], randomKey: false, instrument: 'Piano' } } })
   const incomplete = round(5, 8).slice(0, 6)
   const retry = round(6, 8, { retryOf: 'original' })
   assert.equal(progress(incomplete, retry), undefined)
   const result = progress(round(4, 7), other, incomplete, retry, round(1, 8), round(2, 5))
-  assert.equal(result.accuracy, 75)
-  assert.equal(result.trend, '↑')
+  assert.equal(result.accuracy, 83)
+  assert.equal(result.trend, '')
   assert.equal(stages[result.stage], 'Developing')
-  assert.deepEqual(result.rounds.map(r => r.correct), [7, 5])
+  assert.deepEqual(result.rounds.map(r => r.correct), [7, 5, 8])
   assert.equal(progress(other), undefined)
   assert.deepEqual(progress(round(2, 5), other), progress(round(2, 5)))
   assert.equal(progress(round(2, 8), other).trend, '')
-  assert.equal(progress(round(1, 8), round(2, 7)).trend, '↓')
+  assert.equal(progress(round(1, 8), round(2, 7)).trend, '')
 })
 
 test('progress needs repeat accuracy, fluency and a delayed check for retention', () => {
   const first = round(1, 7)
   assert.equal(stages[progress(round(1, 5)).stage], 'Learning')
   assert.equal(stages[progress(first).stage], 'Developing')
-  assert.equal(stages[progress(first, round(12, 8, { replayCount: 1 })).stage], 'Reliable')
-  assert.equal(stages[progress(first, round(12, 8, { responseTimeMs: 5001 })).stage], 'Reliable')
+  assert.equal(stages[progress(first, round(12, 8, { replayCount: 2 })).stage], 'Reliable')
+  assert.equal(stages[progress(first, round(12, 8, { responseTimeMs: 8000 })).stage], 'Reliable')
   assert.equal(stages[progress(first, round(2, 7)).stage], 'Fluent')
   const result = progress(first, round(12, 7))
-  assert.equal(result.trend, '→')
+  assert.equal(result.trend, '')
   assert.equal(result.rounds[0].median, 2.4)
   assert.equal(stages[result.stage], 'Retained')
 })
@@ -122,4 +122,37 @@ test('each milestone has a distinct graded setup and one initial active target',
     assert.ok(keys.every(Boolean), id)
     assert.equal(new Set(keys).size, steps.length, id)
   }
+})
+
+test('eight-round window compares two groups of four and drops older scores', () => {
+  const scores = [0, 4, 5, 6, 7, 8, 8, 8, 7]
+  const result = progress(...scores.map((score, i) => round(i, score, { replayCount: i === 0 ? 10 : 1 })))
+  assert.equal(result.rows.length, 64)
+  assert.equal(result.correct, 53)
+  assert.equal(result.accuracy, 83)
+  assert.equal(result.replays, 64)
+  assert.equal(result.earlier, 22)
+  assert.equal(result.recent, 31)
+  assert.equal(result.trend, '↑')
+  assert.equal(progress(...scores.slice(1).reverse().map((n, i) => round(i, n))).trend, '↓')
+  assert.equal(progress(...Array.from({ length: 8 }, (_, i) => round(i, 7))).trend, '→')
+  assert.equal(progress(...Array.from({ length: 7 }, (_, i) => round(i, 7))).trend, '')
+})
+
+test('response time pools individual answers and retention picks the latest cold check', () => {
+  const first = round(0, 8, { responseTimeMs: 1000 })
+  const later = round(10, 8, { responseTimeMs: 3000 })
+  const latest = round(20, 7, { responseTimeMs: 5000 })
+  for (const group of [first, later]) group[7].responseTimeMs = 6000
+  for (let i = 0; i < 3; i++) latest[i].responseTimeMs = 1000
+  const score = progress(first, later, latest, round(21, 8, { responseTimeMs: 3000 }))
+  assert.equal(score.median, 3)
+  assert.equal(progress(first, later).median, 3)
+  assert.equal(score.delayed.correct, 7)
+  assert.equal(score.delayed.rows[0].sessionId, '20')
+  const warmup = round(19, 8, { data: { settings: { pool: ['b2', 'b3'], randomKey: false, instrument: 'Piano' } } })
+  assert.equal(progress(first, warmup, latest).delayed, undefined)
+  assert.equal(progress(first, later, warmup, latest).delayed.correct, 8)
+  assert.equal(progress(first, round(8, 8)).delayed, undefined)
+  assert.equal(progress(first, round(8 + 7 / 3600, 8)).delayed.correct, 8)
 })

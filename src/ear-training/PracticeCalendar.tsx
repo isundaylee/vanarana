@@ -136,23 +136,33 @@ export default function PracticeCalendar({ results, milestones, selected, select
         </ol>
         {detail ? <>
           <p>{detail.setup.title} · {detail.setup.detail}</p>
-          {detail.rounds.map((r, i) => <p key={r.end}>
-            <b>{i ? 'Previous' : 'Latest'}</b> · {new Date(r.end).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-            {' · '}{r.correct}/8 · {r.median.toFixed(2)}s median · {r.replays} {r.replays === 1 ? 'replay' : 'replays'}
-          </p>)}
-          <ExerciseDetails rows={detail.rounds.flatMap(round => round.rows)} />
+          <p><b>{detail.correct}/{detail.rows.length} correct · {detail.rounds.length} {detail.rounds.length === 1 ? 'round' : 'rounds'}</b>
+            {' · '}{detail.median.toFixed(2)}s median · {(detail.replays / detail.rows.length).toFixed(2)} replays per answer</p>
+          {detail.trend && <p>Previous four {detail.earlier}/32 · Latest four {detail.recent}/32 {detail.trend}</p>}
+          <p>After an 8-hour break · {detail.delayed
+            ? `${detail.delayed.correct}/8 on ${new Date(detail.delayed.end).toLocaleDateString()}`
+            : 'No qualifying check yet'}</p>
+          <details>
+            <summary>Rounds counted</summary>
+            {detail.rounds.map(r => <p key={r.rows[0].sessionId}>
+              {new Date(r.end).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+              {' · '}{r.correct}/8 · {r.median.toFixed(2)}s median · {r.replays} {r.replays === 1 ? 'replay' : 'replays'}
+              {r === detail.delayed && ' · Retention check'}
+            </p>)}
+          </details>
+          <ExerciseDetails rows={detail.rows} />
         </> : <p>No complete check yet. <a href={track.current.href}>Start {track.current.name} →</a></p>}
         <QueueTarget href={track.current.href} skill={detail?.skill ?? track.current.name} />
         <details><summary>How progress is estimated</summary>
           <p>Darker green means higher accuracy. A checkmark marks a completed milestone. Gold means the active target has no score yet.</p>
-          <p>Only the last one or two complete rounds matching the primary target count toward progress. Completed scores use rounds up to promotion. Warm-ups and maintenance still count in the calendar. Only your coach changes milestones.
-          Arrows compare the latest score with the previous one. Linked retries are excluded.</p>
+          <p>Up to eight recent complete rounds matching the primary target count toward progress. Completed scores use rounds up to promotion. Warm-ups and maintenance still count in the calendar. Only your coach changes milestones.
+          Once eight rounds are available, arrows compare the latest four with the previous four. Linked retries are excluded.</p>
           <ol>
-            <li>Learning · Fewer than 6 correct in the latest round.</li>
-            <li>Developing · At least 6 correct in the latest round.</li>
-            <li>Reliable · At least 7 correct in each of two rounds.</li>
-            <li>Fluent · Also within 5 seconds median and 4 replays per round.</li>
-            <li>Retained · Two fluent rounds separated by at least 8 hours.</li>
+            <li>Learning · Below 75% accuracy.</li>
+            <li>Developing · At least 75% accuracy.</li>
+            <li>Reliable · At least two rounds averaging 7/8 or higher.</li>
+            <li>Fluent · Also within 5 seconds median and 0.5 replays per answer.</li>
+            <li>Retained · Also fluent on the latest qualifying check. After a previous benchmark, the first round after 8 hours away from this track must match the target.</li>
           </ol>
         </details>
       </>}

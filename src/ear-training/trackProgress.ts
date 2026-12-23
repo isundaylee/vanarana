@@ -5,26 +5,43 @@ import { describeSetup } from './results/setups'
 
 export const stages = ['Learning', 'Developing', 'Reliable', 'Fluent', 'Retained']
 const roundSize = 8
+const windowSize = 8
 const breakMs = 8 * 60 * 60 * 1000
 
-function summarizeRound(rows: QuizResult[]) {
+function summarize(rows: QuizResult[]) {
   const times = rows.map(row => row.responseTimeMs).sort((a, b) => a - b)
   const mid = times.length / 2
-  const timestamps = rows.map(row => Date.parse(row.timestamp))
   return {
-    start: Math.min(...timestamps), end: Math.max(...timestamps),
     correct: rows.filter(row => row.correct).length,
     median: (times[mid - 1] + times[mid]) / 2000,
     replays: rows.reduce((total, row) => total + row.replayCount, 0),
   }
 }
 
-function stage(rounds: ReturnType<typeof summarizeRound>[]) {
-  const [latest, previous] = rounds
-  if (latest.correct < 6) return 0
-  if (!previous || rounds.some(r => r.correct < 7)) return 1
-  if (rounds.some(r => r.median > 5 || r.replays > 4)) return 2
-  return latest.start - previous.end >= breakMs ? 4 : 3
+type Metrics = ReturnType<typeof summarize>
+
+function fluent(metrics: Metrics, count: number) {
+  return metrics.correct >= 7 * count && metrics.median <= 5 && metrics.replays <= 4 * count
+}
+
+function stage(metrics: Metrics, count: number, delayed?: Metrics) {
+  if (metrics.correct < 6 * count) return 0
+  if (count < 2 || metrics.correct < 7 * count) return 1
+  if (!fluent(metrics, count)) return 2
+  return delayed && fluent(delayed, 1) ? 4 : 3
+}
+
+// All graded activity on the track breaks a rest, even a warm-up or retry.
+function afterBreak(results: QuizResult[]) {
+  const last = new Map<string, number>()
+  const rested = new Set<QuizResult>()
+  for (const row of [...results].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))) {
+    const time = Date.parse(row.timestamp)
+    const previous = last.get(row.quizId)
+    if (previous !== undefined && time - previous >= breakMs) rested.add(row)
+    last.set(row.quizId, time)
+  }
+  return rested
 }
 
 function skillName(row: QuizResult, title: string) {
@@ -43,6 +60,7 @@ function skillName(row: QuizResult, title: string) {
 
 // Warm-ups remain in history but never replace a track's benchmark.
 export function trackProgress(results: QuizResult[], state = initialMilestones) {
+  const rested = afterBreak(results)
   const sessions = new Map<string, QuizResult[]>()
   for (const row of results) {
     if (row.retryOf || row.quizId === 'my-mistakes') continue
@@ -57,21 +75,30 @@ export function trackProgress(results: QuizResult[], state = initialMilestones) 
     if (id === 'my-mistakes') return []
     const setup = describeSetup(rows[0])
     if (!setup || rows.some(r => describeSetup(r)?.key !== setup.key)) return []
-    return [{ rows, id, skill: skillName(rows[0], setup.title), setup, ...summarizeRound(rows) }]
+    rows.sort((a, b) => a.questionIndex - b.questionIndex)
+    const times = rows.map(row => Date.parse(row.timestamp))
+    return [{ rows, id, skill: skillName(rows[0], setup.title), setup, ...summarize(rows),
+      start: Math.min(...times), end: Math.max(...times), rested: rested.has(rows[0]) }]
   }).sort((a, b) => b.end - a.end)
 
   return new Map(curriculum.map(({ id }) => {
     const steps = milestonesFor(id, state).map(step => {
       const key = setupKey(step.href)
       // Exclude practice before promotion and freeze the completed benchmark.
-      const rounds = step.status === 'Upcoming' ? [] : complete.filter(round =>
-        round.id === id && round.setup.key === key && round.start > step.start && round.end <= step.end).slice(0, 2)
-      const [latest, previous] = rounds
+      const matching = step.status === 'Upcoming' ? [] : complete.filter(round =>
+        round.id === id && round.setup.key === key && round.start > step.start && round.end <= step.end)
+      const rounds = matching.slice(0, windowSize)
+      const latest = rounds[0]
       if (!latest) return { ...step, score: undefined }
-      const correct = latest.correct + (previous?.correct ?? 0)
-      const trend = !previous ? '' : latest.correct > previous.correct ? '↑' : latest.correct < previous.correct ? '↓' : '→'
-      return { ...step, score: { rounds, skill: latest.skill, setup: latest.setup, stage: stage(rounds), trend,
-        accuracy: Math.round(100 * correct / (roundSize * rounds.length)) } }
+      const rows = rounds.flatMap(round => round.rows)
+      const metrics = summarize(rows)
+      const delayed = rounds.find((round, i) => round.rested && matching[i + 1])
+      const recent = rounds.slice(0, windowSize / 2).reduce((sum, r) => sum + r.correct, 0)
+      const earlier = metrics.correct - recent
+      const trend = rounds.length < windowSize ? '' : recent > earlier ? '↑' : recent < earlier ? '↓' : '→'
+      return { ...step, score: { ...metrics, rounds, rows, delayed, recent, earlier,
+        skill: latest.skill, setup: latest.setup, stage: stage(metrics, rounds.length, delayed), trend,
+        accuracy: Math.round(100 * metrics.correct / rows.length) } }
     })
     const current = steps.find(step => step.status === 'Active') ?? steps[steps.length - 1]
     return [id, { steps, current }]
