@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
 import { stages, trackProgress } from './trackProgress'
+import { practiceQuery } from './practiceLinks'
+import { usePracticeQueue } from './practiceQueueClient'
+import { groupBy, labels } from './results/analytics'
+import { queuedCounts } from './planOrder'
 import { practiceWeek } from './practiceCalendarData'
 import type { QuizResult } from './results/schema'
 import './practice-calendar.css'
@@ -14,6 +18,45 @@ type Props = {
 const fullDate = new Intl.DateTimeFormat('en', { dateStyle: 'full' })
 const weekday = new Intl.DateTimeFormat('en', { weekday: 'short' })
 const thresholds = [72, 36, 12, 1, 0]
+
+function ExerciseDetails({ rows, skill }: { rows: QuizResult[], skill: string }) {
+  const queue = usePracticeQueue('')
+  const latest = rows[0]
+  const path = '#quizzes/ear-training/' + latest.quizId
+  const href = path + practiceQuery(latest)
+  const count = useMemo(() => queuedCounts(queue.items)(href), [queue.items, href])
+  const mistakes = groupBy(rows.filter(row => !row.correct), row => labels(row).join(' → '))
+  const skills = groupBy(rows, row => labels(row)[0])
+  const tags = [...new Set(rows.flatMap(row => row.tags))]
+  for (const tag of tags) {
+    const answers = rows.filter(row => row.tags.includes(tag))
+    if (answers.length < rows.length && !skills.some(([name]) => name === tag)) skills.push([tag, answers])
+  }
+  return <>
+    <div className="progress-breakdown">
+      <div>
+        <strong>Common confusions</strong>
+        {mistakes.length ? <>
+          <small>Expected → your answer</small>
+          {mistakes.map(([pair, attempts]) => <p key={pair}>{pair} <b>{attempts.length}×</b></p>)}
+        </> : <p>No misses in these rounds.</p>}
+      </div>
+      <div>
+        <strong>Accuracy by skill</strong>
+        {skills.map(([name, answers]) => {
+          const correct = answers.filter(row => row.correct).length
+          return <p key={name}>{name} <b>{correct}/{answers.length} · {Math.round(100 * correct / answers.length)}%</b></p>
+        })}
+      </div>
+    </div>
+    <div className="progress-queue">
+      <button className="ear-primary" type="button" disabled={queue.busy}
+        aria-label={`Add ${skill} to queue`} onClick={() => queue.append({ title: skill, href })}>+ Queue</button>
+      <span role="status">{count > 0 && `${count} queued`}</span>
+      {queue.error && <span role="alert">{queue.error}</span>}
+    </div>
+  </>
+}
 
 export default function PracticeCalendar({ results, selected, selectedTrack, onSelect }: Props) {
   const { days, tracks } = practiceWeek(results, new Date())
@@ -83,9 +126,10 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
           <b>{i ? 'Previous' : 'Latest'}</b> · {new Date(r.end).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
           {' · '}{r.correct}/8 · {r.median.toFixed(2)}s median · {r.replays} {r.replays === 1 ? 'replay' : 'replays'}
         </p>)}
-        <p>Accuracy covers the last one or two complete rounds with these settings, across all dates.
-          Arrows compare the latest score with the previous one. Linked retries are excluded.</p>
+        <ExerciseDetails rows={detail.rounds.flatMap(round => round.rows)} skill={detail.skill} />
         <details><summary>How progress is estimated</summary>
+          <p>Accuracy covers the last one or two complete rounds with these settings, across all dates.
+          Arrows compare the latest score with the previous one. Linked retries are excluded.</p>
           <ol>
             <li>Learning · Fewer than 6 correct in the latest round.</li>
             <li>Developing · At least 6 correct in the latest round.</li>

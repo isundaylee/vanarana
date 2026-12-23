@@ -3,11 +3,9 @@ import { dayKey } from './ear-training/practiceCalendarData'
 import { describeSetup } from './ear-training/results/setups'
 import { useContext, useState } from 'react'
 import { quizCategories } from './ear-training/quizRegistry'
-import { adaptive, groupBy, labels, summary } from './ear-training/results/analytics'
-import Review, { type ReviewPlan } from './ear-training/results/Review'
+import { groupBy, labels, summary } from './ear-training/results/analytics'
 import { Results } from './ear-training/results/useResults'
 import type { QuizResult } from './ear-training/results/schema'
-import { shuffled } from './ear-training/shuffle'
 
 const quizzes = quizCategories.flatMap(c => c.quizzes)
 const title = (r: QuizResult) => quizzes.find(q => q.id === r.quizId)?.title
@@ -32,7 +30,6 @@ export default function QuizHub({ restart, historyOnly }: { restart: (result: Qu
   const { history } = useContext(Results)
   const [filter, setFilter] = useState('')
   const [day, setDay] = useState('')
-  const [review, setReview] = useState<ReviewPlan>()
   const [limit, setLimit] = useState(5)
   const rows = history.results.filter(r => (!filter || r.quizId === filter) &&
     (!day || (!r.retryOf && dayKey(new Date(r.timestamp)) === day)))
@@ -42,15 +39,7 @@ export default function QuizHub({ restart, historyOnly }: { restart: (result: Qu
     setDay(value)
     setLimit(5)
   }
-  const missed = rows.filter(r => !r.correct)
   const sessions = groupBy(rows, r => r.sessionId).sort((a, b) => b[1][0].timestamp.localeCompare(a[1][0].timestamp))
-  const confusions = groupBy(missed, r => title(r) + ' · ' + labels(r).join(' → '))
-  const tags = new Set(rows.flatMap(r => r.tags))
-  function practice(items: QuizResult[], mode: ReviewPlan['mode'] = 'exact') {
-    setReview({ rows: items, mode })
-    if (window.scrollY) window.scrollTo(0, 0)
-  }
-  if (review) return <Review {...review} close={() => setReview(undefined)} />
   return <main className="quiz-hub" aria-label="Quizzes">
     <div className="quiz-category-list">
     <nav className="quiz-breadcrumb hub-actions" aria-label="Practice">
@@ -73,53 +62,32 @@ export default function QuizHub({ restart, historyOnly }: { restart: (result: Qu
       <PracticeCalendar results={history.results} selected={day} selectedTrack={filter} onSelect={selectDay} />
       {!rows.length ? <p>Graded answers will appear here as you practice.</p> : <>
         <p>{summary(rows)} · {sessions.length} {sessions.length === 1 ? 'round' : 'rounds'}</p>
-        {!!missed.length && <div className="history-actions">
-          <button onClick={() => practice(shuffled(missed.slice(0, 12)))}>Replay recent misses ({Math.min(12, missed.length)})</button>
-          <button onClick={() => practice(adaptive(rows), 'adaptive')}>Practice weak spots</button>
-          <small>Practice your lowest recent scores in new keys. Recordings keep their original pitch.</small>
-        </div>}
-        <div className="history-columns">
-          <div><h3>Recent rounds</h3>
-            {sessions.slice(0, limit).map(([id, attempts]) => {
-              const latest = attempts[0]
-              const setup = describeSetup(latest)
-              const mixed = latest.retryOf && attempts.some(r => describeSetup(r)?.key !== setup?.key)
-              return <div className="history-round" key={id}>
-                {setup && !mixed && <button onClick={() => restart(latest)}>Practice again</button>}
-                <details>
-                  <summary>{mixed ? 'Mixed review' : title(latest)}
-                    {setup && !mixed && <small>{setup.title} · {setup.detail}</small>}
-                    <small>{date(latest)} · {summary(attempts)}</small>
-                  </summary>
-                  <ol className="history-answers">
-                    {attempts.slice().sort((a, b) => a.questionIndex - b.questionIndex).map(r => <li key={r.id}>
-                      <span>{r.correct ? '✓ ' + labels(r)[0] : '✗ ' + labels(r).join(' → ')}
-                        {r.quizId === 'my-mistakes' && <small>{r.data.question.source.name} · Bar {r.data.question.source.bar}, slot {r.data.question.source.slot}</small>}
-                      </span>
-                      <small>{Math.round(r.score * 100)}% · {r.replayCount} {r.replayCount === 1 ? 'replay' : 'replays'} · {(r.responseTimeMs / 1000).toFixed(1)}s</small>
-                    </li>)}
-                  </ol>
-                </details>
-              </div>
-            })}
-            {sessions.length > limit && <button onClick={() => setLimit(limit + 10)}>Show older rounds</button>}
-          </div>
-          <div>
-            {!!confusions.length && <>
-              <h3>Common confusions</h3><small>Expected → your answer</small>
-              {confusions.slice(0, 6).map(([name, attempts]) => <div className="history-row" key={name}>
-                <span>{!filter && <small>{title(attempts[0])}</small>}
-                  <strong>{labels(attempts[0]).join(' → ')}</strong> · {attempts.length}×</span>
-                <button onClick={() => practice(attempts, 'pair')}>Practice</button>
-              </div>)}
-            </>}
-            <details open={!confusions.length}><summary>Accuracy by skill</summary>
-              {[...tags].sort().map(tag => <div className="history-row" key={tag}>
-                <span>{tag}</span><span>{summary(rows.filter(r => r.tags.includes(tag)))}</span>
-              </div>)}
-            </details>
-          </div>
-        </div>
+        <details className="recent-rounds" key={day + filter} open={!!(day || filter)}>
+          <summary>Recent rounds</summary>
+          {sessions.slice(0, limit).map(([id, attempts]) => {
+            const latest = attempts[0]
+            const setup = describeSetup(latest)
+            const mixed = latest.retryOf && attempts.some(r => describeSetup(r)?.key !== setup?.key)
+            return <div className="history-round" key={id}>
+              {setup && !mixed && <button onClick={() => restart(latest)}>Practice again</button>}
+              <details>
+                <summary>{mixed ? 'Mixed review' : title(latest)}
+                  {setup && !mixed && <small>{setup.title} · {setup.detail}</small>}
+                  <small>{date(latest)} · {summary(attempts)}</small>
+                </summary>
+                <ol className="history-answers">
+                  {attempts.slice().sort((a, b) => a.questionIndex - b.questionIndex).map(r => <li key={r.id}>
+                    <span>{r.correct ? '✓ ' + labels(r)[0] : '✗ ' + labels(r).join(' → ')}
+                      {r.quizId === 'my-mistakes' && <small>{r.data.question.source.name} · Bar {r.data.question.source.bar}, slot {r.data.question.source.slot}</small>}
+                    </span>
+                    <small>{Math.round(r.score * 100)}% · {r.replayCount} {r.replayCount === 1 ? 'replay' : 'replays'} · {(r.responseTimeMs / 1000).toFixed(1)}s</small>
+                  </li>)}
+                </ol>
+              </details>
+            </div>
+          })}
+          {sessions.length > limit && <button onClick={() => setLimit(limit + 10)}>Show older rounds</button>}
+        </details>
       </>}
       {!day && !!history.imports.length && (!filter || filter === 'my-mistakes') &&
         <small>Earlier My Mistakes totals count toward skill scores in that quiz. Individual answers were unavailable.</small>}

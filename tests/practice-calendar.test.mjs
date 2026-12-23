@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { practiceWeek, dayKey } from '../src/ear-training/practiceCalendarData.ts'
 import { practiceTracks } from '../src/ear-training/practicePlanData.ts'
-import { trackProgress, stages } from "../src/ear-training/trackProgress.ts"
+import { trackProgress, stages } from '../src/ear-training/trackProgress.ts'
 
 test('the past week ends today and includes all six tracks in practice plan order', () => {
   const today = new Date(2024, 2, 2, 22)
@@ -75,4 +75,13 @@ test('progress needs repeat accuracy, fluency and a delayed check for retention'
   assert.equal(result.trend, '→')
   assert.equal(result.rounds[0].median, 2.4)
   assert.equal(stages[result.stage], 'Retained')
+})
+
+test('queue counts match equivalent plan links while distinguishing difficulty and explore mode', async () => {
+  const { queuedCounts } = await import('../src/ear-training/planOrder.ts')
+  const href = '#quizzes/ear-training/chromatic-solfege?practice=b2,2'
+  const count = queuedCounts([{ href }, { href: href + '&instrument=Piano' }, { href: href + '&randomKey=1' }])
+  assert.equal(count(href), 2)
+  assert.equal(count(href + '&randomKey=1'), 1)
+  assert.equal(count(href + '&mode=explore'), 0)
 })

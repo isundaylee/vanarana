@@ -31,7 +31,7 @@
 .mistake-modes button[aria-pressed=true] { background: var(--green); color: white; font-weight: 600; }
 .quiz-layout { display: grid; grid-template-columns: 284px minmax(0, 1fr); align-items: start; gap: 24px; }
 .quiz-focused .quiz-layout { grid-template-columns: minmax(0, 1fr); }
-.quiz-setup, .quiz-activity, .quiz-card, .history-columns > div {
+.quiz-setup, .quiz-activity, .quiz-card, .recent-rounds {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -57,7 +57,7 @@
 .dc-checks label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .dc-checks input { accent-color: var(--green); width: 16px; height: 16px; margin: 0; }
 .mistake-groups, .dc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.mistake-groups button, .dc-actions button, .setup-done, .history-columns button, .history-actions button {
+.mistake-groups button, .dc-actions button, .setup-done, .recent-rounds button {
   background: #fffefa; border: 1px solid var(--edge); border-radius: 8px; padding: 8px 12px; color: var(--green);
 }
 .mistake-groups button, .dc-actions button { flex: 1 0 auto; }
@@ -79,12 +79,12 @@
 .ear-player { background: var(--green-soft); padding: 16px; border-radius: 12px; margin: 20px 0; }
 .ear-player-row, .dc-cue, .dc-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; color: var(--green); }
 .ear-player-row span { font-size: 14px; font-variant-numeric: tabular-nums; }
-.ear-play, .ear-primary, .history-actions button:first-child { background: var(--green); color: white; border: 1px solid var(--green); border-radius: 8px; padding: 12px 18px; font-size: 14px; font-weight: 550; }
+.ear-play, .ear-primary { background: var(--green); color: white; border: 1px solid var(--green); border-radius: 8px; padding: 12px 18px; font-size: 14px; font-weight: 550; }
 .ear-play { min-width: 104px; }
 .ear-play::before { content: ''; display: inline-block; margin-right: 9px; border-left: 9px solid currentColor; border-block: 6px solid transparent; }
 .clip-controls .ear-play::before { display: none; }
 .ear-primary { width: 100%; margin-top: 16px; }
-.ear-primary:hover, .ear-play:hover, .history-actions button:first-child:hover { background: #153f34; }
+.ear-primary:hover, .ear-play:hover { background: #153f34; }
 .ear-secondary { background: transparent; color: var(--green); }
 .ear-secondary:hover { background: var(--green-soft); }
 .dc-practice, .dc-review { scroll-margin-block: 12px; }

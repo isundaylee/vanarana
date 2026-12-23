@@ -1,15 +1,14 @@
 import { useContext, useMemo } from 'react'
 import { Results } from './results/useResults'
-import { orderedTracks } from './planOrder'
+import { orderedTracks, queuedCounts } from './planOrder'
 import PracticeQueue from './PracticeQueue'
 import { QueueContext } from './practiceQueueClient'
 import './practice-plan.css'
 
 type Drill = ReturnType<typeof orderedTracks>[number]['drills'][number]
 
-function DrillLink({ drill }: { drill: Drill }) {
-  const { items, busy, append } = useContext(QueueContext)
-  const queued = items.filter(item => item.href === drill.href).length
+function DrillLink({ drill, queued }: { drill: Drill, queued: number }) {
+  const { busy, append } = useContext(QueueContext)
   const explore = new URLSearchParams(drill.href.split('?')[1]).get('mode') === 'explore'
   return <li>
     <a className={'plan-drill' + (drill.recommended ? ' plan-recommended' : '')} href={drill.href}>
@@ -32,6 +31,7 @@ export default function PracticePlan() {
   const { history } = useContext(Results)
   const { items, remove, busy, error } = useContext(QueueContext)
   const practiceTracks = useMemo(() => orderedTracks(history.results), [history.results])
+  const queued = useMemo(() => queuedCounts(items), [items])
   const exerciseCount = practiceTracks.reduce((total, track) => total + track.drills.length, 0)
   return <main className="ear-training practice-plan">
     <nav className="quiz-breadcrumb" aria-label="Quiz breadcrumb">
@@ -51,7 +51,7 @@ export default function PracticePlan() {
           <h2 id={'plan-' + track.id}>{track.title}</h2>
           <p>{track.cue}</p>
           <ul>
-            {track.drills.map(drill => <DrillLink key={drill.href} drill={drill} />)}
+            {track.drills.map(drill => <DrillLink key={drill.href} drill={drill} queued={queued(drill.href)} />)}
           </ul>
         </section>
       ))}

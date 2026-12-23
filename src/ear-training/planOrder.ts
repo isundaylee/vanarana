@@ -4,11 +4,26 @@ import type { QuizResult } from './results/schema'
 import { describeSetup } from './results/setups'
 
 // Share setup identity with history. Explore links don't record answers.
-const keys = new Map(practiceTracks.flatMap(track => track.drills.map(drill => {
-  const setup = readPractice(track.id, drill.href.split('?')[1])
-  const key = setup && !('explore' in setup) ? describeSetup(setup)?.key : undefined
-  return [drill.href, key] as const
-})))
+function setupKey(href: string) {
+  const [path, query] = href.split('?')
+  const setup = readPractice(path.split('/').at(-1)!, query)
+  return setup && !('explore' in setup) ? describeSetup(setup)?.key : undefined
+}
+
+const keys = new Map(practiceTracks.flatMap(track => track.drills.map(drill =>
+  [drill.href, setupKey(drill.href)] as const)))
+
+export function queuedCounts(items: { href: string }[]) {
+  const counts = new Map<string, number>()
+  for (const { href } of items) {
+    const key = keys.get(href) ?? setupKey(href)
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return (href: string) => {
+    const key = keys.get(href) ?? setupKey(href)
+    return key ? counts.get(key) ?? 0 : 0
+  }
+}
 
 export function orderedTracks(results: QuizResult[]) {
   const latest = new Map<string, number>()

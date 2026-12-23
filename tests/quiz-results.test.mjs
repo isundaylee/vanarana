@@ -177,7 +177,7 @@ test('offline answers and old totals survive reload, retry and merge only once',
 test('partial credit preserves individual errors, the actual voicing and directional confusions', async () => {
   const { colorAnswer } = await import('../src/ear-training/results/answers.ts')
   const { resultSchema } = await import('../src/ear-training/results/schema.ts')
-  const { labels, adaptive } = await import('../src/ear-training/results/analytics.ts')
+  const { labels } = await import('../src/ear-training/results/analytics.ts')
   const settings = { pool: ['9', '13', '♭13'], plain: true, combine: true, randomRoot: true,
     vary: true, arpeggio: true, context: 'mixed', quality: 'both', destinations: ['vi'] }
   const q = { answer: ['9', '13'], voicing: 2, cadence: 'vi', root: 5 }
@@ -186,10 +186,9 @@ test('partial credit preserves individual errors, the actual voicing and directi
   assert.deepEqual(row.data.errors, { missed: ['13'], added: ['♭13'] })
   assert.equal(row.data.question.phrase.length, 7)
   assert.deepEqual(labels(row), ['13 + 9', '9 + ♭13'])
-  assert.deepEqual(adaptive([row, answer]), [answer, row])
 })
 
-test('review plays stored questions, grades retries and practices both sides of a confusion', async t => {
+test('progress details group matching answers and queue the original exercise settings', async t => {
   const { JSDOM } = await import('jsdom')
   const { default: React, act } = await import('react')
   const { createRoot } = await import('react-dom/client')
@@ -198,7 +197,17 @@ test('review plays stored questions, grades retries and practices both sides of 
   const { Results } = await import('../src/ear-training/results/useResults.ts')
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://example.test/#quizzes' })
   Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true })
-  const audio = installAudioMock(window)
+  const { readPractice } = await import('../src/ear-training/practiceLinks.ts')
+  const items = []
+  const audio = installAudioMock(window, { fetch: async (url, init) => {
+    assert.equal(url, '/api/quiz-results/queue')
+    if (init.method === 'POST') {
+      const change = JSON.parse(init.body)
+      assert.equal(change.action, 'append')
+      items.push(...change.items)
+    }
+    return Response.json({ items })
+  } })
   const root = createRoot(document.getElementById('root'))
   t.after(async () => {
     await act(async () => root.unmount())
@@ -207,41 +216,27 @@ test('review plays stored questions, grades retries and practices both sides of 
     delete globalThis.window
     delete globalThis.document
   })
-  const attempts = []
-  const value = { history: { results: [answer], imports: [] }, save: r => attempts.push(r) }
+  const results = Array.from({ length: 8 }, (_, questionIndex) => ({
+    ...(questionIndex < 2 ? answer : replacement), id: String(questionIndex), questionIndex,
+  }))
+  results.push({ ...answer, id: 'retry', sessionId: 'retry', retryOf: answer.id })
+  const value = { history: { results, imports: [] } }
   await act(async () => root.render(React.createElement(Results.Provider, { value }, React.createElement(QuizHub))))
-  const click = selector => act(async () => document.querySelector(selector).click())
-  assert.equal(document.querySelector('.history-answers button'), null)
-  await click('.history-actions button')
-  const press = key => act(async () => { window.dispatchEvent(new window.KeyboardEvent('keydown', { key })) })
-  await press(' ')
-  await press(' ')
-  await press('1')
-  const pressed = [...document.querySelectorAll('.answer-piano .pressed')].map(key => Number(key.dataset.pitch))
-  assert.deepEqual(pressed.sort((a, b) => a - b), answer.data.question.phrase.at(-1))
-  assert.equal(attempts[0].retryOf, answer.id)
-  assert.equal(attempts[0].replayCount, 1)
-  assert.equal(attempts[0].correct, true)
-  assert.deepEqual(attempts[0].data.question.phrase, answer.data.question.phrase)
-  await press('Enter')
-  assert.equal(document.querySelector('h2').textContent, 'Review complete')
-  await click('.ear-text-button')
-  await click('.history-columns > div:last-child .history-row button')
-  for (let i = 0; i < 2; i++) {
-    await click('.ear-play')
-    await click('.ear-answer')
-    await click('.ear-primary')
-  }
-  assert.deepEqual(attempts.slice(1).map(r => r.data.expected).sort(), ['I', 'V'])
-  assert.equal(attempts[1].sessionId, attempts[2].sessionId)
-  assert.notEqual(attempts[1].sessionId, attempts[0].sessionId)
-  assert.notEqual(attempts[1].data.question.home, answer.data.question.home)
-  await press('Enter')
-  assert.equal(document.querySelector('.ear-meta span').textContent, 'Question 1 / 2')
-  assert.equal(document.querySelector('.ear-feedback'), null)
-  await press(' ')
-  await press('1')
-  assert.notEqual(attempts[3].sessionId, attempts[2].sessionId)
+  const find = selector => document.querySelector(selector)
+  const click = selector => act(async () => find(selector).click())
+  assert.equal(find('.recent-rounds').open, false)
+  assert.equal(find('.progress-breakdown'), null)
+  await click('.progress-toggle')
+  assert.match(find('.progress-breakdown').textContent, /I → V 2×/)
+  assert.match(find('.progress-breakdown').textContent, /I 6\/8 · 75%/)
+  await click('.progress-queue button')
+  assert.equal(items.length, 1)
+  const [path, query] = items[0].href.split('?')
+  assert.equal(path, '#quizzes/ear-training/chord-progressions')
+  assert.deepEqual(readPractice(answer.quizId, query).settings, answer.data.settings)
+  assert.match(find('.progress-queue').textContent, /1 queued/)
+  await click('.progress-toggle')
+  assert.equal(find('.progress-breakdown'), null)
 })
 
 test('practice URLs preserve quiz settings without embedding recorded questions', async () => {

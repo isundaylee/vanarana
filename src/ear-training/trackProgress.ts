@@ -54,7 +54,7 @@ export function trackProgress(results: QuizResult[]) {
     if (rows.length !== roundSize || new Set(rows.map(r => r.questionIndex)).size !== roundSize) return []
     const setup = describeSetup(rows[0])
     if (!setup || rows.some(r => describeSetup(r)?.key !== setup.key)) return []
-    return [{ id: rows[0].quizId, skill: skillName(rows[0], setup.title), setup, ...summarizeRound(rows) }]
+    return [{ rows, id: rows[0].quizId, skill: skillName(rows[0], setup.title), setup, ...summarizeRound(rows) }]
   }).sort((a, b) => b.end - a.end)
 
   const progress = new Map<QuizResult['quizId'], typeof complete>()

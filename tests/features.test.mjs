@@ -560,7 +560,7 @@ test('practice links start fresh rounds on direct load, reload and same-quiz nav
   }
 })
 
-test('harmony rounds grade once, compare answers, replay the saved voicing and restart from history', async t => {
+test('harmony rounds grade once, compare answers and restart from history', async t => {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/#quizzes' })
   for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -659,15 +659,9 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
       await changePage(() => find('.history-round > button').click())
       assert.equal(document.querySelectorAll('.ear-answer').length, choices)
       await changePage(() => { window.location.hash = '#quizzes' })
-      await act(async () => find('.history-actions button').click())
-      await press(' ')
-      await press('1')
-      const review = posts().at(-1)
-      const original = posts().find(r => r.id === review.retryOf)
-      assert.deepEqual(review.data.question, original.data.question)
-      assert.equal(find('button[aria-keyshortcuts="Backspace"]'), null)
-      checkVoicing(original.data.question.phrase.at(original.data.settings.stage === 'order' ? 0 : -1))
-      await act(async () => find('.quiz-breadcrumb button').click())
+      assert.equal(find('.recent-rounds').open, false)
+      await act(async () => find('.recent-rounds > summary').click())
+      assert.equal(find('.recent-rounds').open, true)
     }
   } finally {
     await act(async () => root.unmount())
@@ -884,6 +878,7 @@ test('weekly calendar filters history by track and local date, excluding retries
     assert.equal(cell(8).getAttribute('aria-pressed'), 'true')
     assert.equal(filter().value, 'chord-quality')
     assert.equal(rounds(), 1)
+    assert.equal(find('.recent-rounds').open, true)
     assert.match(find('.history-round').textContent, /Chord Quality/)
     await selectDay(8)
     assert.equal(rounds(), 5)
