@@ -1,59 +1,50 @@
-.practice-plan .quiz-heading { margin-bottom: 16px; flex-wrap: wrap; }
-.practice-plan .quiz-heading p { margin: 4px 0 0; color: var(--muted); }
+.practice-plan .quiz-heading { margin-bottom: 14px; }
+.practice-plan .quiz-heading p { margin: 4px 0 0; }
 .plan-tracks { display: grid; gap: 14px; }
 .plan-track {
   min-width: 0;
-  padding: 18px 20px 0;
+  padding: 14px 18px 6px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--paper);
   overflow-wrap: anywhere;
 }
-.plan-overview, .plan-track ul {
+.practice-plan .plan-track h2 { font-size: 23px; margin: 0; }
+.practice-plan .plan-track p { margin: 4px 0 10px; }
+.plan-track ul {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 24px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-.plan-overview { align-items: center; }
-.plan-overview h2 { font-size: 24px; margin: 0; }
-.plan-overview p { margin: 5px 0 0; }
-.plan-track summary {
-  cursor: pointer;
-  padding-block: 12px;
-  color: var(--green);
-  font-size: 13px;
-  font-weight: 550;
-}
-.plan-track ul { list-style: none; margin: 0; padding: 0 0 10px; }
 .plan-track li { border-top: 1px solid var(--line); }
 .plan-drill {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   height: 100%;
   min-height: 44px;
-  padding-block: 12px;
+  padding-block: 6px;
+  line-height: 1.35;
   text-decoration: none;
 }
 .plan-drill strong { font-weight: 600; }
 .plan-drill small { display: block; color: var(--muted); font-size: 13px; }
-.plan-drill > span:last-child { font-size: 20px; }
-.plan-recommended { background: var(--green-soft); padding: 12px 16px; border-radius: 10px; }
-.plan-recommended strong { font-size: 16px; }
-.plan-recommended small { color: #425e54; }
+.plan-drill > span:last-child { font-size: 18px; }
 .plan-label {
-  display: block;
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--green-soft);
   font-size: 11px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 1.3px;
-  margin-bottom: 3px;
+  font-weight: 600;
 }
-.plan-drill:hover strong, .plan-track summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.plan-drill:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 820px) {
-  .plan-track { padding: 16px 16px 0; }
-  .plan-overview, .plan-track ul { grid-template-columns: minmax(0, 1fr); }
-  .plan-overview { row-gap: 12px; }
-  .plan-overview h2 { font-size: 22px; }
+  .plan-track { padding: 12px 14px 6px; }
+  .plan-track ul { grid-template-columns: minmax(0, 1fr); }
 }
