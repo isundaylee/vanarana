@@ -23,7 +23,7 @@ export default function QuizPage({ title, controls, setup, summary, shortcut, ba
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       const key = event.key === ' ' || event.code === 'Space' ? 'Space' : event.key
       const modeKey = /^[epl]$/i.test(key)
-      if (!modeKey && !/^(Space|Enter|Backspace|[1-9])$/.test(key)) return
+      if (!modeKey && !/^(Space|Enter|Backspace|[0-9=-])$/.test(key)) return
       const target = event.target instanceof window.HTMLElement ? event.target : null
       if (target?.isContentEditable || target?.closest('input, select, textarea, summary, a, [role="slider"]')) return
       // A click can leave focus on the mode picker or the previous answer.

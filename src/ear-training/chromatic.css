@@ -1,0 +1,11 @@
+.chromatic-scale .mistake-groups {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 4px;
+}
+.chromatic-scale .mistake-groups button { padding: 7px 0; font-weight: 600; }
+.chromatic-scale small { display: block; opacity: .8; font-weight: 400; }
+.chromatic-scale button[aria-current=true] { background: var(--green); color: white; }
+@media (max-width: 930px) {
+  .chromatic-scale .mistake-groups { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}

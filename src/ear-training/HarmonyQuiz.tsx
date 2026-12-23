@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import * as chromatic from './chromatic'
+import { ChromaticScale, DegreePool } from './ChromaticScale'
 import * as voices from './voices'
 import { guidedPhrase, voiceName, voicePitch, voicePrompt } from './voicePractice'
 import * as bass from './bass'
 import * as quality from './chordQuality'
-import { bassPrompt, buildTrack, compare, grade, hint, isVoice, keepBass, label, options, playPrompt, round, withLevel, type Prompt, type Row, type Settings } from './harmony'
+import { bassPrompt, buildTrack, compare, grade, hint, isChromatic, isVoice, keepBass, label, options, playPrompt, round, withLevel, type Prompt, type Row, type Settings } from './harmony'
 import HarmonyPrompt, { Breakdown } from './HarmonyPrompt'
 import ListeningMix from './ListeningMix'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
@@ -18,17 +20,20 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
   const [generation, setGeneration] = useState(0)
   const [settings, setSettings] = useState<Settings>(initial ?? (quizId === 'chord-quality'
     ? { instrument, pool: quality.lessons[0].pool, randomRoot: false, inversions: false, vary: false }
+    : quizId === 'chromatic-solfege' ? { instrument, pool: chromatic.lessons[0].pool, randomKey: false }
     : quizId === 'voice-separation' ? { instrument, stage: 'wide', balance: 0, randomKey: false }
     : { instrument, ...bass.lessons[0].settings }))
-  const qualityQuiz = 'pool' in settings
+  const solfege = 'pool' in settings && 'randomKey' in settings
+  const qualityQuiz = 'randomRoot' in settings
   const separation = 'balance' in settings
-  const title = qualityQuiz ? 'Chord Quality' : separation ? 'Voice Separation' : 'Bass & Inversions'
-  const lessons = qualityQuiz ? quality.lessons : separation
+  const title = solfege ? 'Chromatic Solfège' : qualityQuiz ? 'Chord Quality' : separation ? 'Voice Separation' : 'Bass & Inversions'
+  const lessons = solfege ? chromatic.lessons : qualityQuiz ? quality.lessons : separation
     ? voices.stages.map((stage, i) => ({ name: (i + 1) + ' · ' + voices.titles[stage] })) : bass.lessons
-  const lesson = qualityQuiz ? quality.lessons.findIndex(l => l.pool.join() === settings.pool.join())
+  const lesson = solfege ? chromatic.lessonIndex(settings) : qualityQuiz ? quality.lessons.findIndex(l => l.pool.join() === settings.pool.join())
     : separation ? voices.stages.indexOf(settings.stage) : bass.lessonIndex(settings)
   function selectLesson(i: number) {
-    if (qualityQuiz) setSettings({ ...settings, pool: quality.lessons[i].pool })
+    if (solfege) setSettings({ ...settings, pool: chromatic.lessons[i].pool })
+    else if (qualityQuiz) setSettings({ ...settings, pool: quality.lessons[i].pool })
     else if (separation) setSettings({ ...settings, stage: voices.stages[i], balance: voices.stages[i] === 'order' ? 0 : settings.balance })
     else {
       const { task, stage, sevenths } = bass.lessons[i].settings
@@ -65,8 +70,9 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
           <label><input type="checkbox" checked={settings.randomRoot} onChange={() => setSettings({ ...settings, randomRoot: !settings.randomRoot })} />Random roots</label>
           <label><input type="checkbox" checked={settings.inversions} onChange={() => setSettings({ ...settings, inversions: !settings.inversions })} />Include inversions</label>
         </> : <label><input type="checkbox" checked={settings.randomKey} onChange={() => setSettings({ ...settings, randomKey: !settings.randomKey })} />Random major keys</label>}
-        {!separation && (qualityQuiz || settings.stage !== 'solo') && <label><input type="checkbox" checked={settings.vary} onChange={() => setSettings({ ...settings, vary: !settings.vary })} />Vary voicings</label>}
+        {!solfege && !separation && (qualityQuiz || settings.stage !== 'solo') && <label><input type="checkbox" checked={settings.vary} onChange={() => setSettings({ ...settings, vary: !settings.vary })} />Vary voicings</label>}
       </div>
+      {solfege && <DegreePool pool={settings.pool} change={pool => setSettings({ ...settings, pool })} />}
       {qualityQuiz && <>
         <p>Choose two to eight qualities.</p>
         <div className="mistake-groups">{quality.qualities.map(q => {
@@ -91,6 +97,7 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
       label={hint} answer={cue => label(settings, cue.expected)}>
       {separation && settings.stage === 'order' ? 'Place the single note in the chord.' :
         separation ? (settings.stage === 'change' ? 'Identify the moving voice.' : 'Listen for the spoken voice cue, then sing its scale degree.')
+        : solfege ? 'Sing the single note relative to the tonic chord.'
         : qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? bass.directions(settings) :
         'Hear the root, then name the chord tone in the bass.'} Hear the answer after three seconds, then {separation && settings.stage === 'order' ? 'the notes from low to high' : 'the replay'}.
     </ListeningMix>}
@@ -150,6 +157,7 @@ function Session({ initialSetup, settings, mode }: { initialSetup: boolean; sett
   }
 
   if (mode === 'Listen') return null
+  if (mode === 'Explore' && isChromatic(demo)) return <ChromaticScale prompt={demo} audio={audio} />
   if (mode === 'Explore') return <>
     {'balance' in settings && isVoice(demo) ? <>
       <h2>{voices.titles[settings.stage]}</h2>

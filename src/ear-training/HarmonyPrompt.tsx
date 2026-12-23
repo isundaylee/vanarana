@@ -3,7 +3,7 @@ import { ResetAnswerButton } from './PracticeControls'
 import { ascending, isolate, voiceName, voicePitch } from './voicePractice'
 import { directions } from './bass'
 import AnswerPiano from './AnswerPiano'
-import { analysis, compare, hint, isVoice, label, options, pianoNote, playPrompt, upperVoice, type Prompt } from './harmony'
+import { analysis, compare, hint, isChromatic, isVoice, label, options, pianoNote, playPrompt, upperVoice, type Prompt } from './harmony'
 import type { usePlayback } from './usePractice'
 
 type Playback = ReturnType<typeof usePlayback>
@@ -36,14 +36,16 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, sub
   const changing = isVoice(prompt) && prompt.settings.stage === 'change'
   const otherVoice = isVoice(prompt) && !ordering && !changing && guess && guess !== expected &&
     prompt.question.phrase[1].some(note => voicePitch(prompt, note).degree === guess)
-  const title = ordering ? 'Where was the single note in the chord?'
+  const title = isChromatic(prompt) ? 'Which syllable did you hear?'
+    : ordering ? 'Where was the single note in the chord?'
     : isVoice(prompt) ? (changing ? 'Which voice moved?' : 'Sing the ' + voiceName(prompt).toLowerCase() + ' note')
     : 'pool' in settings ? 'What quality is this chord?'
     : !degree ? 'Which chord tone is in the bass?'
     : settings.stage === 'line' ? 'Where does the bass line end?' : 'What scale degree is in the bass?'
   return <>
     <h2>{title}</h2>
-    <p>{ordering ? 'Hear three notes together, then one of them alone. After you answer, hear all three from low to high.'
+    <p>{isChromatic(prompt) ? 'Hear the tonic chord, then sing the single note relative to Do.'
+      : ordering ? 'Hear three notes together, then one of them alone. After you answer, hear all three from low to high.'
       : isVoice(prompt) ? (changing ? 'Compare both chords. Count the voices from bottom to top.' :
       'Hear the tonic chord, then identify the requested note by scale degree.')
       : 'pool' in settings ? 'Listen for how the notes relate to the root.' : degree
@@ -57,7 +59,7 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, sub
     <div className="ear-answers piano-colors">
       {options(settings).map((choice, i) => {
         const state = !guess ? '' : choice === expected ? ' correct' : choice === guess ? ' wrong' : ''
-        return <button key={choice} aria-keyshortcuts={isVoice(prompt) ? choice : String(i + 1)} className={'ear-answer' + state} disabled={loading || !heard}
+        return <button key={choice} aria-keyshortcuts={isVoice(prompt) ? choice : '1234567890-='[i]} className={'ear-answer' + state} disabled={loading || !heard}
           onClick={() => {
             if (!guess) {
               submit(choice)

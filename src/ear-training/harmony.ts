@@ -1,3 +1,4 @@
+import * as chromatic from './chromatic'
 import * as voices from './voices'
 import { ascending, gradeVoice, varyVoice, voiceBoost, voiceCue, voiceExplanation, voiceHint, voiceLabel, voicePitch, voicePrompt, type VoicePrompt } from './voicePractice'
 import { substitution } from './results/answers'
@@ -10,19 +11,28 @@ import { renderTrack } from './listeningTrack'
 import type { SavedSettings } from './results/setups'
 import type { Answer, QuizResult } from './results/schema'
 
-export type Settings = SavedSettings<'chord-quality'> | SavedSettings<'bass-inversions'> | SavedSettings<'voice-separation'>
-export type Row = Extract<QuizResult, { quizId: 'chord-quality' | 'bass-inversions' | 'voice-separation' }>
+export type Row = Extract<QuizResult, { quizId: 'chord-quality' | 'bass-inversions' | 'voice-separation' | 'chromatic-solfege' }>
+export type Settings = Row['data']['settings']
 type QuestionFor<Id extends Row['quizId']> = Pick<Extract<Row, { quizId: Id }>['data'], 'settings' | 'question' | 'expected'>
 type BassPrompt = QuestionFor<'bass-inversions'>
 type QualityPrompt = QuestionFor<'chord-quality'>
-export type Prompt = QualityPrompt | BassPrompt | VoicePrompt
+export type ChromaticPrompt = QuestionFor<'chromatic-solfege'>
+export type Prompt = QualityPrompt | BassPrompt | VoicePrompt | ChromaticPrompt
+
+export function isChromatic(p: Prompt): p is ChromaticPrompt {
+  return 'key' in p.question && 'pool' in p.settings
+}
+
+function chromaticPrompt(settings: ChromaticPrompt['settings'], { expected, ...question }: chromatic.Question): ChromaticPrompt {
+  return { settings, expected, question }
+}
 
 export function isVoice(p: Prompt): p is VoicePrompt {
   return 'voice' in p.question
 }
 
 function isBass(p: Prompt): p is BassPrompt {
-  return 'key' in p.question && !isVoice(p)
+  return 'key' in p.question && 'task' in p.settings
 }
 
 export function bassPrompt(settings: SavedSettings<'bass-inversions'>, q: bass.Question, leadIn?: number[][]): BassPrompt {
@@ -34,6 +44,7 @@ export function bassPrompt(settings: SavedSettings<'bass-inversions'>, q: bass.Q
 
 export function round(settings: Settings): Prompt[] {
   if ('balance' in settings) return voices.questions(settings).map(q => voicePrompt(settings, q))
+  if ('pool' in settings && 'randomKey' in settings) return chromatic.questions(settings).map(q => chromaticPrompt(settings, q))
   if ('pool' in settings) return quality.questions(settings).map(({ pitches, answer, ...question }) =>
     ({ settings, expected: answer, question: { ...question, phrase: [pitches] } }))
   return bass.questions(settings).map(q => bassPrompt(settings, q))
@@ -46,12 +57,16 @@ export function options(s: Settings) {
 
 export function label(s: Settings, choice: string) {
   if ('balance' in s) return voiceLabel(s, choice)
+  if ('pool' in s && 'randomKey' in s) return chromatic.labels[choice as chromatic.Degree]
   return 'pool' in s ? quality.labels[choice as quality.Quality] : bass.labels[choice]
 }
 
 // Change just the quality, bass role or scale degree for side-by-side comparisons.
 export function compare(prompt: Prompt, choice: string, transpose = 0): Prompt {
   if (isVoice(prompt)) return varyVoice(prompt, choice, transpose)
+  if (isChromatic(prompt)) {
+    return chromaticPrompt(prompt.settings, chromatic.makeQuestion((prompt.question.key + transpose) % 12, choice as chromatic.Degree))
+  }
   if (!isBass(prompt)) {
     const { question: q, settings } = prompt
     const expected = choice as quality.Quality
@@ -80,6 +95,11 @@ export function grade(prompt: Prompt, response: string): Answer {
   if (isVoice(prompt)) return gradeVoice(prompt, response)
   const score = Number(prompt.expected === response)
   const name = label(prompt.settings, prompt.expected)
+  if (isChromatic(prompt)) {
+    const { settings, question, expected } = prompt
+    return { quizId: 'chromatic-solfege', score, tags: [name],
+      data: { settings, question, ...substitution(expected, response as chromatic.Degree) } }
+  }
   if (isBass(prompt)) {
     const { settings, question, expected } = prompt
     return { quizId: 'bass-inversions', score, tags: [settings.stage ? bass.lessons[bass.lessonIndex(settings)].name : settings.task === 'degree' ? 'Bass degree' : 'Inversion', name],
@@ -97,6 +117,7 @@ export function chordName(q: BassPrompt['question']) {
 
 export function hint(prompt: Prompt) {
   if (isVoice(prompt)) return voiceHint(prompt)
+  if (isChromatic(prompt)) return KEYS[prompt.question.key] + ' major'
   const { settings, question: q } = prompt
   if ('key' in q && 'task' in settings) return settings.task === 'degree' ? KEYS[q.key] + ' major' : 'Chord · ' + chordName(q)
   return 'Root · ' + KEYS[q.root]
@@ -111,6 +132,11 @@ function intervalName(tone: number, chord: quality.Quality) {
 
 export function pianoNote(prompt: Prompt, pitch: number) {
   if (isVoice(prompt)) return voicePitch(prompt, pitch)
+  if (isChromatic(prompt)) {
+    const step = chromatic.semitones[prompt.expected]
+    const name = noteName(step, prompt.question.key, Number(prompt.expected.slice(-1)) - 1)
+    return { name, degree: chromatic.labels[prompt.expected].split(' ')[0] }
+  }
   const { root } = prompt.question
   if (isBass(prompt) && prompt.settings.task === 'degree') {
     const step = (pitch - prompt.question.key + 12) % 12
@@ -134,6 +160,10 @@ export function upperVoice(prompt: Prompt, guess: string) {
 
 export function analysis(prompt: Prompt) {
   if (isVoice(prompt)) return voiceExplanation(prompt)
+  if (isChromatic(prompt)) {
+    const note = pianoNote(prompt, prompt.question.phrase.at(-1)![0])
+    return note.name + ' is ' + chromatic.syllables[prompt.expected] + ' in ' + hint(prompt) + '.'
+  }
   if (isBass(prompt)) {
     const q = prompt.question
     const step = (q.phrase.at(-1)![0] - q.key + 12) % 12
@@ -177,6 +207,11 @@ export function buildTrack(s: Settings, signal: AbortSignal, instrument: Instrum
       const prompt = phraseTiming(cue.question.phrase, [], false, voiceBoost(cue))
       return { cue, prompt, ...voiceCue(cue),
         replay: cue.settings.stage === 'order' ? phraseTiming(ascending(cue)) : prompt }
+    }
+    if (isChromatic(cue)) {
+      const prompt = phraseTiming(cue.question.phrase)
+      const syllable = chromatic.syllables[cue.expected].toLowerCase()
+      return { cue, prompt, words: ['harmony/solfege-' + syllable], replay: prompt }
     }
     // A screen-off listener needs a root reference for ambiguous inversions.
     const { root, phrase } = cue.question
