@@ -1,0 +1,52 @@
+.practice-calendar {
+  --day-size: 13px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 16px 8px;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.calendar-summary, .calendar-filter, .calendar-legend { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.calendar-summary { justify-content: space-between; margin-bottom: 6px; }
+.calendar-summary strong { color: var(--green); font-size: 14px; font-weight: 550; }
+.calendar-legend { gap: 4px; }
+.calendar-legend i { width: 12px; height: 12px; }
+.calendar-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px; }
+.calendar-scroll {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--day-size), 1fr);
+  gap: 3px;
+  padding: 0 4px 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.calendar-week {
+  display: grid;
+  grid-template-rows: 18px repeat(7, var(--day-size));
+  gap: 3px;
+  font-size: 11px;
+  line-height: var(--day-size);
+}
+.calendar-week span { white-space: nowrap; }
+.calendar-scroll .calendar-week { grid-template-columns: minmax(0, 1fr); }
+.calendar-scroll .calendar-week:last-child span { justify-self: end; }
+.practice-calendar [data-level] { border-radius: 3px; background: #e8e9e1; }
+.practice-calendar [data-level="1"] { background: #b4d7c3; }
+.practice-calendar [data-level="12"] { background: #75b197; }
+.practice-calendar [data-level="36"] { background: #45836c; }
+.practice-calendar [data-level="72"] { background: var(--green); }
+.practice-calendar .calendar-day { min-height: 0; padding: 0; border: 0; }
+.practice-calendar .calendar-day:disabled { cursor: default; opacity: 1; }
+.calendar-day:enabled:hover, .calendar-day[aria-pressed="true"], .practice-calendar .calendar-day:focus-visible {
+  outline: 2px solid var(--ochre);
+  outline-offset: 1px;
+}
+.calendar-filter { min-height: 30px; }
+.practice-calendar .ear-text-button { min-height: 30px; text-decoration: underline; }
+@media (pointer: coarse) {
+  .practice-calendar { --day-size: 21px; }
+  .practice-calendar .ear-text-button { min-height: 44px; }
+}
