@@ -1,8 +1,14 @@
 .practice-queue { margin-bottom: 14px; }
 .practice-plan .queue-empty { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-block: 6px; }
 .practice-plan .queue-empty p { margin: 0; flex: 1 1 300px; }
-.queue-empty .queue-waiting { color: var(--green); font-weight: 550; }
-.queue-empty button {
+.waiting-practice { text-align: center; padding-block: clamp(20px, 6vh, 60px); }
+.waiting-practice svg { display: block; margin: 0 auto 20px; color: var(--green); }
+.queue-cancel { margin-top: 20px; }
+.queue-wait, .queue-cancel {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--edge);
@@ -10,7 +16,7 @@
   background: transparent;
   font-weight: 550;
 }
-.queue-empty button:enabled:hover { background: var(--green-soft); }
+.queue-wait:hover, .queue-cancel:hover { background: var(--green-soft); }
 .practice-queue ol { margin: 8px 0 0; padding: 0; list-style: none; }
 .practice-queue li {
   display: flex;
