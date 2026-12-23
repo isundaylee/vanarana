@@ -102,17 +102,17 @@
   flex: 1; min-height: 20px; text-align: center; background: #e8e9e1; border-radius: 4px;
   font-size: 11px; line-height: 20px; color: var(--muted); font-weight: 600;
 }
-.milestone-strip [data-status="Active"] { background: #eed7a7; }
-.milestone-strip [data-accuracy="0"] { color: #174138; background: #daeee2; }
-.milestone-strip [data-accuracy="60"] { color: #153f34; background: #b6dcc9; }
-.milestone-strip [data-accuracy="70"] { color: #103a2f; background: #83c2a5; }
-.milestone-strip [data-accuracy="80"] { color: white; background: #39745e; }
+.milestone-strip [data-status="Active"] { background: #dce5ed; }
+.milestone-strip [data-accuracy="0"] { color: #732f2b; background: #f3c5c0; }
+.milestone-strip [data-accuracy="60"] { color: #703b20; background: #f6d1b3; }
+.milestone-strip [data-accuracy="75"] { color: #60440e; background: #f4e1a5; }
+.milestone-strip [data-accuracy="85"] { color: white; background: #39745e; }
 .milestone-strip [data-accuracy="90"] { color: white; background: #245747; }
 .milestone-strip [data-accuracy="100"] { color: white; background: #123e32; }
 .progress-toggle > span:last-child { font-size: 11px; font-weight: 600; }
 .milestone-list { list-style: none; padding: 0; margin: 10px 0; }
 .milestone-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; padding: 6px 8px; border-radius: 5px; }
-.milestone-list [data-status="Active"] { background: var(--green-soft); font-weight: 650; }
+.milestone-list [data-status="Active"] { background: #edf1f5; font-weight: 650; }
 .milestone-list [data-status="Upcoming"] { color: var(--muted); }
 .milestone-list a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 760px) {

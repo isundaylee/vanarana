@@ -222,6 +222,13 @@ test('progress details group matching answers and queue the original exercise se
     data: { ...answer.data, settings, expected: 'ii', response: questionIndex < 2 ? 'vi' : 'ii' },
   }))
   results.push({ ...answer, id: 'retry', sessionId: 'retry', retryOf: answer.id })
+  for (const [score, band] of [[4, '0'], [5, '60'], [6, '75'], [7, '85'], [8, '100']]) {
+    const rows = results.slice(0, 8).map(row => ({ ...row, correct: row.questionIndex < score }))
+    const value = { history: { results: rows, imports: [] } }
+    await act(async () => root.render(React.createElement(Results.Provider, { value }, React.createElement(QuizHub))))
+    const segment = window.document.querySelector('.progress-toggle[aria-label^="Chord Progressions"] [data-status="Active"]')
+    assert.equal(segment.dataset.accuracy, band)
+  }
   const value = { history: { results, imports: [] } }
   await act(async () => root.render(React.createElement(Results.Provider, { value }, React.createElement(QuizHub))))
   const find = selector => document.querySelector(selector)

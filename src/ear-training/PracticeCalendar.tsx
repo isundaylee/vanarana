@@ -19,7 +19,7 @@ type Props = {
 
 const fullDate = new Intl.DateTimeFormat('en', { dateStyle: 'full' })
 const weekday = new Intl.DateTimeFormat('en', { weekday: 'short' })
-const accuracyBands = [100, 90, 80, 70, 60, 0]
+const accuracyBands = [100, 90, 85, 75, 60, 0]
 const thresholds = [72, 36, 12, 1, 0]
 
 function QueueTarget({ href, skill }: { href: string, skill: string }) {
@@ -154,7 +154,7 @@ export default function PracticeCalendar({ results, milestones, selected, select
         </> : <p>No complete check yet. <a href={track.current.href}>Start {track.current.name} →</a></p>}
         <QueueTarget href={track.current.href} skill={detail?.skill ?? track.current.name} />
         <details><summary>How progress is estimated</summary>
-          <p>Darker green means higher accuracy. A checkmark marks a completed milestone. Gold means the active target has no score yet.</p>
+          <p>Scores below 60% appear red, 60–74% orange, 75–84% amber and 85% or higher green. Darker greens indicate higher accuracy. A checkmark marks a completed milestone. Blue-grey means the active target has no score yet.</p>
           <p>Up to eight recent complete rounds matching the primary target count toward progress. Completed scores use rounds up to promotion. Warm-ups and maintenance still count in the calendar. Only your coach changes milestones.
           Once eight rounds are available, arrows compare the latest four with the previous four. Linked retries are excluded.</p>
           <ol>
