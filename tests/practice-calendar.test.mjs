@@ -124,6 +124,35 @@ test('each milestone has a distinct graded setup and one initial active target',
   }
 })
 
+test('milestones change keys or roots, vary available voicings and use no volume assistance', async () => {
+  const { curriculum } = await import('../src/ear-training/milestones.ts')
+  const { readPractice } = await import('../src/ear-training/practiceLinks.ts')
+  for (const { id, steps } of curriculum) {
+    for (const { href } of steps) {
+      const { settings } = readPractice(id, href.split('?')[1])
+      if (id === 'chord-progressions') assert.equal(settings.key, 'random', href)
+      else if (id === 'dominant-colors' || id === 'chord-quality') assert.equal(settings.randomRoot, true, href)
+      else assert.equal(settings.randomKey, true, href)
+      if (id !== 'chromatic-solfege' && id !== 'voice-separation') assert.equal(settings.vary, true, href)
+      assert.equal(settings.boost ?? 0, 0, href)
+      assert.equal(settings.balance ?? 0, 0, href)
+    }
+  }
+})
+
+test('fixed keys or fixed spacing cannot contribute to the progression milestone', () => {
+  const quizId = 'chord-progressions'
+  const check = (hour, key, vary) => round(hour, 8, { quizId, data: { settings: {
+    pool: ['ii', 'vi'], instrument: 'Piano', approach: 'dominant', predict: true, key, vary,
+  } } })
+  const rows = [...check(1, 0, true), ...check(2, 'random', false), ...check(3, 'random', true)]
+  const week = practiceWeek(rows, new Date(3 * 3600000))
+  assert.equal(week.tracks.find(track => track.id === quizId).counts.reduce((sum, n) => sum + n), 24)
+  const score = trackProgress(rows).get(quizId).current.score
+  assert.equal(score.rows.length, 8)
+  assert.ok(score.rows.every(row => row.sessionId === '3'))
+})
+
 test('eight-round window compares two groups of four and drops older scores', () => {
   const scores = [0, 4, 5, 6, 7, 8, 8, 8, 7]
   const result = progress(...scores.map((score, i) => round(i, score, { replayCount: i === 0 ? 10 : 1 })))

@@ -54,6 +54,8 @@ The imported map sets bar and beat timing. To correct timing, revise the map dur
 
 The [practice plan](#quizzes/practice-plan) lists all curated exercises by track, with one active milestone per unfinished track. Up to three recently practiced setups appear first, followed by the remaining exercises in teaching order.
 
+Milestones use changing keys or roots, varied voicings where the exercise supports them, and no volume boosts. Voice separation varies the notes within each listening task. Chromatic solfège uses one target note against a tonic chord. Fixed drills stay available for practice and count toward daily activity. Only matching rounds count toward the milestone.
+
 Use **+ Queue** to add a graded round to the shared practice queue. You can add the same setup more than once. Choose **Start** at the top of the plan or in the queue below quiz settings. The sidebar marks the active round and lets you remove upcoming exercises. When you reach the score screen, the completed round leaves the queue and **Next in queue** opens the next exercise. The plan, sidebar and score screen receive live queue changes over WebSocket. If disconnected, visible pages check once per second while reconnecting. Leaving early, changing the setup, or using a regular practice link leaves the queued round pending. Reopening it starts a fresh round. Use × to remove an exercise.
 
 Choose **Wait for next exercise** on an empty queue to open the [waiting screen](#quizzes/wait). The first round that arrives opens automatically. You can also stay on the score screen after finishing the queue. A new addition opens automatically there too. Press Space to play the first question. Leaving either page stops waiting.

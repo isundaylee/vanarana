@@ -216,7 +216,7 @@ test('progress details group matching answers and queue the original exercise se
     delete globalThis.window
     delete globalThis.document
   })
-  const settings = { ...answer.data.settings, pool: ['ii', 'vi'], approach: 'dominant', key: 0 }
+  const settings = { ...answer.data.settings, pool: ['ii', 'vi'], approach: 'dominant', key: 'random' }
   const results = Array.from({ length: 8 }, (_, questionIndex) => ({
     ...(questionIndex < 2 ? answer : replacement), id: String(questionIndex), questionIndex,
     data: { ...answer.data, settings, expected: 'ii', response: questionIndex < 2 ? 'vi' : 'ii' },
