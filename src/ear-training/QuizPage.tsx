@@ -31,12 +31,12 @@ export default function QuizPage({ title, controls, setup, summary, shortcut, ba
       if (focused?.matches('.ear-reset-answer') && (key === 'Enter' || key === 'Space')) return
       if (!modeKey && key !== 'Backspace' && focused && !focused.matches('.quiz-activity [aria-keyshortcuts], .mistake-modes [aria-pressed=true]')) return
       const shortcut = modeKey ? key.toUpperCase() : key
-      const button = page.current?.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${shortcut}"]`)
-      if (!button) return
+      const control = page.current?.querySelector<HTMLElement>(`[aria-keyshortcuts="${shortcut}"]`)
+      if (!control) return
       event.preventDefault()
-      if (event.repeat || button.disabled) return
-      if (modeKey) button.focus({ preventScroll: true })
-      button.click()
+      if (event.repeat || control.matches(':disabled, [aria-disabled="true"]')) return
+      if (modeKey) control.focus({ preventScroll: true })
+      control.click()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

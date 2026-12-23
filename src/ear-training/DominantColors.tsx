@@ -1,4 +1,3 @@
-import QueuedNext from './QueuedNext'
 import AnswerPiano from './AnswerPiano'
 import QuizPage from './QuizPage'
 import { colorAnswer } from './results/answers'
@@ -307,7 +306,6 @@ function Session({ initialSetup, instrument, settings, mode, selection, setSelec
       </>}
     </div> : <div className="dc-practice" ref={practice}>
       <RoundResults session={session} restart={start}>
-        {session.queueComplete && <QueuedNext />}
         {multi && <p>Partial credit counts the colors you heard divided by all distinct colors in your answer and the target.</p>}
       </RoundResults>
     </div>}

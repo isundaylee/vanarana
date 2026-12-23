@@ -1,4 +1,3 @@
-import QueuedNext from './QueuedNext'
 import { useLayoutEffect, useRef, useState } from 'react'
 import * as voices from './voices'
 import { guidedPhrase, voiceName, voicePitch, voicePrompt } from './voicePractice'
@@ -209,7 +208,6 @@ function Session({ initialSetup, settings, mode }: { initialSetup: boolean; sett
   </>
   return <div ref={practice} className="dc-practice">
     {!target ? <RoundResults session={session} restart={restart}>
-      {session.queueComplete && <QueuedNext />}
       <ul className="round-misses">{session.round.map((p, i) => p.expected !== session.answers[i] &&
         <li key={i}>{hint(p)} · {label(settings, p.expected)}<span>Heard as {label(settings, session.answers[i])}</span></li>)}</ul>
     </RoundResults> : <>

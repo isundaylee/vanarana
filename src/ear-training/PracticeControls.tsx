@@ -1,3 +1,6 @@
+import { useContext } from 'react'
+import { QueueContext } from './practiceQueueClient'
+import QueuedNext from './QueuedNext'
 import { shuffled } from './shuffle'
 
 const modes = ['Explore', 'Practice', 'Listen'] as const
@@ -30,9 +33,11 @@ export function RoundProgress({ session, loading, restart }: { session: Progress
   </ProgressBar>
 }
 
-export function NewRoundButton({ start, secondary = false }: { start: () => void; secondary?: boolean }) {
+export function NewRoundButton({ start, secondary = false, enter = true, disabled = false }: {
+  start: () => void; secondary?: boolean; enter?: boolean; disabled?: boolean
+}) {
   return <button className={secondary ? 'ear-primary ear-secondary' : 'ear-primary'}
-    aria-keyshortcuts="Enter" onClick={() => start()}>New round</button>
+    aria-keyshortcuts={enter ? 'Enter' : undefined} disabled={disabled} onClick={() => start()}>New round</button>
 }
 
 export function ResetAnswerButton({ reset }: { reset: () => void }) {
@@ -41,14 +46,18 @@ export function ResetAnswerButton({ reset }: { reset: () => void }) {
 }
 
 export function RoundResults<Q>({ session, restart, children }: {
-  session: Progress & { missed: Q[] }; restart: (order?: Q[]) => void; children?: React.ReactNode
+  session: Progress & { missed: Q[]; queueComplete: boolean }; restart: (order?: Q[]) => void; children?: React.ReactNode
 }) {
-  const { round, missed, score } = session
+  const { round, missed, score, queueComplete } = session
+  const { next, busy, error } = useContext(QueueContext)
+  const pending = queueComplete && busy
+  const enterStartsRound = !queueComplete || (!busy && !error && !next)
   return <>
     <h2>Round complete</h2>
     <div className="ear-score">{score} / {round.length}</div>
+    {queueComplete && <QueuedNext />}
     {children}
-    {missed.length > 0 && <button className="ear-primary" onClick={() => restart(shuffled(missed))}>Practice missed questions ({missed.length})</button>}
-    <NewRoundButton secondary={missed.length > 0} start={restart} />
+    {missed.length > 0 && <button className="ear-primary" disabled={pending} onClick={() => restart(shuffled(missed))}>Practice missed questions ({missed.length})</button>}
+    <NewRoundButton secondary={missed.length > 0} start={restart} enter={enterStartsRound} disabled={pending} />
   </>
 }

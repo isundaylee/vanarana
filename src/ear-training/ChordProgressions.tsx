@@ -1,4 +1,3 @@
-import QueuedNext from './QueuedNext'
 import { DURATION_SECONDS } from '../transcription/player'
 import AnswerPiano from './AnswerPiano'
 import type { SavedSettings } from './results/setups'
@@ -187,7 +186,6 @@ function Session({ initialSetup, settings, mode, instrument }: { initialSetup: b
     })
     return <div ref={practice} className="dc-practice">
       <RoundResults session={session} restart={restart}>
-        {session.queueComplete && <QueuedNext />}
         {!!confusions.size && <>
           <h3>Common confusions</h3>
           <ul className="round-misses">{[...confusions].map(([label, count]) =>
