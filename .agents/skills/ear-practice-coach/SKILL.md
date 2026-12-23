@@ -51,7 +51,7 @@ When asked to prepare a practice block, use the local queue API through the help
 python3 scripts/queue_practice.py --add "Mixed ninths" '#quizzes/ear-training/dominant-colors?practice=7,b9,9,s9&context=tonic&quality=both&randomRoot=1&vary=1' --add "Triad inversions" '#quizzes/ear-training/bass-inversions?practice=inversion'
 ```
 
-Share the [practice queue](https://vanarana.ljh.me/#quizzes/practice-plan) so rounds count toward the queue. Ordinary drill links run independently. Use one graded check per requested track for a morning block. During iterative coaching, append one round after discussion and review its result before adding more. Repeated additions create separate rounds. Check pending items before retrying an uncertain append. The queue persists across sessions. Keep unfinished rounds unless the learner requests removal.
+Share the [practice queue](https://vanarana.ljh.me/#quizzes/practice-plan) so rounds count toward the queue. Ordinary drill links run independently. Use one graded check per requested track for a morning block. During active training, including “monitor”, automatically queue the next recommended graded round when the queue is empty. Give the link too. Review one round at a time and pause when the learner wants to stop, discuss, or only observe. Repeated additions create separate rounds. Check pending items before retrying an uncertain append. The queue persists across sessions. Keep unfinished rounds unless the learner requests removal.
 
 ## Coach and remember
 
