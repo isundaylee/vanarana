@@ -1,7 +1,7 @@
 .practice-plan .quiz-heading { margin-bottom: 14px; }
 .practice-plan .quiz-heading p { margin: 4px 0 0; }
 .plan-tracks { display: grid; gap: 14px; }
-.plan-track, .practice-queue {
+.plan-track, .practice-plan .practice-queue {
   min-width: 0;
   padding: 14px 18px 6px;
   border: 1px solid var(--line);
@@ -57,8 +57,7 @@
 }
 .queue-add:enabled:hover, .queue-add:has(span) { background: var(--green-soft); }
 .queue-add span { display: block; font-size: 11px; font-weight: 400; }
-.practice-plan .queue-error { color: #904623; }
 @media (max-width: 820px) {
-  .plan-track, .practice-queue { padding: 12px 14px 6px; }
+  .plan-track, .practice-plan .practice-queue { padding: 12px 14px 6px; }
   .plan-track ul { grid-template-columns: minmax(0, 1fr); }
 }

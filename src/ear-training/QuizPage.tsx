@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import PracticeQueue from './PracticeQueue'
+import { QueueContext } from './practiceQueueClient'
 
 type PageProps = {
   title: string
@@ -11,6 +13,7 @@ type PageProps = {
 }
 
 export default function QuizPage({ title, controls, setup, summary, shortcut, back, children }: PageProps) {
+  const queue = useContext(QueueContext)
   const [expanded, setExpanded] = useState(false)
   const id = useId()
   const toggle = useRef<HTMLButtonElement>(null)
@@ -50,17 +53,21 @@ export default function QuizPage({ title, controls, setup, summary, shortcut, ba
     </nav>
     <header className="quiz-heading"><h1>{title}</h1>{controls}</header>
     <div className="quiz-layout">
-      {setup && <aside className="quiz-setup" aria-label="Quiz setup">
-        <button ref={toggle} className="setup-toggle" aria-expanded={expanded} aria-controls={id}
-          onClick={() => setExpanded(!expanded)}>
-          <strong>Setup</strong><span>{summary}</span>
-        </button>
-        <div id={id} className="setup-content">
-          <h2>Setup</h2>
-          {setup}
-          <button className="setup-done" onClick={closeSetup}>Done</button>
+      {setup && <aside className="quiz-sidebar" aria-label="Quiz setup">
+        <div className="quiz-setup">
+          <button ref={toggle} className="setup-toggle" aria-expanded={expanded} aria-controls={id}
+            onClick={() => setExpanded(!expanded)}>
+            <strong>Setup</strong><span>{summary}</span>
+          </button>
+          <div id={id} className="setup-content">
+            <h2>Setup</h2>
+            {setup}
+            <button className="setup-done" onClick={closeSetup}>Done</button>
+          </div>
+          {shortcut}
         </div>
-        {shortcut}
+        <PracticeQueue sidebar items={queue.items} activeId={queue.active?.id} remove={queue.remove} busy={queue.busy} />
+        {queue.error && <p className="queue-error" role="alert">{queue.error}</p>}
       </aside>}
       <section className="quiz-activity">{children}</section>
     </div>
