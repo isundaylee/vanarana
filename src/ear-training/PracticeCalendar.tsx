@@ -114,7 +114,7 @@ export default function PracticeCalendar({ results, milestones, selected, select
                   <span key={step.id} data-status={step.status}
                     data-accuracy={accuracyBands.find(band => (step.score?.accuracy ?? -1) >= band)}
                     title={[step.name, step.detail, step.status].join(' · ')}>
-                    {step.status === 'Completed' && '✓'}{step.score && step.score.accuracy + '%'}
+                    {step.score && step.score.accuracy + '%'}
                   </span>)}</span>
                 <small>{score?.skill ?? current.name}</small>
                 <span>{label} {score?.trend}</span>
@@ -154,7 +154,7 @@ export default function PracticeCalendar({ results, milestones, selected, select
         </> : <p>No complete check yet. <a href={track.current.href}>Start {track.current.name} →</a></p>}
         <QueueTarget href={track.current.href} skill={detail?.skill ?? track.current.name} />
         <details><summary>How progress is estimated</summary>
-          <p>Scores below 60% appear red, 60–74% orange, 75–84% amber and 85% or higher green. Darker greens indicate higher accuracy. A checkmark marks a completed milestone. Blue-grey means the active target has no score yet.</p>
+          <p>Scores below 60% appear red, 60–74% orange, 75–84% amber and 85% or higher green. Darker greens indicate higher accuracy. Blue-grey means the active target has no score yet.</p>
           <p>Up to eight recent complete rounds matching the primary target count toward progress. Completed scores use rounds up to promotion. Warm-ups and maintenance still count in the calendar. Only your coach changes milestones.
           Once eight rounds are available, arrows compare the latest four with the previous four. Linked retries are excluded.</p>
           <ol>
