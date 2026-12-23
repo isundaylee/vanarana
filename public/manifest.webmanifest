@@ -1,0 +1,15 @@
+{
+  "name": "Vanarana",
+  "display": "standalone",
+  "scope": "/",
+  "start_url": "/",
+  "theme_color": "#f4f1ea",
+  "icons": [
+    {
+      "src": "/vanarana.png?v=6",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
