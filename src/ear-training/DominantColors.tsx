@@ -144,7 +144,7 @@ function Session({ initialSetup, instrument, settings, mode, selection, setSelec
   })
   const { round, index, heard, target, guess } = session
   const [draft, setDraft] = useState<Color[] | null>(null)
-  const { play: perform, stop, loading, error } = usePlayback(instrument, mode)
+  const { play: perform, playNote, stop, loading, error } = usePlayback(instrument, mode)
   const result = guess && grade(target.answer, guess)
   const correct = result?.score === 1
   const practice = useRef<HTMLDivElement>(null)
@@ -279,7 +279,7 @@ function Session({ initialSetup, instrument, settings, mode, selection, setSelec
       </div>
       {multi && !guess && <button aria-keyshortcuts="Enter" className="ear-primary" disabled={!draft || loading} onClick={() => draft && submit(draft)}>Check answer</button>}
       {(guess || draft) && <ResetAnswerButton reset={session.resetAnswer} />}
-      {guess && <AnswerPiano pitches={notes(target.answer, target).full} dominant={target} />}
+      {guess && <AnswerPiano onPlay={playNote} pitches={notes(target.answer, target).full} dominant={target} />}
       {result && !correct && <>
         <div role="status" className="ear-feedback missed">
           <h3>Answer · {label(target.answer)}</h3>

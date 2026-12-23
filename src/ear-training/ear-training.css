@@ -191,6 +191,11 @@
 .answer-piano figcaption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; color: var(--green); font-size: 13px; }
 .answer-piano .answer-color { color: #9b422e; font-weight: 650; }
 .answer-piano .piano { max-width: 100%; min-width: 0; }
+.answer-piano button.piano-key { appearance: none; padding: 0; }
+.answer-piano button.black-key { border: 0; }
+.answer-piano button.piano-key:focus-visible { outline-offset: -3px; }
+.answer-piano button.piano-key:hover { box-shadow: inset 0 -5px var(--ochre); }
+.answer-piano button.piano-key:active { background: var(--ochre); }
 .answer-piano .white-key { flex: 1 1 0; min-width: 0; }
 .answer-piano .piano-key span { white-space: nowrap; font-size: 10px; line-height: 1; }
 .answer-piano .black-key span { writing-mode: vertical-rl; transform: rotate(180deg); margin-bottom: 5px; }

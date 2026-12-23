@@ -15,7 +15,7 @@ export function Breakdown({ prompt, audio }: { prompt: Prompt; audio: Playback }
   const bass = line ? prompt.question.phrase.map(([pitch]) => [pitch]) : [[notes[0]]]
   return <>
     <p>{analysis(prompt)}</p>
-    <AnswerPiano label={line ? 'Final chord' : notes.length === 1 ? 'Target note' : 'Target voicing'} pitches={notes} spell={pitch => pianoNote(prompt, pitch)} />
+    <AnswerPiano onPlay={audio.playNote} label={line ? 'Final chord' : notes.length === 1 ? 'Target note' : 'Target voicing'} pitches={notes} spell={pitch => pianoNote(prompt, pitch)} />
     {notes.length > 1 && <div className="dc-actions">
       <button disabled={audio.loading} onClick={() => audio.play(p => p.playPhrase(bass))}>{line ? 'Bass line only' : 'Bass only'}</button>
       <button disabled={audio.loading} onClick={() => audio.play(p => p.playPhrase([notes], [0]))}>{line ? 'Arpeggiate last chord' : 'Arpeggiate'}</button>

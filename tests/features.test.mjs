@@ -1098,3 +1098,56 @@ test('chromatic Explore plays each direction, isolated syllables and all twelve 
     window.close()
   }
 })
+
+test('answer piano previews every key with the quiz instrument and preserves grading and shortcuts', async t => {
+  const { ChordPlayer } = await import('../src/transcription/player.ts')
+  const play = t.mock.method(ChordPlayer.prototype, 'play')
+  t.mock.method(Math, 'random', () => 0.999)
+  const { window } = new JSDOM('<div id="root"></div>', {
+    url: 'https://test.example/#quizzes/ear-training/dominant-colors?practice=7,9&instrument=Strings',
+  })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const audio = installAudioMock(window)
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  const posts = () => audio.fetches.filter(f => f.init?.method === 'POST').length
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    await press(' ')
+    await press('2')
+    const score = find('.ear-meta').textContent
+    assert.ok(find('.ear-feedback.missed'))
+    checkVoicing([36, 52, 58])
+    const keys = [...document.querySelectorAll('.answer-piano button.piano-key')]
+    assert.equal(keys.length, 24)
+    const low = find('.piano-key[data-pitch="36"]')
+    assert.match(low.getAttribute('aria-label'), /C2/)
+    low.focus()
+    await press('ArrowRight', {}, low)
+    assert.equal(document.activeElement.dataset.pitch, '37')
+    await press('Enter', {}, document.activeElement)
+    assert.equal(find('.ear-meta').textContent, score)
+    const before = audio.sources.length
+    for (const key of keys) {
+      key.focus()
+      await act(async () => key.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 1 })))
+      assert.deepEqual(play.mock.calls.at(-1).arguments[0], [Number(key.dataset.pitch)])
+    }
+    assert.equal(audio.sources.length, before + keys.length)
+    assert.equal(audio.contexts.length, 1)
+    const samples = audio.fetches.filter(f => f.url.includes('/instruments/'))
+    assert.ok(samples.length && samples.every(f => /\/(42|48)-/.test(f.url)))
+    assert.equal(find('.ear-meta').textContent, score)
+    assert.equal(posts(), 1)
+    await press(' ', {}, document.activeElement)
+    assert.equal(audio.sources.length, before + keys.length + 3)
+    await press('Enter', {}, document.activeElement)
+    assert.equal(find('.ear-meta span').textContent, 'Question 2 / 8')
+    assert.equal(posts(), 1)
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})

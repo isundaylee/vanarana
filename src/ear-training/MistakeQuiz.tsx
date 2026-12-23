@@ -139,7 +139,7 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
     return bassOnly ? [notes[0]] : notes
   }
 
-  async function play(compare?: Chord, seek?: number) {
+  async function play(compare?: number[], seek?: number) {
     stop()
     const controller = new AbortController()
     request.current = controller
@@ -169,7 +169,7 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
         const offset = Math.max(bounds.start, Math.min(seek ?? bounds.start, end - .05))
         playRecording(ctx, recording.current, bounds, offset, loop)
       } else {
-        if (compare) await piano.current!.play(comparisonPitches(compare))
+        if (compare) await piano.current!.play(compare)
         else await piano.current!.playPhrase(savedPhrase ?? [...cadence(key), targetPitches])
       }
       if (!signal.aborted) {
@@ -222,7 +222,7 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
       const result = !answer ? '' : choice === target ? 'correct' : selected ? 'wrong' : ''
       return <button key={i} aria-keyshortcuts={String(i + 1)} className={'ear-answer ' + result}
         disabled={!heard || loading} onClick={() => {
-          if (answer) return void play(choice)
+          if (answer) return void play(comparisonPitches(choice))
           stop()
           setAnswer(choice)
           onGrade(choice)
@@ -242,7 +242,7 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
       }} />}
       <div role="status" className={'ear-feedback' + (answer === target ? '' : ' missed')}>
         <h3>{answer === target ? 'Correct' : 'Answer · ' + label(target)}</h3>
-        <AnswerPiano label={clip ? 'Piano comparison' : 'Target voicing'}
+        <AnswerPiano onPlay={pitch => play([pitch])} label={clip ? 'Piano comparison' : 'Target voicing'}
           pitches={clip ? comparisonPitches(target) : targetPitches} />
         <p>{cue(question)} Tap either {bassOnly ? 'note' : 'chord'} to compare on piano, then replay.</p>
         <p>{!clip && item.name + ' · Bar ' + item.bar + ' · '}Earlier transcription {degrees(item.entry)} · Reference {degrees(item.reference)}</p>

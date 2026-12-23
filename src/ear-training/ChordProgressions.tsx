@@ -91,7 +91,7 @@ function Analysis({ question }: { question: Question }) {
 
 function Session({ initialSetup, settings, mode, instrument }: { initialSetup: boolean; settings: Settings; mode: Mode; instrument: Instrument }) {
   const { pool, predict, approach } = settings
-  const { play, stop, loading, error } = usePlayback(instrument, mode)
+  const { play, playNote, stop, loading, error } = usePlayback(instrument, mode)
   const session = useRound<Question, Arrival>(() => questions(settings), (q, a) => Number(q.answer === a), {
     initialSetup,
     mode, loading, delayMs: DURATION_SECONDS * 1000,
@@ -211,7 +211,7 @@ function Session({ initialSetup, settings, mode, instrument }: { initialSetup: b
       <div role="status" className={'ear-feedback' + (guess !== target.answer ? ' missed' : '')}>
         <h3>{guess === target.answer ? '✓ Correct' : 'You chose ' + guess} · Destination {target.answer}</h3>
         <Analysis question={target} />
-        <AnswerPiano pitches={arrival} label="Arrival voicing" />
+        <AnswerPiano onPlay={playNote} pitches={arrival} label="Arrival voicing" />
       </div>
       <div className="dc-review">
         <button className="ear-text-button" disabled={loading} onClick={() => sound(full)}>▶ Full progression</button>

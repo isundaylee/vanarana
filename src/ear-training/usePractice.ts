@@ -115,5 +115,9 @@ export function usePlayback(instrument: Instrument, mode: string) {
     setError('')
   }
 
-  return { play, stop, loading, error }
+  function playNote(pitch: number) {
+    return play(player => player.play([pitch]))
+  }
+
+  return { play, playNote, stop, loading, error }
 }

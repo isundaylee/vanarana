@@ -91,6 +91,7 @@ export function ChromaticScale({ prompt, audio }: { prompt: ChromaticPrompt; aud
       }}>Change key</button>}
     </div>
     {audio.error && <p role="alert">{audio.error}</p>}
-    <AnswerPiano label={labels[degree]} pitches={question.phrase[1]} spell={pitch => pianoNote({ ...prompt, expected, question }, pitch)} />
+    <AnswerPiano onPlay={pitch => { stop(); void audio.playNote(pitch) }}
+      label={labels[degree]} pitches={question.phrase[1]} spell={pitch => pianoNote({ ...prompt, expected, question }, pitch)} />
   </>
 }

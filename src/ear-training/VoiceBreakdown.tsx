@@ -14,8 +14,8 @@ export default function VoiceBreakdown({ prompt, audio }: {
   const sound = (phrase: number[][]) => audio.play(player => player.playPhrase(phrase))
   return <>
     <p>{voiceExplanation(prompt)}</p>
-    {change && <AnswerPiano pitches={before} spell={pitch} highlight={before[voice]} label="First chord" />}
-    <AnswerPiano pitches={notes} spell={pitch} highlight={notes[voice]} label={change ? 'Second chord' : 'Target voicing'} />
+    {change && <AnswerPiano onPlay={audio.playNote} pitches={before} spell={pitch} highlight={before[voice]} label="First chord" />}
+    <AnswerPiano onPlay={audio.playNote} pitches={notes} spell={pitch} highlight={notes[voice]} label={change ? 'Second chord' : 'Target voicing'} />
     <h3>Hear each voice</h3>
     <div className="mistake-groups">
       {notes.map((n, i) => <button key={n} disabled={audio.loading} aria-pressed={i === voice}

@@ -4,13 +4,14 @@ import { tones, type Color } from './dominantVoicings'
 
 type Props = {
   pitches: number[]
+  onPlay: (pitch: number) => void
   highlight?: number
   label?: string
   spell?: (pitch: number) => { name: string; degree: string }
   dominant?: { root: number; answer: Color[] }
 }
 
-export default function AnswerPiano({ pitches, label = 'Target voicing', dominant, spell, highlight }: Props) {
+export default function AnswerPiano({ pitches, onPlay, label = 'Target voicing', dominant, spell, highlight }: Props) {
   const notes = [...new Set(pitches)].sort((a, b) => a - b).map(pitch => {
     const step = dominant && (pitch - dominant.root + 12) % 12
     const color = dominant?.answer.find(c => tones[c].step === step)
@@ -31,6 +32,6 @@ export default function AnswerPiano({ pitches, label = 'Target voicing', dominan
         {note.name}{note.color && ' (' + note.color + ')'}
       </span>)}
     </figcaption>
-    <Piano notes={notes} />
+    <Piano notes={notes} onPlay={onPlay} />
   </figure>
 }
