@@ -9,15 +9,13 @@ import { bassPrompt, buildTrack, compare, grade, hint, isChromatic, isVoice, kee
 import HarmonyPrompt, { Breakdown } from './HarmonyPrompt'
 import ListeningMix from './ListeningMix'
 import { ModePicker, RoundProgress, RoundResults, type Mode } from './PracticeControls'
-import PreviousSetups from './PreviousSetups'
 import QuizPage from './QuizPage'
 import { useInstrument } from './useInstrument'
 import { usePlayback, useRound } from './usePractice'
 
 export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row['quizId']; initial?: Settings; explore?: boolean }) {
-  const { instrument, instrumentSelect, changeInstrument } = useInstrument(initial?.instrument)
+  const { instrument, instrumentSelect } = useInstrument(initial?.instrument)
   const [mode, setMode] = useState<Mode>(initial && !explore ? 'Practice' : 'Explore')
-  const [generation, setGeneration] = useState(0)
   const [settings, setSettings] = useState<Settings>(initial ?? (quizId === 'chord-quality'
     ? { instrument, pool: quality.lessons[0].pool, randomRoot: false, inversions: false, vary: false }
     : quizId === 'chromatic-solfege' ? { instrument, pool: chromatic.lessons[0].pool, randomKey: false }
@@ -83,13 +81,6 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
         })}</div>
       </>}
     </details>
-    {mode === 'Explore' && <PreviousSetups filter={quizId} start={r => {
-      if (r.quizId !== quizId) return
-      setSettings(r.data.settings)
-      changeInstrument(r.data.settings.instrument)
-      setGeneration(generation + 1)
-      setMode('Practice')
-    }} />}
   </>
   return <QuizPage title={title} summary={(lessons[lesson]?.name ?? 'Custom') + ' · ' + instrument}
     controls={<ModePicker mode={mode} onChange={setMode} />} setup={setup}>
@@ -101,8 +92,8 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
         : qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? bass.directions(settings) :
         'Hear the root, then name the chord tone in the bass.'} Hear the answer after three seconds, then {separation && settings.stage === 'order' ? 'the notes from low to high' : 'the replay'}.
     </ListeningMix>}
-    <Session initialSetup={settings === initial && instrument === initial.instrument && !generation}
-      key={JSON.stringify([{ ...settings, boost: undefined, balance: undefined }, instrument, generation])} mode={mode} settings={{ ...settings, instrument }} />
+    <Session initialSetup={settings === initial && instrument === initial.instrument}
+      key={JSON.stringify([{ ...settings, boost: undefined, balance: undefined }, instrument])} mode={mode} settings={{ ...settings, instrument }} />
   </QuizPage>
 }
 

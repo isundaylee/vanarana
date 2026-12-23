@@ -108,16 +108,9 @@ test('session files survive restart, accept concurrent answers and reject confli
   const legacy = { id: '4'.repeat(32), history: { tag: { correct: 1, attempts: 2 } } }
   assert.equal(await post(legacy, '/legacy'), 201)
   assert.equal(await post(legacy, '/legacy'), 200)
-  const favorite = (key, favorite = true) => post({ key, favorite }, '/favorite')
-  assert.equal(await favorite(''), 400)
-  assert.equal(await favorite('piano', 'yes'), 400)
-  assert.deepEqual(await Promise.all([favorite('piano'), favorite('strings')]), [200, 200])
-  assert.equal(await favorite('piano'), 200)
-  assert.equal(await favorite('strings', false), 200)
   url = await start()
-  assert.deepEqual(await (await fetch(url)).json(), { results: [answer, second], imports: [legacy], favorites: ['piano'] })
-  assert.equal(await favorite('piano', false), 200)
-  assert.deepEqual(await (await fetch(url + '?quizId=dominant-colors')).json(), { results: [], imports: [], favorites: [] })
+  assert.deepEqual(await (await fetch(url)).json(), { results: [answer, second], imports: [legacy] })
+  assert.deepEqual(await (await fetch(url + '?quizId=dominant-colors')).json(), { results: [], imports: [] })
 })
 
 test('UTC session folders survive midnight, offline uploads, retries and restarts', async t => {

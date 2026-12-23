@@ -80,7 +80,6 @@ export function describeSetup(result: QuizResult | NonNullable<ReturnType<typeof
   const { instrument, pool, plain, combine, randomRoot, vary, arpeggio, context, quality } = settings
   const options = cadences(settings)
   if (!options.length || (pool.length === 1 && !plain)) return
-  // Preserve the existing Dominant Colors favorite keys.
   const key = JSON.stringify([instrument, [...pool].sort(), plain, combine, randomRoot, vary,
     arpeggio, context, [...options].sort()])
   const title = lessons[lessonFor(settings)]?.name ?? [...(plain ? ['Plain 7'] : []), ...pool].join(', ')

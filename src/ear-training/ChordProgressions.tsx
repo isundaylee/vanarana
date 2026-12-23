@@ -1,7 +1,6 @@
 import { DURATION_SECONDS } from '../transcription/player'
 import AnswerPiano from './AnswerPiano'
 import type { SavedSettings } from './results/setups'
-import PreviousSetups from './PreviousSetups'
 import QuizPage from './QuizPage'
 import { progressionAnswer } from './results/answers'
 import { ModePicker, ResetAnswerButton, RoundProgress, RoundResults, type Mode } from './PracticeControls'
@@ -15,10 +14,9 @@ import { useInstrument } from './useInstrument'
 import { usePlayback, useRound } from './usePractice'
 
 export default function ChordProgressions({ initial }: { initial?: SavedSettings<'chord-progressions'> }) {
-  const { instrument, instrumentSelect, changeInstrument } = useInstrument(initial?.instrument)
+  const { instrument, instrumentSelect } = useInstrument(initial?.instrument)
   const [mode, setMode] = useState<Mode>(initial ? 'Practice' : 'Explore')
   const [settings, setSettings] = useState<Settings>(initial ?? lessons[0].settings)
-  const [generation, setGeneration] = useState(0)
   const lesson = lessonFor(settings)
   const { pool, approach, key, predict, vary } = settings
   const group = Object.keys(groups).find(name => groups[name].join() === pool.join())
@@ -71,21 +69,14 @@ export default function ChordProgressions({ initial }: { initial?: SavedSettings
         </div>
         <div className="dc-checks"><label><input type="checkbox" checked={vary} onChange={() => update({ vary: !vary })} />Vary voicings</label></div>
       </details>
-      {mode === 'Explore' && <PreviousSetups filter="chord-progressions" start={row => {
-        if (row.quizId !== 'chord-progressions') return
-        setSettings(row.data.settings)
-        changeInstrument(row.data.settings.instrument)
-        setGeneration(g => g + 1)
-        setMode('Practice')
-      }} />}
     </>}>
       {mode === 'Listen' && <ListeningMix title="Chord Progressions" settings={settings} instrument={instrument}
         build={buildProgressionTrack} label={q => KEYS[q.home] + ' major'} answer={q => q.answer + ' · ' + example(q).names.at(-1)}>
         {predict ? 'Sing the destination root in the three-second gap. Hear the resolution, then the spoken answer.' :
           'Name the final chord in the home key. You have three seconds before the spoken answer.'} The complete progression plays again after each answer.
       </ListeningMix>}
-      <Session initialSetup={settings === initial && instrument === initial.instrument && !generation}
-        key={JSON.stringify([settings, instrument, generation])} mode={mode} instrument={instrument} settings={settings} />
+      <Session initialSetup={settings === initial && instrument === initial.instrument}
+        key={JSON.stringify([settings, instrument])} mode={mode} instrument={instrument} settings={settings} />
   </QuizPage>
 }
 

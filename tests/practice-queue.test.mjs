@@ -80,7 +80,7 @@ test('queue keeps simultaneous batches, including repeated setups, across restar
   }
   restart()
   assert.deepEqual(await get(), { items: saved.slice(2) })
-  assert.deepEqual(await get(''), { results: [], imports: [], favorites: [] })
+  assert.deepEqual(await get(''), { results: [], imports: [] })
 })
 
 test('queue rejects invalid batches atomically and accepts only graded internal practice links', async t => {

@@ -139,9 +139,6 @@ export type Answer = Pick<QuizResult, 'score' | 'tags'> & (
   { [K in QuizResult['quizId']]: Pick<Extract<QuizResult, { quizId: K }>, 'quizId' | 'data'> }[QuizResult['quizId']]
 )
 
-export const favoriteKeys = z.array(z.string().min(1).max(512))
-export const favoriteChange = z.object({ key: favoriteKeys.element, favorite: z.boolean() })
-
 export const legacySchema = z.object({
   id, history: z.record(z.string().max(256), z.object({ attempts: count, correct: count }).refine(s => s.correct <= s.attempts)),
 })

@@ -1,4 +1,3 @@
-import PreviousSetups from './ear-training/PreviousSetups'
 import PracticeCalendar from './ear-training/PracticeCalendar'
 import { dayKey } from './ear-training/practiceCalendarData'
 import { describeSetup } from './ear-training/results/setups'
@@ -74,7 +73,6 @@ export default function QuizHub({ restart, historyOnly }: { restart: (result: Qu
       <PracticeCalendar results={history.results} selected={day} selectedTrack={filter} onSelect={selectDay} />
       {!rows.length ? <p>Graded answers will appear here as you practice.</p> : <>
         <p>{summary(rows)} · {sessions.length} {sessions.length === 1 ? 'round' : 'rounds'}</p>
-        {!day && <PreviousSetups key={filter} filter={filter} start={restart} showQuiz={!filter} />}
         {!!missed.length && <div className="history-actions">
           <button onClick={() => practice(shuffled(missed.slice(0, 12)))}>Replay recent misses ({Math.min(12, missed.length)})</button>
           <button onClick={() => practice(adaptive(rows), 'adaptive')}>Practice weak spots</button>

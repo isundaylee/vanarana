@@ -2,7 +2,6 @@ import AnswerPiano from './AnswerPiano'
 import QuizPage from './QuizPage'
 import { colorAnswer } from './results/answers'
 import { ModePicker, ResetAnswerButton, RoundProgress, RoundResults, type Mode } from './PracticeControls'
-import PreviousSetups from './PreviousSetups'
 import { lessonFor, type SavedSettings } from './results/setups'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Instrument } from '../data/samples'
@@ -20,12 +19,11 @@ function label(selection: Color[]) {
 }
 
 export default function DominantColors({ initial }: { initial?: SavedSettings<'dominant-colors'> }) {
-  const { instrument, instrumentSelect, changeInstrument } = useInstrument(initial?.instrument)
+  const { instrument, instrumentSelect } = useInstrument(initial?.instrument)
   const [mode, setMode] = useState<Mode>(initial ? 'Practice' : 'Explore')
   const [settings, setSettings] = useState<Settings>(initial ?? defaults)
   const [lesson, setLesson] = useState(() => initial ? lessonFor(initial) : 0)
   const [selection, setSelection] = useState<Color[]>([settings.pool[0]])
-  const [restart, setRestart] = useState(0)
 
   function configure(next: Settings, index: number) {
     // Retain the other resolution family's selections when switching filters.
@@ -51,15 +49,6 @@ export default function DominantColors({ initial }: { initial?: SavedSettings<'d
   return <QuizPage title="Dominant Colors"
     summary={(lessons[lesson]?.name ?? 'Custom colors') + ' · ' + instrument}
     controls={<ModePicker mode={mode} onChange={setMode} />}
-    shortcut={mode === 'Explore' && <PreviousSetups filter="dominant-colors" start={result => {
-      if (result.quizId !== 'dominant-colors') return
-      const { instrument, ...saved } = result.data.settings
-      configure(saved, lessonFor(saved))
-      changeInstrument(instrument)
-      setSelection([saved.pool[0]])
-      setRestart(n => n + 1)
-      setMode('Practice')
-    }} />}
     setup={<>
       <div className="dc-fields">
         <label>Lesson<select value={lesson} onChange={e => {
@@ -115,8 +104,8 @@ export default function DominantColors({ initial }: { initial?: SavedSettings<'d
       </details>
     </>}>
       {mode === 'Listen' && <DominantListen instrument={instrument} settings={settings} />}
-      <Session initialSetup={settings === initial && instrument === initial.instrument && !restart}
-        instrument={instrument} key={JSON.stringify([restart, settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
+      <Session initialSetup={settings === initial && instrument === initial.instrument}
+        instrument={instrument} key={JSON.stringify([settings])} settings={settings} mode={mode} selection={selection} setSelection={setSelection} />
   </QuizPage>
 }
 

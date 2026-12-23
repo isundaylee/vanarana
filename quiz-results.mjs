@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { queueChange, queueSchema, updateQueue } from './practice-queue.mjs'
-import { favoriteChange, legacySchema, resultSchema, undoSchema } from './src/ear-training/results/schema.ts'
+import { legacySchema, resultSchema, undoSchema } from './src/ear-training/results/schema.ts'
 
 const quizzes = ['dominant-colors', 'chord-progressions', 'my-mistakes', 'chord-quality', 'bass-inversions', 'voice-separation', 'chromatic-solfege']
 function read(file) {
@@ -81,17 +81,14 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
     if (!indexes.has(quiz)) indexes.set(quiz, indexSessions(join(directory, quiz)))
     return indexes.get(quiz)
   }
-  const favoritesFile = join(directory, 'dominant-colors-favorites.json')
-  const favorites = () => existsSync(favoritesFile) ? read(favoritesFile) : []
   const queueFile = join(directory, 'practice-queue.json')
   const queue = () => existsSync(queueFile) ? queueSchema.parse(read(queueFile)) : { items: [] }
   return async (req, res, next) => {
     const [path, query] = req.url.split('?')
     const legacy = path === '/api/quiz-results/legacy'
-    const favorite = path === '/api/quiz-results/favorite'
     const undo = path === '/api/quiz-results/undo'
     const queued = path === '/api/quiz-results/queue'
-    if (!legacy && !favorite && !undo && !queued && path !== '/api/quiz-results') return next()
+    if (!legacy && !undo && !queued && path !== '/api/quiz-results') return next()
     res.setHeader('Cache-Control', 'no-store')
     const end = status => { res.statusCode = status; res.end() }
     try {
@@ -108,7 +105,7 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
           .filter(entry => entry.isFile() && entry.name.endsWith('.json'))
           .flatMap(entry => read(join(legacyFolder, entry.name))) : []
         res.setHeader('Content-Type', 'application/json')
-        return res.end(JSON.stringify({ results, imports, favorites: favorites() }))
+        return res.end(JSON.stringify({ results, imports }))
       }
       if (req.method !== 'POST') return end(405)
       if (req.headers['content-type'] !== 'application/json' || req.headers['sec-fetch-site'] === 'cross-site') return end(403)
@@ -121,7 +118,7 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
       }
       let value
       try {
-        const schema = queued ? queueChange : favorite ? favoriteChange : legacy ? legacySchema : undo ? undoSchema : resultSchema
+        const schema = queued ? queueChange : legacy ? legacySchema : undo ? undoSchema : resultSchema
         value = schema.parse(JSON.parse(Buffer.concat(chunks).toString()))
       }
       catch { return end(400) }
@@ -135,15 +132,6 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
         }
         res.setHeader('Content-Type', 'application/json')
         return res.end(JSON.stringify({ items: updated }))
-      }
-      if (favorite) {
-        const keys = new Set(favorites())
-        if (value.favorite) keys.add(value.key)
-        else keys.delete(value.key)
-        mkdirSync(directory, { recursive: true, mode: 0o700 })
-        write(favoritesFile, [...keys])
-        res.setHeader('Content-Type', 'application/json')
-        return res.end(JSON.stringify([...keys]))
       }
       if (legacy) return end(append(join(legacyFolder, value.id + '.json'), value, true))
       const { quizId, sessionId, timestamp } = value

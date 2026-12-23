@@ -1,4 +1,4 @@
-import { favoriteKeys, legacySchema, resultSchema, undoSchema, type Legacy, type QuizResult, type Undo } from './schema'
+import { legacySchema, resultSchema, undoSchema, type Legacy, type QuizResult, type Undo } from './schema'
 
 const api = '/api/quiz-results'
 const prefix = 'vanarana.pending.'
@@ -23,20 +23,11 @@ export function merge(history: History, additions: Submission[]): History {
   return { results: [...results.values()], imports: [...imports.values()] }
 }
 
-export async function load(signal: AbortSignal): Promise<History & { favorites: string[] }> {
+export async function load(signal: AbortSignal): Promise<History> {
   const response = await fetch(api, { signal, cache: 'no-store' })
   if (!response.ok) throw Error()
-  const { results, imports, favorites = [] } = await response.json()
-  return { results: resultSchema.array().parse(results), imports: legacySchema.array().parse(imports), favorites: favoriteKeys.parse(favorites) }
-}
-
-export async function saveFavorite(key: string, favorite: boolean) {
-  const response = await fetch(api + '/favorite', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ key, favorite }), signal: AbortSignal.timeout(15000),
-  })
-  if (!response.ok) throw Error()
-  return favoriteKeys.parse(await response.json())
+  const { results, imports } = await response.json()
+  return { results: resultSchema.array().parse(results), imports: legacySchema.array().parse(imports) }
 }
 
 export class Outbox {

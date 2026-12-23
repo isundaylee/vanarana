@@ -54,9 +54,6 @@
 .history-answers li { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 4px 0; overflow-wrap: anywhere; }
 .history-answers li + li { border-top: 1px solid var(--line); }
 .quiz-history .history-answers small { font-size: 12px; }
-.quiz-history .dc-previous { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 16px; }
-.quiz-history .dc-previous > :is(h3, p, button) { grid-column: 1 / -1; justify-self: start; }
-.quiz-history .dc-previous h3 { font: 500 21px Georgia, serif; }
 @media (max-width: 820px) {
   .feature-nav:has(a[href="#quizzes"][aria-current]) .feature-nav-inner { max-width: 680px; padding-inline: 12px; }
   .quiz-card-grid, .history-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }

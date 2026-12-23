@@ -6,13 +6,12 @@ type PageProps = {
   title: string
   controls?: ReactNode
   setup?: ReactNode
-  shortcut?: ReactNode
   summary?: string
   back?: () => void
   children: ReactNode
 }
 
-export default function QuizPage({ title, controls, setup, summary, shortcut, back, children }: PageProps) {
+export default function QuizPage({ title, controls, setup, summary, back, children }: PageProps) {
   const queue = useContext(QueueContext)
   const [expanded, setExpanded] = useState(false)
   const id = useId()
@@ -64,7 +63,6 @@ export default function QuizPage({ title, controls, setup, summary, shortcut, ba
             {setup}
             <button className="setup-done" onClick={closeSetup}>Done</button>
           </div>
-          {shortcut}
         </div>
         <PracticeQueue sidebar items={queue.items} activeId={queue.active?.id} remove={queue.remove} busy={queue.busy} />
         {queue.error && <p className="queue-error" role="alert">{queue.error}</p>}

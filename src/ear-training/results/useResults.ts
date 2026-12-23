@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { empty, load, merge, newId, Outbox, saveFavorite, type Submission } from './client'
+import { empty, load, merge, newId, Outbox, type Submission } from './client'
 import type { Answer, QuizResult } from './schema'
 
 export function useResults(active: boolean) {
@@ -7,10 +7,6 @@ export function useResults(active: boolean) {
   const [history, setHistory] = useState(empty)
   const loading = useRef<Submission[] | null>(null)
   const [status, setStatus] = useState('')
-  const [favorites, setFavorites] = useState<string[]>([])
-  const [savingFavorite, setSavingFavorite] = useState(false)
-  const [favoriteError, setFavoriteError] = useState('')
-  const favoriteRevision = useRef(0)
   const [failed, setFailed] = useState(false)
 
   const flush = useCallback(async () => {
@@ -33,11 +29,9 @@ export function useResults(active: boolean) {
       const updates = [...outbox.pending.values()]
       loading.current = updates
       try {
-        const revision = favoriteRevision.current
         const remote = await load(controller.signal)
         if (!controller.signal.aborted && loading.current === updates) {
           setHistory(merge(remote, updates))
-          if (revision === favoriteRevision.current) setFavorites(remote.favorites)
           setFailed(false)
         }
       } catch { if (!controller.signal.aborted && loading.current === updates) setFailed(true) }
@@ -62,25 +56,11 @@ export function useResults(active: boolean) {
     void flush()
   }
 
-  async function changeFavorite(key: string, favorite: boolean) {
-    setSavingFavorite(true)
-    setFavoriteError('')
-    try {
-      const keys = await saveFavorite(key, favorite)
-      favoriteRevision.current++
-      setFavorites(keys)
-    } catch {
-      setFavoriteError('Couldn’t save favorite. Please try again.')
-    } finally {
-      setSavingFavorite(false)
-    }
-  }
-
-  return { history, save, favorites, savingFavorite, favoriteError, changeFavorite, status: status || (failed ? 'Couldn’t load full quiz history.' : '') }
+  return { history, save, status: status || (failed ? 'Couldn’t load full quiz history.' : '') }
 }
 
 export const Results = createContext<ReturnType<typeof useResults>>({
-  history: empty, status: '', save: () => {}, favorites: [], savingFavorite: false, favoriteError: '', changeFavorite: async () => {},
+  history: empty, status: '', save: () => {},
 })
 
 export function useRecorder() {

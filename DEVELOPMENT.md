@@ -149,14 +149,14 @@ reference excerpts. Recording replay depends on the original chart audio remaini
 
 POST a versioned graded answer as JSON to `/api/quiz-results`. Reuse its ID, session ID
 and question index on retry. GET the same path (optionally with `?quizId=...`) for
-`{ results, imports, favorites }`. Each round is one array at
+`{ results, imports }`. Each round is one array at
 `<quizId>/YYYY/MM/DD/<sessionId>.json`. The timestamp on the first accepted
 answer determines the UTC folder. Later answers stay in that file, even across
 midnight or when offline submissions arrive out of order. For rounds spanning
 multiple dates, `<quizId>/cross-date.json` records the folder date and the first
 and last answer dates. Include this index in backups so date-filtered coaching
 checks can find those answers. The `legacy` directory holds separate browser
-imports of My Mistakes tag totals. Favorites stay at the archive root.
+imports of My Mistakes tag totals.
 
 GET `/api/quiz-results/queue` for the shared pending exercises in order. POST
 `{ action: "append", items: [{ title, href }] }` with graded practice links or
