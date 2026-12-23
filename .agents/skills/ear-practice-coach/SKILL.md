@@ -51,6 +51,8 @@ Make promotion decisions in chat. Look for two consistent checks of at least 7/8
 
 ## Shared practice queue
 
+Whenever you queue practice, immediately start or continue monitoring local graded answers without waiting for a separate request. Resume monitoring when returning to a pending queue during active practice. Report results as rounds finish and keep watching across follow-ups until the learner stops or five minutes pass without a new answer.
+
 When asked to prepare a practice block, use the local queue API through the helper in this skill directory. Run `python3 scripts/queue_practice.py` to read pending rounds. Append only missing rounds in the intended order. For example:
 
 ```sh
