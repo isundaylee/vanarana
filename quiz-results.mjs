@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
@@ -10,23 +10,56 @@ function read(file) {
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
-function list(directory) {
-  if (!existsSync(directory)) return []
-  return readdirSync(directory).filter(name => name.endsWith('.json')).flatMap(name => read(join(directory, name)))
+function entries(directory) {
+  return existsSync(directory) ? readdirSync(directory, { withFileTypes: true }) : []
+}
+
+function sessionPath(folder, day, id) {
+  return join(folder, ...day.split('-'), id + '.json')
+}
+
+function indexSessions(folder) {
+  const files = new Map()
+  let dates = [folder]
+  for (const pattern of [/^\d{4}$/, /^\d{2}$/, /^\d{2}$/]) {
+    dates = dates.flatMap(parent => entries(parent)
+      .filter(entry => entry.isDirectory() && pattern.test(entry.name))
+      .map(entry => join(parent, entry.name)))
+  }
+  for (const date of dates) {
+    for (const entry of entries(date)) {
+      if (!entry.isFile() || !/^[a-f0-9]{32}\.json$/.test(entry.name)) continue
+      const id = entry.name.slice(0, -5)
+      if (files.has(id)) throw Error('Duplicate quiz session ' + id)
+      files.set(id, relative(folder, date).split(sep).join('-'))
+    }
+  }
+  return files
 }
 
 // The single server process serializes each read/modify/rename without yielding.
-function append(directory, value, legacy) {
-  const folder = join(directory, legacy ? 'legacy' : value.quizId)
-  mkdirSync(folder, { recursive: true, mode: 0o700 })
-  const file = join(folder, (legacy ? value.id : value.sessionId) + '.json')
+function append(file, value, legacy, beforeWrite) {
   const rows = existsSync(file) ? read(file) : []
   const previous = rows.find(row => row.id === value.id || (!legacy && row.questionIndex === value.questionIndex))
   if (previous) return isDeepStrictEqual(previous, value) ? 200 : 409
   rows.push(value)
   if (!legacy) rows.sort((a, b) => a.questionIndex - b.questionIndex)
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  beforeWrite?.()
   write(file, rows)
   return 201
+}
+
+// The coach can skip unrelated day folders. Publish the wider date range
+// before writing the answer so a crash can only cause an extra lookup.
+function extendDates(folder, sessionId, day, answered) {
+  if (day === answered) return
+  const path = join(folder, 'cross-date.json')
+  const ranges = existsSync(path) ? read(path) : {}
+  const { first, last } = ranges[sessionId] ?? { first: day, last: day }
+  if (answered >= first && answered <= last) return
+  ranges[sessionId] = { day, first: answered < first ? answered : first, last: answered > last ? answered : last }
+  write(path, ranges)
 }
 
 function write(file, value) {
@@ -36,6 +69,14 @@ function write(file, value) {
 }
 
 export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedir(), '.vanarana', 'quiz-results')) {
+  const legacyFolder = join(directory, 'legacy')
+  // Index paths once per quiz, including after restart. Only the first accepted
+  // answer selects the UTC day, even when offline answers arrive out of order.
+  const indexes = new Map()
+  function sessions(quiz) {
+    if (!indexes.has(quiz)) indexes.set(quiz, indexSessions(join(directory, quiz)))
+    return indexes.get(quiz)
+  }
   const favoritesFile = join(directory, 'dominant-colors-favorites.json')
   const favorites = () => existsSync(favoritesFile) ? read(favoritesFile) : []
   return async (req, res, next) => {
@@ -49,8 +90,11 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
       if (req.method === 'GET' && !legacy && !favorite) {
         const quiz = new URLSearchParams(query).get('quizId')
         if (quiz && !quizzes.includes(quiz)) return end(400)
-        const results = (quiz ? [quiz] : quizzes).flatMap(id => list(join(directory, id)))
-        const imports = !quiz || quiz === 'my-mistakes' ? list(join(directory, 'legacy')) : []
+        const results = (quiz ? [quiz] : quizzes).flatMap(id =>
+          [...sessions(id)].flatMap(([key, day]) => read(sessionPath(join(directory, id), day, key))))
+        const imports = !quiz || quiz === 'my-mistakes' ? entries(legacyFolder)
+          .filter(entry => entry.isFile() && entry.name.endsWith('.json'))
+          .flatMap(entry => read(join(legacyFolder, entry.name))) : []
         res.setHeader('Content-Type', 'application/json')
         return res.end(JSON.stringify({ results, imports, favorites: favorites() }))
       }
@@ -78,7 +122,16 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
         res.setHeader('Content-Type', 'application/json')
         return res.end(JSON.stringify([...keys]))
       }
-      end(append(directory, value, legacy))
+      if (legacy) return end(append(join(legacyFolder, value.id + '.json'), value, true))
+      const { quizId, sessionId, timestamp } = value
+      const files = sessions(quizId)
+      const folder = join(directory, quizId)
+      const answered = timestamp.slice(0, 10)
+      const day = files.get(sessionId) ?? answered
+      const status = append(sessionPath(folder, day, sessionId), value, false,
+        () => extendDates(folder, sessionId, day, answered))
+      if (status === 201) files.set(sessionId, day)
+      end(status)
     } catch (error) {
       console.error('Quiz results unavailable', error)
       end(500)

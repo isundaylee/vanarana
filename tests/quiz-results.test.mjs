@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { quizApi } from '../quiz-results.mjs'
@@ -49,6 +49,42 @@ test('session files survive restart, accept concurrent answers and reject confli
   assert.deepEqual(await (await fetch(url)).json(), { results: [answer, second], imports: [legacy], favorites: ['piano'] })
   assert.equal(await favorite('piano', false), 200)
   assert.deepEqual(await (await fetch(url + '?quizId=dominant-colors')).json(), { results: [], imports: [], favorites: [] })
+})
+
+test('UTC session folders survive midnight, offline uploads, retries and restarts', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'dated-quiz-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  let api = quizApi(directory)
+  const server = createServer((req, res) => api(req, res))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/quiz-results'
+  const post = async row => (await fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row),
+  })).status
+  const first = { ...answer, timestamp: '2026-12-31T23:59:59Z', questionIndex: 1 }
+  const late = { ...answer, timestamp: '2026-12-30T21:00:00Z', id: 'a'.repeat(32) }
+  const next = { ...answer, timestamp: '2027-01-01T00:00:01Z', id: 'b'.repeat(32), questionIndex: 2 }
+  const other = { ...next, sessionId: 'd'.repeat(32), id: 'e'.repeat(32), questionIndex: 0 }
+  const folder = join(directory, answer.quizId)
+  const read = (...parts) => JSON.parse(readFileSync(join(folder, ...parts), 'utf8'))
+  assert.equal(await post(first), 201)
+  assert.deepEqual(readdirSync(folder), ['2026'])
+  assert.equal(await post(next), 201)
+  api = quizApi(directory)
+  assert.equal(await post(late), 201)
+  assert.equal(await post(next), 200)
+  assert.equal(await post({ ...late, timestamp: '2026-01-01T00:00:00Z' }), 409)
+  assert.equal(await post(other), 201)
+  assert.deepEqual(read('2026', '12', '31', answer.sessionId + '.json'), [late, first, next])
+  assert.deepEqual(read('2027', '01', '01', other.sessionId + '.json'), [other])
+  assert.deepEqual(read('cross-date.json'), {
+    [answer.sessionId]: { day: '2026-12-31', first: '2026-12-30', last: '2027-01-01' },
+  })
+  api = quizApi(directory)
+  const { results } = await (await fetch(url + '?quizId=' + answer.quizId)).json()
+  assert.deepEqual(results.filter(r => r.sessionId === answer.sessionId), [late, first, next])
+  assert.deepEqual(results.filter(r => r.sessionId !== answer.sessionId), [other])
 })
 
 test('offline answers and old totals survive reload, retry and merge only once', async t => {
