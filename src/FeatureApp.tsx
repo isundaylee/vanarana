@@ -70,24 +70,20 @@ export default function FeatureApp() {
       {quizzes.some(q => q.id === feature) && new URLSearchParams(query).has('practice') && !practice &&
         <p className="quiz-sync" role="alert">Invalid practice link. Choose a setup to start.</p>}
       {feature === 'quizzes' && <QuizHub restart={restart} historyOnly={historyOnly} />}
-      {(feature === 'practice-plan' || feature === 'queue') &&
-        <QueuePage key={queueId} id={queueId} />}
-      {(feature === 'my-mistakes' || feature === 'bass-seven') &&
-        <MistakeQuiz initial={practice?.quizId === 'my-mistakes' ? practice.settings : undefined}
-          key={feature + query} bassSeven={feature === 'bass-seven'} />}
-      <TrainingQuiz route={route} />
+      {inQuizzes && feature !== 'quizzes' && <QueuePage key={queueId} route={route} />}
     </Results.Provider>
     <div hidden={feature !== 'transcription'}>{visited.has('transcription') && <Transcription active={feature === 'transcription'} />}</div>
   </>
 }
 
-function QueuePage({ id }: { id: string }) {
-  const queue = usePracticeQueue(id)
-  const route = useMemo(() => queue.active && currentRoute(queue.active.href), [queue.active])
+function QueuePage({ route }: { route: ReturnType<typeof currentRoute> }) {
+  const queue = usePracticeQueue(route.queueId)
+  const queued = useMemo(() => queue.active && currentRoute(queue.active.href), [queue.active])
+  const exercise = route.feature === 'queue' ? queued : route
   return <QueueContext.Provider value={queue}>
-    {!id ? <Suspense fallback={<p className="quiz-sync" role="status">Loading practice plan…</p>}>
+    {route.feature === 'practice-plan' ? <Suspense fallback={<p className="quiz-sync" role="status">Loading practice plan…</p>}>
       <PracticePlan />
-    </Suspense> : route ? <TrainingQuiz route={route} /> :
+    </Suspense> : exercise ? <TrainingQuiz route={exercise} /> :
       <p className="quiz-sync" role="status">{queue.busy ? 'Loading exercise…' : <>
         {queue.error ? <>{queue.error} <button onClick={queue.refresh}>Retry</button></> : 'This exercise is no longer queued.'}
         {' '}<a href="#quizzes/practice-plan">Back to practice plan</a>
@@ -98,6 +94,9 @@ function QueuePage({ id }: { id: string }) {
 function TrainingQuiz({ route }: { route: ReturnType<typeof currentRoute> }) {
   const { feature, query, practice } = route
   return <>
+    {(feature === 'my-mistakes' || feature === 'bass-seven') &&
+      <MistakeQuiz initial={practice?.quizId === 'my-mistakes' ? practice.settings : undefined}
+        key={feature + query} bassSeven={feature === 'bass-seven'} />}
     {(feature === 'chord-quality' || feature === 'bass-inversions' || feature === 'voice-separation') &&
       <HarmonyQuiz key={feature + query} quizId={feature} explore={practice?.quizId === 'voice-separation' && practice.explore}
         initial={practice?.quizId === feature ? practice.settings : undefined} />}

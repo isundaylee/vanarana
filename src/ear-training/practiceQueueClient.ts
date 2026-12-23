@@ -57,11 +57,8 @@ export function usePracticeQueue(id: string) {
     }
   }, [id])
 
-  // Check for rounds added by the coach while the plan or score is open.
-  const waiting = !id || (active && !items.some(item => item.id === id))
-  useEffect(() => { queueMicrotask(() => void sync()) }, [sync])
   useEffect(() => {
-    if (!waiting) return
+    queueMicrotask(() => void sync())
     const refresh = () => { if (!document.hidden) void sync() }
     const timer = window.setInterval(refresh, 10000)
     window.addEventListener('focus', refresh)
@@ -69,7 +66,7 @@ export function usePracticeQueue(id: string) {
       window.clearInterval(timer)
       window.removeEventListener('focus', refresh)
     }
-  }, [sync, waiting])
+  }, [sync])
 
   return {
     items, busy, error, active, next: items.find(item => item.id !== id),

@@ -35,15 +35,15 @@ export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer:
 
   // Only the original, unmodified round may consume a queue entry. Wait
   // for the final advance so the last answer can still be corrected.
-  const { active, finish } = useContext(QueueContext)
+  const { active, finish, busy } = useContext(QueueContext)
   const [eligible, setEligible] = useState(initialSetup)
   const finished = useRef(false)
   const queueComplete = eligible && initialSetup && !!active && index === round.length && answers.length === round.length
   useEffect(() => {
-    if (!queueComplete || finished.current) return
+    if (!queueComplete || busy || finished.current) return
     finished.current = true
     finish()
-  }, [queueComplete, finish])
+  }, [queueComplete, busy, finish])
 
   function start(order = generate()) {
     setEligible(false)

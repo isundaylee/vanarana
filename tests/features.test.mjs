@@ -208,7 +208,7 @@ test('Dominant Colors remembers the instrument and lets learners replay the same
     assert.equal(instrument().value, 'Piano')
     await click('.mistake-modes button:nth-child(2)')
     await click('.ear-play')
-    const piano = audio.fetches.filter(f => f.url !== '/api/quiz-results')
+    const piano = audio.fetches.filter(f => !f.url.startsWith('/api/quiz-results'))
     assert.ok(piano.length && piano.every(f => f.url.includes('/0-')))
     const count = audio.fetches.length
     await act(async () => {
@@ -449,6 +449,7 @@ test('Listen waits one second after the last edit and cancels pending mixes on e
   const builds = new Set()
   t.mock.method(globalThis, 'fetch', (url, { signal }) => {
     if (url === '/api/quiz-results') return Promise.resolve(Response.json({ results: [], imports: [] }))
+    if (url === '/api/quiz-results/queue') return Promise.resolve(Response.json({ items: [] }))
     builds.add(signal)
     return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
   })
@@ -601,7 +602,7 @@ test('practice links start fresh rounds on direct load, reload and same-quiz nav
     await changePage(() => { window.location.hash = path })
     assert.equal(document.querySelector('.quiz-sync[role=alert]'), null)
     assert.equal(document.querySelector('.mistake-modes [aria-pressed=true]').textContent, 'Explore')
-    assert.ok(audio.fetches.every(f => f.url === '/api/quiz-results' && !f.init.method))
+    assert.ok(audio.fetches.every(f => ['/api/quiz-results', '/api/quiz-results/queue'].includes(f.url) && !f.init.method))
   } finally {
     await act(async () => root.unmount())
     audio.restore()
@@ -986,12 +987,24 @@ test('queued rounds survive leaving, consume only on completion and show later c
     for (const track of ['dominant-colors', 'chord-quality', 'chord-quality']) {
       await click(`[aria-labelledby="plan-${track}"] .queue-add`)
     }
-    await click('.queue-remove')
+    await changePage(() => { window.location.hash = '#quizzes/ear-training/bass-inversions?practice=inversion' })
+    assert.equal(document.querySelectorAll('.quiz-sidebar .practice-queue li').length, 3)
+    await click('.quiz-sidebar .queue-remove')
     assert.equal(items.length, 2)
     assert.equal(items[0].href, items[1].href)
     await follow('.queue-start')
     const first = window.location.hash
+    assert.ok(find('.quiz-sidebar .quiz-setup'))
+    assert.ok(find('.quiz-sidebar .practice-queue li[aria-current="step"]'))
+    assert.equal(document.querySelectorAll('.quiz-sidebar .practice-queue li').length, 2)
+    assert.equal(find('.quiz-sidebar .practice-queue li:first-child .queue-start'), null)
+    assert.equal(find('.quiz-sidebar .practice-queue li:first-child .queue-remove'), null)
     await press(' ')
+    items.push({ title: 'Added mid-round', href: items[0].href, id: 'b'.repeat(32) })
+    await act(async () => window.dispatchEvent(new window.Event('focus')))
+    assert.match(find('.quiz-sidebar .practice-queue').textContent, /Added mid-round/)
+    await click('.quiz-sidebar .practice-queue li:last-child .queue-remove')
+    assert.equal(find('.ear-answer').disabled, false)
     await press('1')
     await follow('.quiz-breadcrumb a[href="#quizzes/practice-plan"]')
     assert.equal(items.length, 2)
@@ -1010,7 +1023,7 @@ test('queued rounds survive leaving, consume only on completion and show later c
         assert.notEqual(window.location.hash, first)
       }
     }
-    assert.deepEqual(changes, ['append', 'append', 'append', 'remove', 'complete', 'complete'])
+    assert.deepEqual(changes, ['append', 'append', 'append', 'remove', 'remove', 'complete', 'complete'])
     assert.equal(find('.queued-next a').hash, plan)
     items.push({ title: 'Added later', href: '#quizzes/ear-training/bass-inversions?practice=inversion', id: 'a'.repeat(32) })
     await act(async () => window.dispatchEvent(new window.Event('focus')))
