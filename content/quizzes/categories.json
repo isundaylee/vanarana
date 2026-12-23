@@ -38,6 +38,12 @@
         "title": "Voice Separation",
         "href": "#quizzes/ear-training/voice-separation",
         "detail": "Find the lowest, middle or highest note and follow individual voices in chords."
+      },
+      {
+        "id": "chromatic-solfege",
+        "title": "Chromatic Solfège",
+        "href": "#quizzes/ear-training/chromatic-solfege",
+        "detail": "Sing the chromatic scale and identify each pitch relative to Do."
       }
     ]
   }

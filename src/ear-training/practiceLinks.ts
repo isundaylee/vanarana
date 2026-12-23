@@ -1,6 +1,6 @@
 import { cadences, destinations } from './dominantVoicings.ts'
 import { defaultContext } from './mistakes.ts'
-import { voiceSettings, bassSettings, qualitySettings, colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema.ts'
+import { chromaticSettings, voiceSettings, bassSettings, qualitySettings, colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema.ts'
 
 /** Hash query parameters are local to a quiz and don't affect other routes. */
 export function practiceQuery(result: QuizResult) {
@@ -12,6 +12,11 @@ export function practiceQuery(result: QuizResult) {
     if (focus) params.set('focus', focus)
     params.set('leadIn', String(padding.leadIn))
     params.set('release', String(padding.release))
+  } else if (result.quizId === 'chromatic-solfege') {
+    const { pool, randomKey, instrument } = result.data.settings
+    params.set('practice', pool.join(','))
+    if (randomKey) params.set('randomKey', '1')
+    params.set('instrument', instrument)
   } else if (result.quizId === 'voice-separation') {
     const { stage, balance, randomKey, instrument } = result.data.settings
     params.set('practice', stage)
@@ -75,6 +80,13 @@ export function readPractice(quizId: string, query: string) {
   if (new Set(choices).size !== choices.length) return
   const flag = (value = '0') => value === '1' ? true : value === '0' ? false : value
   const { instrument = 'Piano', vary, ...rest } = options
+  if (quizId === 'chromatic-solfege') {
+    const { randomKey, mode, ...other } = rest
+    if (vary !== undefined || (mode !== undefined && mode !== 'explore')) return
+    const parsed = chromaticSettings.strict().safeParse({ ...other, instrument, pool: choices, randomKey: flag(randomKey) })
+    if (parsed.success) return { quizId, settings: parsed.data, ...(mode === 'explore' && { explore: true }) } as const
+    return
+  }
   if (quizId === 'voice-separation') {
     const { randomKey, balance = '0', mode, ...other } = rest
     if (mode !== undefined && mode !== 'explore') return

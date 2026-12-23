@@ -3,13 +3,13 @@ import { test } from 'node:test'
 import { practiceWeek, dayKey } from '../src/ear-training/practiceCalendarData.ts'
 import { practiceTracks } from '../src/ear-training/practicePlanData.ts'
 
-test('the past week ends today and includes all five tracks in practice plan order', () => {
+test('the past week ends today and includes all six tracks in practice plan order', () => {
   const today = new Date(2024, 2, 2, 22)
   const { days, tracks } = practiceWeek([], today)
   assert.deepEqual(days, [
     '2024-02-25', '2024-02-26', '2024-02-27', '2024-02-28', '2024-02-29', '2024-03-01', '2024-03-02',
   ])
-  assert.equal(tracks.length, 5)
+  assert.equal(tracks.length, 6)
   assert.deepEqual(tracks, practiceTracks.map(({ id, title }) => ({ id, title, counts: Array(7).fill(0) })))
   assert.equal(dayKey(today), '2024-03-02')
 })

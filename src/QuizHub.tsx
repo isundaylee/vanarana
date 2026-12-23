@@ -20,6 +20,7 @@ function QuizIcon({ id }: { id: string }) {
       {id === 'my-mistakes' ? <path d="M3 10v8m6-13v18m6-15v12m6-17v22m6-17v12m6-9v6" />
         : id === 'chord-quality' ? <path d="M4 23h9M4 15h9M4 7h9M22 23h9M22 17h9M22 7h9" strokeWidth="4" />
         : id === 'bass-inversions' ? <path d="M4 5h6m5 0h6m5 0h6M4 11h6m5 0h6m5 0h6M4 24h6m5-3h6m5-3h6" strokeWidth="3" />
+        : id === 'chromatic-solfege' ? <path d="M3 24h6v-5h6v-5h6V9h6V4h6" />
         : id === 'voice-separation' ? <path d="M3 11h8c7 0 8-7 15-7h7M3 17h8c7 0 8 7 15 7h7M3 14h30" />
         : id === 'dominant-colors' ? <>{[9, 18, 27].map(x => <circle key={x} cx={x} cy="14" r="8" />)}</>
           : <path d="M4 18v6m5-6v6m5-13v6m5-6v6m5-13v6m5-6v6" strokeWidth="3" />}

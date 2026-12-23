@@ -57,7 +57,8 @@ test('feature navigation and quiz DOM interactions preserve the chords feature',
     assert.equal(audioMock.contexts.length, 0)
     assert.deepEqual([...document.querySelectorAll('.quiz-card')].map(a => a.hash),
       ['#quizzes/ear-training/my-mistakes', '#quizzes/ear-training/dominant-colors', '#quizzes/ear-training/chord-progressions',
-        '#quizzes/ear-training/chord-quality', '#quizzes/ear-training/bass-inversions', '#quizzes/ear-training/voice-separation'])
+        '#quizzes/ear-training/chord-quality', '#quizzes/ear-training/bass-inversions', '#quizzes/ear-training/voice-separation',
+        '#quizzes/ear-training/chromatic-solfege'])
     assert.equal(document.querySelector('.feature-nav a[aria-current]').textContent, 'Quizzes')
     await navigate('#quizzes/ear-training/picardy-thirds')
     assert.ok(document.querySelector('.quiz-hub'))
@@ -647,6 +648,7 @@ test('harmony rounds grade once, compare answers, replay the saved voicing and r
     assert.equal(posts().length, 0)
     for (const [path, choices, size] of [
       ['chord-quality?practice=maj7,7,m7&randomRoot=1&inversions=1', 3, 1],
+      ['chromatic-solfege?practice=b2,2&randomKey=1', 2, 2],
       ['voice-separation?practice=major&balance=6', 7, 2],
       ['voice-separation?practice=minor', 4, 2],
       ['voice-separation?practice=embedded', 7, 2],
@@ -750,7 +752,7 @@ test('practice plan groups valid links and returns from each track without start
     const page = find('main.practice-plan')
     assert.ok(page)
     const ids = practiceTracks.map(t => t.id).sort()
-    assert.deepEqual(ids, ['bass-inversions', 'chord-progressions', 'chord-quality', 'dominant-colors', 'voice-separation'])
+    assert.deepEqual(ids, ['bass-inversions', 'chord-progressions', 'chord-quality', 'chromatic-solfege', 'dominant-colors', 'voice-separation'])
     assert.equal(page.querySelectorAll('.plan-track').length, ids.length)
     assert.equal(page.querySelectorAll('details').length, 0)
     assert.equal(page.querySelectorAll('.plan-drill').length, practiceTracks.flatMap(t => t.drills).length)
@@ -924,9 +926,9 @@ test('weekly calendar filters history by track and local date, excluding retries
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
     assert.equal(find('.quiz-card'), null)
-    const tracks = ['dominant-colors', 'chord-quality', 'bass-inversions', 'voice-separation', 'chord-progressions']
+    const tracks = ['dominant-colors', 'chord-quality', 'bass-inversions', 'voice-separation', 'chord-progressions', 'chromatic-solfege']
     const dates = Array.from({ length: 7 }, (_, i) => '2026-04-' + String(i + 4).padStart(2, '0'))
-    assert.equal(document.querySelectorAll('.practice-calendar tbody tr').length, 5)
+    assert.equal(document.querySelectorAll('.practice-calendar tbody tr').length, 6)
     for (const track of tracks) {
       const cells = document.querySelectorAll(`.calendar-day[data-track="${track}"]`)
       assert.deepEqual([...cells].map(button => button.dataset.day), dates)
@@ -952,12 +954,12 @@ test('weekly calendar filters history by track and local date, excluding retries
     })
     assert.equal(find('.calendar-day[aria-pressed=true]'), null)
     assert.equal(cell(7).disabled, false)
-    assert.equal(document.querySelectorAll('.calendar-day').length, 35)
+    assert.equal(document.querySelectorAll('.calendar-day').length, 42)
     assert.equal(rounds(), 1)
     assert.match(find('.history-round').textContent, /Bass & Inversions/)
     await changePage(() => find('.quiz-breadcrumb a[href="#quizzes"]').click())
     assert.ok(find('.quiz-card'))
-    assert.equal(document.querySelectorAll('.calendar-day').length, 35)
+    assert.equal(document.querySelectorAll('.calendar-day').length, 42)
   } finally {
     await act(async () => root.unmount())
     audio.restore()
@@ -1102,6 +1104,48 @@ test('an empty plan can wait for a queue push, cancel, and open exactly the firs
     assert.equal(find('.queue-wait'), null)
     assert.equal(audio.sources.length, 0)
     assert.ok(audio.fetches.every(f => !f.init.method))
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})
+
+test('chromatic Explore plays each direction, isolated syllables and all twelve keyboard choices', async () => {
+  const { default: HarmonyQuiz } = await import('../src/ear-training/HarmonyQuiz.tsx')
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/' })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const audio = installAudioMock(window)
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  try {
+    await act(async () => root.render(React.createElement(HarmonyQuiz, { quizId: 'chromatic-solfege' })))
+    const [up, down] = document.querySelectorAll('.chromatic-scale')
+    assert.match(up.textContent, /Di/)
+    assert.match(down.textContent, /Ra/)
+    for (const row of [up, down]) {
+      await act(async () => row.querySelector('button').click())
+      assert.equal(row.querySelectorAll('[role=group] button').length, 13)
+    }
+    assert.equal(audio.sources.length, 26)
+    const rates = audio.sources.map(note => note.playbackRate.value)
+    assert.deepEqual(rates.slice(0, 13), rates.slice(13).reverse())
+    await act(async () => down.querySelector('[role=group] button:nth-child(12)').click())
+    assert.equal(audio.sources.length, 27)
+    const lesson = find('.dc-fields select')
+    await act(async () => {
+      lesson.selectedIndex = [...lesson.options].findIndex(o => o.textContent === 'All 12 · mixed')
+      lesson.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    await press('p')
+    await press(' ')
+    for (const key of '1234567890-=') {
+      await press(key)
+      const choice = find(`.ear-answer[aria-keyshortcuts="${key}"]`)
+      assert.ok(choice.matches('.correct, .wrong'))
+      await press('Backspace')
+    }
   } finally {
     await act(async () => root.unmount())
     audio.restore()

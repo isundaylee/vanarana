@@ -1,3 +1,4 @@
+import { lessons as chromaticLessons, labels } from './chromatic.ts'
 import { quizCategories } from './quizRegistry'
 import type { QuizResult } from './results/schema'
 
@@ -86,5 +87,13 @@ export const practiceTracks = [
     ['Predict all six after V7', 'C major · I, ii, iii, IV, V and vi', six + predict, true],
     ['Identify all six after ii–V', 'C major · hear the resolution', six + '&approach=pair&predict=0'],
     ['Predict all six after ii–V', 'C major · sing the missing root', six + '&approach=pair&predict=1'],
+  ]),
+  track('chromatic-solfege', 'Sing along with the scale, then keep Do in mind as you name each target.', [
+    ['Explore the chromatic scale', 'Sing up with sharps and down with flats', 'b2,2&mode=explore'],
+    ...chromaticLessons.map(({ name, pool }, i): Drill => [
+      name, pool.length <= 4 ? pool.map(d => labels[d]).join(' / ') : 'C major · ' + pool.length + ' pitches',
+      pool.join(','), i === 0,
+    ]),
+    ['Ra vs Re in changing keys', 'Find Do again after each tonic chord', 'b2,2&randomKey=1'],
   ]),
 ]

@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 
 
-QUIZZES = ("dominant-colors", "chord-quality", "bass-inversions", "voice-separation", "chord-progressions")
+QUIZZES = ("dominant-colors", "chord-quality", "bass-inversions", "voice-separation", "chord-progressions", "chromatic-solfege")
 
 
 def instant(value):
@@ -27,6 +27,9 @@ def setup(row):
                            "/".join(sorted(settings["pool"])),
                            "random keys" if settings["key"] == "random" else keys[settings["key"]] + " major",
                            settings["instrument"], "varied voicings" if settings["vary"] else "fixed spacing"])
+    if row["quizId"] == "chromatic-solfege":
+        return " · ".join(["/".join(settings["pool"]), "random keys" if settings["randomKey"] else "C major",
+                           settings["instrument"]])
     if row["quizId"] == "voice-separation":
         return " · ".join([settings["stage"], "random keys" if settings["randomKey"] else "C major",
                            settings["instrument"], f"{settings['balance']:+d} dB target"])
