@@ -1,9 +1,9 @@
-import { favoriteKeys, legacySchema, resultSchema, type Legacy, type QuizResult } from './schema'
+import { favoriteKeys, legacySchema, resultSchema, undoSchema, type Legacy, type QuizResult, type Undo } from './schema'
 
 const api = '/api/quiz-results'
 const prefix = 'vanarana.pending.'
 const migration = 'vanarana.mistakes.import'
-type Submission = QuizResult | Legacy
+export type Submission = QuizResult | Legacy | Undo
 export type History = { results: QuizResult[]; imports: Legacy[] }
 export const empty: History = { results: [], imports: [] }
 
@@ -17,6 +17,7 @@ export function merge(history: History, additions: Submission[]): History {
   const imports = new Map(history.imports.map(r => [r.id, r]))
   for (const item of additions) {
     if ('history' in item) imports.set(item.id, item)
+    else if ('undoOf' in item) results.delete(item.undoOf)
     else results.set(item.id, item)
   }
   return { results: [...results.values()], imports: [...imports.values()] }
@@ -47,6 +48,14 @@ export class Outbox {
     this.pending.set(item.id, item)
     try { window.localStorage.setItem(prefix + item.id, JSON.stringify(item)) }
     catch { this.volatile.add(item.id) }
+    if ('undoOf' in item) this.remove(item.undoOf)
+  }
+
+  private remove(id: string) {
+    this.pending.delete(id)
+    this.volatile.delete(id)
+    try { window.localStorage.removeItem(prefix + id) }
+    catch { /* Storage may be unavailable. */ }
   }
 
   restore() {
@@ -54,9 +63,12 @@ export class Outbox {
       const storage = window.localStorage
       for (const key of Object.keys(storage).filter(k => k.startsWith(prefix))) {
         try {
-          const item = resultSchema.or(legacySchema).parse(JSON.parse(storage.getItem(key)!))
+          const item = resultSchema.or(legacySchema).or(undoSchema).parse(JSON.parse(storage.getItem(key)!))
           this.pending.set(item.id, item)
         } catch { /* Leave unrecognized entries untouched. */ }
+      }
+      for (const item of this.pending.values()) {
+        if ('undoOf' in item) this.remove(item.undoOf)
       }
       // Never overwrite or reinterpret old aggregate counts as individual attempts.
       const raw = storage.getItem('vanarana.mistakes.v1')
@@ -70,21 +82,31 @@ export class Outbox {
     return [...this.pending.values()]
   }
 
+  private async send(item: Submission) {
+    if (this.sending.has(item.id)) return
+    this.sending.add(item.id)
+    try {
+      const response = await fetch(api + ('history' in item ? '/legacy' : 'undoOf' in item ? '/undo' : ''), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(item), signal: AbortSignal.timeout(15000), keepalive: true,
+      })
+      if (response.status !== 201 && response.status !== 200) return
+      this.remove(item.id)
+    } catch { /* Retry on reconnect, reload or the next periodic flush. */ }
+    finally { this.sending.delete(item.id) }
+  }
+
   async flush() {
-    await Promise.all([...this.pending.values()].map(async item => {
-      if (this.sending.has(item.id)) return
-      this.sending.add(item.id)
-      try {
-        const response = await fetch(api + ('history' in item ? '/legacy' : ''), {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(item), signal: AbortSignal.timeout(15000), keepalive: true,
-        })
-        if (response.status !== 201 && response.status !== 200) return
-        this.pending.delete(item.id)
-        this.volatile.delete(item.id)
-        window.localStorage.removeItem(prefix + item.id)
-      } catch { /* Retry on reconnect, reload or the next periodic flush. */ }
-      finally { this.sending.delete(item.id) }
+    // Finish cancellations before posting replacements for those same slots.
+    const undos = [...this.pending.values()].filter(item => 'undoOf' in item)
+    if (undos.length) await Promise.all(undos.map(item => this.send(item)))
+    const pending = [...this.pending.values()]
+    const blocked = pending.filter(item => 'undoOf' in item)
+    await Promise.all(pending.map(item => {
+      if ('undoOf' in item) return
+      if ('sessionId' in item && blocked.some(undo => undo.sessionId === item.sessionId &&
+        undo.questionIndex === item.questionIndex && undo.quizId === item.quizId)) return
+      return this.send(item)
     }))
   }
 }

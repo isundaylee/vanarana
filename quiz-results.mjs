@@ -3,7 +3,7 @@ import { dirname, join, relative, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { favoriteChange, legacySchema, resultSchema } from './src/ear-training/results/schema.ts'
+import { favoriteChange, legacySchema, resultSchema, undoSchema } from './src/ear-training/results/schema.ts'
 
 const quizzes = ['dominant-colors', 'chord-progressions', 'my-mistakes', 'chord-quality', 'bass-inversions', 'voice-separation']
 function read(file) {
@@ -83,11 +83,12 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
     const [path, query] = req.url.split('?')
     const legacy = path === '/api/quiz-results/legacy'
     const favorite = path === '/api/quiz-results/favorite'
-    if (!legacy && !favorite && path !== '/api/quiz-results') return next()
+    const undo = path === '/api/quiz-results/undo'
+    if (!legacy && !favorite && !undo && path !== '/api/quiz-results') return next()
     res.setHeader('Cache-Control', 'no-store')
     const end = status => { res.statusCode = status; res.end() }
     try {
-      if (req.method === 'GET' && !legacy && !favorite) {
+      if (req.method === 'GET' && path === '/api/quiz-results') {
         const quiz = new URLSearchParams(query).get('quizId')
         if (quiz && !quizzes.includes(quiz)) return end(400)
         const results = (quiz ? [quiz] : quizzes).flatMap(id =>
@@ -109,7 +110,7 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
       }
       let value
       try {
-        const schema = favorite ? favoriteChange : legacy ? legacySchema : resultSchema
+        const schema = favorite ? favoriteChange : legacy ? legacySchema : undo ? undoSchema : resultSchema
         value = schema.parse(JSON.parse(Buffer.concat(chunks).toString()))
       }
       catch { return end(400) }
@@ -126,6 +127,24 @@ export function quizApi(directory = process.env.VANARANA_QUIZ_DIR || join(homedi
       const { quizId, sessionId, timestamp } = value
       const files = sessions(quizId)
       const folder = join(directory, quizId)
+      // An undo can beat the original POST or its retry from another tab.
+      // Remember the cancelled ID independently of the replacement answer.
+      const cancelledFile = join(folder, 'undone', sessionId + '.json')
+      const cancelled = existsSync(cancelledFile) ? read(cancelledFile) : {}
+      if (undo) {
+        const { undoOf, questionIndex } = value
+        const day = files.get(sessionId)
+        const file = day && sessionPath(folder, day, sessionId)
+        const rows = file ? read(file) : []
+        const row = rows.find(r => r.id === undoOf)
+        if ((row && row.questionIndex !== questionIndex) ||
+          (undoOf in cancelled && cancelled[undoOf] !== questionIndex)) return end(409)
+        mkdirSync(dirname(cancelledFile), { recursive: true, mode: 0o700 })
+        write(cancelledFile, { ...cancelled, [undoOf]: questionIndex })
+        if (row) write(file, rows.filter(r => r.id !== undoOf))
+        return end(200)
+      }
+      if (cancelled[value.id] === value.questionIndex) return end(200)
       const answered = timestamp.slice(0, 10)
       const day = files.get(sessionId) ?? answered
       const status = append(sessionPath(folder, day, sessionId), value, false,

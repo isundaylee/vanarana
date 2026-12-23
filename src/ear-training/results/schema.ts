@@ -114,6 +114,11 @@ export const resultSchema = z.discriminatedUnion('quizId', [
 ]).refine(r => r.correct === (r.score === 1))
 
 export type QuizResult = z.infer<typeof resultSchema>
+export const undoSchema = z.object({
+  id, undoOf: id, quizId: z.enum(resultSchema.options.map(option => option.shape.quizId.value)),
+  sessionId: id, questionIndex: count,
+})
+export type Undo = z.infer<typeof undoSchema>
 export type Answer = Pick<QuizResult, 'score' | 'tags'> & (
   { [K in QuizResult['quizId']]: Pick<Extract<QuizResult, { quizId: K }>, 'quizId' | 'data'> }[QuizResult['quizId']]
 )

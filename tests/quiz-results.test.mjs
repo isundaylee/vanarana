@@ -17,6 +17,75 @@ const answer = {
   },
 }
 
+const undo = {
+  id: 'c'.repeat(32), undoOf: answer.id, quizId: answer.quizId,
+  sessionId: answer.sessionId, questionIndex: answer.questionIndex,
+}
+const replacement = { ...answer, id: 'd'.repeat(32), score: 1, correct: true,
+  data: { ...answer.data, response: 'I', errors: [] } }
+
+test('undo targets one answer, survives restart and blocks late retries in either arrival order', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'undo-quiz-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  let api = quizApi(directory)
+  const server = createServer((req, res) => api(req, res))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/quiz-results'
+  const post = async row => (await fetch(url + ('undoOf' in row ? '/undo' : ''), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row),
+  })).status
+  const rows = async () => (await (await fetch(url)).json()).results
+  const sibling = { ...answer, id: 'e'.repeat(32), questionIndex: 1 }
+  assert.equal(await post(answer), 201)
+  assert.equal(await post(sibling), 201)
+  assert.equal(await post({ ...undo, quizId: '../escape' }), 400)
+  assert.equal(await post({ ...undo, questionIndex: 1 }), 409)
+  assert.deepEqual(await rows(), [answer, sibling])
+  assert.equal(await post(undo), 200)
+  assert.deepEqual(await rows(), [sibling])
+  assert.equal(await post({ ...undo, questionIndex: 1 }), 409)
+  api = quizApi(directory)
+  assert.equal(await post(answer), 200)
+  assert.equal(await post(replacement), 201)
+  assert.equal(await post(undo), 200)
+  assert.deepEqual(await rows(), [replacement, sibling])
+  const sessionId = 'f'.repeat(32)
+  assert.equal(await post({ ...undo, sessionId }), 200)
+  api = quizApi(directory)
+  assert.equal(await post({ ...answer, sessionId }), 200)
+  assert.deepEqual(await rows(), [replacement, sibling])
+})
+
+test('offline undo survives reload and delays its replacement until cancellation is confirmed', async t => {
+  const { JSDOM } = await import('jsdom')
+  const { Outbox, merge } = await import('../src/ear-training/results/client.ts')
+  const { window } = new JSDOM('', { url: 'https://test.example' })
+  globalThis.window = window
+  t.after(() => { window.close(); delete globalThis.window })
+  const first = new Outbox()
+  first.add(answer)
+  first.add(undo)
+  first.add(replacement)
+  const second = new Outbox()
+  const pending = second.restore()
+  assert.deepEqual(merge({ results: [answer], imports: [] }, pending).results, [replacement])
+  const mock = t.mock.method(globalThis, 'fetch', async () => { throw Error('offline') })
+  await second.flush()
+  assert.equal(mock.mock.callCount(), 1)
+  assert.equal(mock.mock.calls[0].arguments[0], '/api/quiz-results/undo')
+  const waiting = Promise.withResolvers()
+  mock.mock.mockImplementation(async url => url.endsWith('/undo') ? waiting.promise : new Response())
+  const retry = second.flush()
+  await second.flush()
+  assert.equal(mock.mock.callCount(), 2)
+  waiting.resolve(new Response())
+  await retry
+  assert.equal(mock.mock.callCount(), 3)
+  assert.deepEqual(JSON.parse(mock.mock.calls[2].arguments[1].body), replacement)
+  assert.deepEqual(new Outbox().restore(), [])
+})
+
 test('session files survive restart, accept concurrent answers and reject conflicting retries', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'quiz-'))
   t.after(() => rmSync(directory, { recursive: true, force: true }))
