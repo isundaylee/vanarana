@@ -10,7 +10,11 @@ function installApi(server: ViteDevServer | PreviewServer) {
 }
 
 export default defineConfig({
-  server: { allowedHosts: ['magent1.ljh.me'] },
+  server: {
+    allowedHosts: ['magent1.ljh.me'],
+    // Apply code changes on manual refresh. Chart sync uses its own WebSocket.
+    hmr: false,
+  },
   // Keep the WASM binary next to the module that resolves it via import.meta.url.
   optimizeDeps: { exclude: ['signalsmith-stretch-js'] },
   plugins: [react(), { name: 'transcriptions', configureServer: installApi, configurePreviewServer: installApi }],
