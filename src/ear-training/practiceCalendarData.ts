@@ -1,3 +1,4 @@
+import { practiceTracks } from './practicePlanData'
 import type { QuizResult } from './results/schema'
 
 export function dayKey(date: Date) {
@@ -6,30 +7,17 @@ export function dayKey(date: Date) {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-export function calendarDays(results: QuizResult[], today: Date) {
+export function practiceWeek(results: QuizResult[], today: Date) {
   // Use local calendar arithmetic so DST changes don't skip or repeat dates.
-  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12)
-  const previousDays = 52 * 7 + today.getDay()
-  cursor.setDate(cursor.getDate() - previousDays)
-  const entries = new Map<string, { count: number; correct: number; tracks: Set<string> }>()
-  for (let i = 0; i <= previousDays; i++) {
-    entries.set(dayKey(cursor), { count: 0, correct: 0, tracks: new Set() })
-    cursor.setDate(cursor.getDate() + 1)
-  }
-
-  let total = 0
-  let activeDays = 0
+  const days = Array.from({ length: 7 }, (_, index) =>
+    dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + index, 12)))
+  const tracks = practiceTracks.map(({ id, title }) => ({ id, title, counts: days.map(() => 0) }))
+  const countsByTrack = new Map(tracks.map(track => [track.id, track.counts]))
   for (const result of results) {
-    if (result.retryOf) continue
-    const entry = entries.get(dayKey(new Date(result.timestamp)))
-    if (!entry) continue
-    if (!entry.count) activeDays++
-    entry.count++
-    if (result.correct) entry.correct++
-    entry.tracks.add(result.quizId)
-    total++
+    if (result.retryOf || result.quizId === 'my-mistakes') continue
+    const counts = countsByTrack.get(result.quizId)
+    const index = days.indexOf(dayKey(new Date(result.timestamp)))
+    if (counts && index >= 0) counts[index]++
   }
-  const days = Array.from(entries, ([key, { count, correct, tracks }]) =>
-    ({ key, count, correct, tracks: tracks.size }))
-  return { days, activeDays, total }
+  return { days, tracks }
 }
