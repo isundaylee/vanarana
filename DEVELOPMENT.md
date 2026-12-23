@@ -156,6 +156,12 @@ and last answer dates. Include this index in backups so date-filtered coaching
 checks can find those answers. The `legacy` directory holds separate browser
 imports of My Mistakes tag totals. Favorites stay at the archive root.
 
+To reset the current answer, POST `{ id, undoOf, quizId, sessionId, questionIndex }`
+to `/api/quiz-results/undo`. Use a new request ID and the original answer ID as
+`undoOf`. Submit the corrected answer with a fresh answer ID at the same session
+and question index. Include `<quizId>/undone/<sessionId>.json` in backups.
+These markers prevent a delayed upload from restoring a cancelled answer.
+
 The API indexes session paths on first use per quiz. Restart the process after
 restoring files externally. Flat session files are ignored. The history endpoint
 still returns all matching sessions. To test date filtering, run
