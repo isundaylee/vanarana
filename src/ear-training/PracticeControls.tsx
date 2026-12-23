@@ -49,15 +49,14 @@ export function RoundResults<Q>({ session, restart, children }: {
   session: Progress & { missed: Q[]; queueComplete: boolean }; restart: (order?: Q[]) => void; children?: React.ReactNode
 }) {
   const { round, missed, score, queueComplete } = session
-  const { next, busy, error } = useContext(QueueContext)
+  const { active, busy } = useContext(QueueContext)
   const pending = queueComplete && busy
-  const enterStartsRound = !queueComplete || (!busy && !error && !next)
   return <>
     <h2>Round complete</h2>
     <div className="ear-score">{score} / {round.length}</div>
     {queueComplete && <QueuedNext />}
     {children}
     {missed.length > 0 && <button className="ear-primary" disabled={pending} onClick={() => restart(shuffled(missed))}>Practice missed questions ({missed.length})</button>}
-    <NewRoundButton secondary={missed.length > 0} start={restart} enter={enterStartsRound} disabled={pending} />
+    <NewRoundButton secondary={missed.length > 0} start={restart} enter={!active} disabled={pending} />
   </>
 }

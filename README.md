@@ -66,7 +66,7 @@ In practice, a correct answer plays the next question after 750 ms or after the 
 
 If you mistype during practice, press **Backspace** or choose **Reset answer** while the question is still on screen. This cancels auto-advance and clears your answer from the score and synced practice history. Answer the same question again to record the correction. Once you advance, the previous answer is final.
 
-Switch modes with **E** for Explore, **P** for Practice and **L** for Listen where available. During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question. On the results screen, **Enter** opens the next queued exercise even if you missed questions. If the queue is empty, Enter starts a new round.
+Switch modes with **E** for Explore, **P** for Practice and **L** for Listen where available. During practice and review, press **Space** to play or replay the prompt. Press **1**, **2**, **3**, **4**, and so on to choose answers in display order. Press **Enter** to check a selection, advance after feedback, or see results after the last question. On the results screen, **Enter** opens the next queued exercise even if you missed questions. When the queue is empty, Enter leaves the score screen open for the next addition. In standalone practice, Enter starts a new round.
 
 After grading, the keyboard shows the target voicing with note names and octaves. Dominant Colors highlights extensions in orange. Chord Progressions shows the arrival chord. For recorded My Mistakes prompts, the keyboard shows the piano comparison.
 
