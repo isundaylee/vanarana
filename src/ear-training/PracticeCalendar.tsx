@@ -31,7 +31,6 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
       <thead>
         <tr>
           <th scope="col">Track</th>
-          <th scope="col" className="calendar-progress">Latest progress</th>
           {dates.map((date, i) => (
             <th key={days[i]} scope="col" aria-current={i === days.length - 1 ? 'date' : undefined}>
               <time dateTime={days[i]} title={fullDate.format(date)}>
@@ -39,6 +38,7 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
               </time>
             </th>
           ))}
+          <th scope="col" className="calendar-progress">Latest progress</th>
         </tr>
       </thead>
       <tbody>
@@ -46,18 +46,6 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
           const current = progress.get(id)
           return <tr key={id}>
             <th scope="row">{title}</th>
-            <td className="calendar-progress">
-              {current ? <button type="button" className="progress-toggle" title={current.setup.title + " · " + current.setup.detail}
-                aria-expanded={expanded === id} aria-controls="progress-detail"
-                aria-label={`${title} · ${current.skill} · ${stages[current.stage]} · ${current.accuracy}% ${current.trend} · Progress details`}
-                onClick={() => setExpanded(expanded === id ? undefined : id)}>
-                <span className="progress-dots" aria-hidden="true">{stages.map((name, index) =>
-                  <i key={name} data-filled={index <= current.stage} />)}</span>
-                <span>{stages[current.stage]}</span>
-                <strong>{current.accuracy}% {current.trend}</strong>
-                <small>{current.skill}</small>
-              </button> : <small>Awaiting a full round</small>}
-            </td>
             {counts.map((count, i) => {
               const pressed = selected === days[i] && selectedTrack === id
               const label = `${title} · ${fullDate.format(dates[i])} · ${count} ${count === 1 ? 'answer' : 'answers'}`
@@ -70,6 +58,18 @@ export default function PracticeCalendar({ results, selected, selectedTrack, onS
                 </button>
               </td>
             })}
+            <td className="calendar-progress">
+              {current ? <button type="button" className="progress-toggle" title={current.setup.title + " · " + current.setup.detail}
+                aria-expanded={expanded === id} aria-controls="progress-detail"
+                aria-label={`${title} · ${current.skill} · ${stages[current.stage]} · ${current.accuracy}% ${current.trend} · Progress details`}
+                onClick={() => setExpanded(expanded === id ? undefined : id)}>
+                <span className="progress-dots" aria-hidden="true">{stages.map((name, index) =>
+                  <i key={name} data-filled={index <= current.stage} />)}</span>
+                <span>{stages[current.stage]}</span>
+                <strong>{current.accuracy}% {current.trend}</strong>
+                <small>{current.skill}</small>
+              </button> : <small>Awaiting a full round</small>}
+            </td>
           </tr>
         })}
       </tbody>

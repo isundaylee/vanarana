@@ -49,7 +49,10 @@ export default function FeatureApp() {
   useEffect(() => {
     const navigate = (event: HashChangeEvent) => {
       const next = currentRoute()
-      if (window.scrollY && (next.feature === 'queue' || next.feature === 'wait' || (next.practice && event.oldURL?.endsWith('#quizzes/practice-plan')))) window.scrollTo(0, 0)
+      if (window.scrollY && (next.feature === 'quizzes' || next.feature === 'queue' || next.feature === 'wait' ||
+          event.oldURL?.endsWith('#quizzes') || (next.practice && event.oldURL?.endsWith('#quizzes/practice-plan')))) {
+        window.scrollTo(0, 0)
+      }
       setRoute(next)
       setVisited(previous => new Set([...previous, next.feature]))
     }
@@ -84,7 +87,7 @@ function QueuePage({ route }: { route: ReturnType<typeof currentRoute> }) {
   const first = queue.items[0]
   useEffect(() => {
     if (waiting && first && !queue.busy && !queue.error && window.location.hash === '#quizzes/wait') {
-      // Back should return to the plan instead of reopening the waiting screen.
+      // Back should return to the previous page instead of reopening the waiting screen.
       window.location.replace(queueHref(first))
     }
   }, [waiting, first, queue.busy, queue.error])

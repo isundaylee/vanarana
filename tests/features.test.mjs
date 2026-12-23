@@ -926,6 +926,8 @@ test('weekly calendar filters history by track and local date, excluding retries
   try {
     await act(async () => root.render(React.createElement(FeatureApp)))
     assert.equal(find('.quiz-card'), null)
+    assert.equal(find('.play-queue').hash, '#quizzes/wait')
+    assert.equal(find('.practice-calendar thead th:last-child').textContent, 'Latest progress')
     const tracks = ['dominant-colors', 'chord-quality', 'bass-inversions', 'voice-separation', 'chord-progressions', 'chromatic-solfege']
     const dates = Array.from({ length: 7 }, (_, i) => '2026-04-' + String(i + 4).padStart(2, '0'))
     assert.equal(document.querySelectorAll('.practice-calendar tbody tr').length, 6)
@@ -959,6 +961,8 @@ test('weekly calendar filters history by track and local date, excluding retries
     assert.match(find('.history-round').textContent, /Bass & Inversions/)
     await changePage(() => find('.quiz-breadcrumb a[href="#quizzes"]').click())
     assert.ok(find('.quiz-card'))
+    assert.ok(find('.practice-calendar').compareDocumentPosition(find('.quiz-card')) & window.Node.DOCUMENT_POSITION_FOLLOWING)
+    assert.equal(find('.play-queue').hash, '#quizzes/wait')
     assert.equal(document.querySelectorAll('.calendar-day').length, 42)
   } finally {
     await act(async () => root.unmount())

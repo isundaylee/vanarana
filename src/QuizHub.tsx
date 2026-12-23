@@ -53,24 +53,17 @@ export default function QuizHub({ restart, historyOnly }: { restart: (result: Qu
   }
   if (review) return <Review {...review} close={() => setReview(undefined)} />
   return <main className="quiz-hub" aria-label="Quizzes">
-    <div className="quiz-category-list">{historyOnly ? <nav className="quiz-breadcrumb">
-      <a href="#quizzes">← All quizzes</a><a href="#quizzes/practice-plan">Practice plan</a>
-    </nav> : quizCategories.map(category => <section key={category.id} aria-labelledby={`category-${category.id}`}>
-      <header className="quiz-category-heading">
-        <h1 id={`category-${category.id}`}>{category.title}</h1>
-        {category.id === 'ear-training' &&
-          <a className="practice-plan-link" href="#quizzes/practice-plan">Practice plan <span aria-hidden="true">→</span></a>}
-      </header>
-      <div className="quiz-card-grid">{category.quizzes.map(quiz => {
-        const attempts = history.results.filter(r => r.quizId === quiz.id)
-        return <a className="quiz-card" href={quiz.href} key={quiz.id}>
-          <QuizIcon id={quiz.id} />
-          <h2>{quiz.title}</h2>
-          <p>{quiz.detail}</p>
-          {!!attempts.length && <small>{summary(attempts)}</small>}
-        </a>
-      })}</div>
-    </section>)}
+    <div className="quiz-category-list">
+    <nav className="quiz-breadcrumb hub-actions" aria-label="Practice">
+      {historyOnly ? <a href="#quizzes">← All quizzes</a> :
+        <button className="ear-text-button" onClick={() => {
+          const catalog = document.getElementById('quiz-catalog')
+          catalog?.focus({ preventScroll: true })
+          catalog?.scrollIntoView()
+        }}>Browse quizzes ↓</button>}
+      <a href="#quizzes/practice-plan">Practice plan</a>
+      <a className="play-queue" href="#quizzes/wait"><span aria-hidden="true">▶</span> Play practice queue</a>
+    </nav>
     <section className="quiz-history">
       <header><h2>Practice history</h2>
         <select aria-label="Filter quiz history" value={filter} onChange={e => selectDay('', e.target.value)}>
@@ -132,6 +125,21 @@ export default function QuizHub({ restart, historyOnly }: { restart: (result: Qu
       </>}
       {!day && !!history.imports.length && (!filter || filter === 'my-mistakes') &&
         <small>Earlier My Mistakes totals count toward skill scores in that quiz. Individual answers were unavailable.</small>}
-    </section></div>
+    </section>
+    {!historyOnly && <div id="quiz-catalog" tabIndex={-1}>{quizCategories.map(category => <section key={category.id} aria-labelledby={`category-${category.id}`}>
+      <header className="quiz-category-heading">
+        <h1 id={`category-${category.id}`}>{category.title}</h1>
+      </header>
+      <div className="quiz-card-grid">{category.quizzes.map(quiz => {
+        const attempts = history.results.filter(r => r.quizId === quiz.id)
+        return <a className="quiz-card" href={quiz.href} key={quiz.id}>
+          <QuizIcon id={quiz.id} />
+          <h2>{quiz.title}</h2>
+          <p>{quiz.detail}</p>
+          {!!attempts.length && <small>{summary(attempts)}</small>}
+        </a>
+      })}</div>
+    </section>)}</div>}
+    </div>
   </main>
 }
