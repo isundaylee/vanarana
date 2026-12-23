@@ -42,6 +42,16 @@ Append the query **after** the hash route. Examples below are paths to join to t
 - `/#quizzes/ear-training/chord-progressions?practice=I,ii,iii,IV,V,vi&approach=mixed&key=random&vary=1` uses at least two destinations. Default exercise is prediction. Use `predict=0` to identify. Approach can also be `pair` or `dominant`. Fixed keys are 0–11 from C.
 - `/#quizzes/ear-training/my-mistakes?practice=Piano&group=Root+pairs` uses Piano or Recordings with optional URL-encoded group and focus, leadIn and release. Check the local library has eligible material.
 
+## Shared practice queue
+
+When asked to prepare a practice block, use the local queue API through the helper in this skill directory. Run `python3 scripts/queue_practice.py` to read pending rounds. Append only missing rounds in the intended order. For example:
+
+```sh
+python3 scripts/queue_practice.py --add "Mixed ninths" '#quizzes/ear-training/dominant-colors?practice=7,b9,9,s9&context=tonic&quality=both&randomRoot=1&vary=1' --add "Triad inversions" '#quizzes/ear-training/bass-inversions?practice=inversion'
+```
+
+Share the [practice queue](https://vanarana.ljh.me/#quizzes/practice-plan) so rounds count toward the queue. Ordinary drill links run independently. Use one graded check per requested track for a morning block. During iterative coaching, append one round after discussion and review its result before adding more. Repeated additions create separate rounds. Check pending items before retrying an uncertain append. The queue persists across sessions. Keep unfinished rounds unless the learner requests removal.
+
 ## Coach and remember
 
 Answer the immediate question first. Recommend one concrete next block with the exact settings, a manageable number of rounds, one listening cue, and a way to decide what comes next. Follow the journal's progression flexibly. Keep the learner's movable-do strategy and build chord-relative hearing alongside it. Allow for spontaneous practice outside the plan.
