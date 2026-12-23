@@ -1,4 +1,7 @@
+import { watchRevisions } from '../watchRevisions'
 import { createContext, useCallback, useEffect, useRef, useState } from 'react'
+
+const endpoint = '/api/quiz-results/queue'
 
 type Drill = { title: string; href: string }
 type Item = Drill & { id: string }
@@ -28,15 +31,19 @@ export function usePracticeQueue(id: string) {
   const [error, setError] = useState('')
   const writing = useRef(false)
   const revision = useRef(0)
-  const sync = useCallback(async (change?: Change) => {
-    if (writing.current) return
+  const refreshPending = useRef(false)
+  const sync = useCallback(async function sync(change?: Change) {
+    if (writing.current) {
+      if (!change) refreshPending.current = true
+      return
+    }
     const request = ++revision.current
     if (change) {
       writing.current = true
       setBusy(true)
     }
     try {
-      const response = await fetch('/api/quiz-results/queue', {
+      const response = await fetch(endpoint, {
         cache: 'no-store', signal: AbortSignal.timeout(10000),
         ...(change && { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(change), keepalive: true }),
@@ -52,20 +59,20 @@ export function usePracticeQueue(id: string) {
     } catch {
       if (request === revision.current) setError(change ? 'Couldn’t update the queue. Check your connection and retry.' : 'Couldn’t load the queue.')
     } finally {
-      if (change) writing.current = false
       if (request === revision.current) setBusy(false)
+      if (change) {
+        writing.current = false
+        if (refreshPending.current) {
+          refreshPending.current = false
+          void sync()
+        }
+      }
     }
   }, [id])
 
   useEffect(() => {
     queueMicrotask(() => void sync())
-    const refresh = () => { if (!document.hidden) void sync() }
-    const timer = window.setInterval(refresh, 10000)
-    window.addEventListener('focus', refresh)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-    }
+    return watchRevisions(endpoint, () => sync(), undefined, 1000)
   }, [sync])
 
   return {

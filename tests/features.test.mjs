@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { JSDOM } from 'jsdom'
+import { JSDOM as DOM } from 'jsdom'
 import { installAudioMock } from './audio-mock.mjs'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import FeatureApp from '../src/FeatureApp.tsx'
+
+// Keep integration tests off the network. Push tests inject a socket below.
+class JSDOM extends DOM {
+  constructor(...args) {
+    super(...args)
+    this.window.WebSocket = undefined
+  }
+}
 
 function checkVoicing(pitches, index = -1) {
   const piano = [...document.querySelectorAll('.answer-piano')].at(index)
@@ -1044,6 +1052,54 @@ test('queued rounds survive leaving, consume only on completion and show later c
     assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
     await changePage(() => { window.location.hash = first })
     assert.match(find('.quiz-sync').textContent, /no longer queued/)
+  } finally {
+    await act(async () => root.unmount())
+    audio.restore()
+    window.close()
+  }
+})
+
+test('an empty plan can wait for a queue push, cancel, and open exactly the first new round', { timeout: 5000 }, async () => {
+  const plan = '#quizzes/practice-plan'
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://test.example/' + plan, pretendToBeVisual: true })
+  for (const name of ['window', 'document', 'navigator', 'HTMLElement']) Object.defineProperty(globalThis, name, { configurable: true, value: window[name] })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  const sockets = []
+  window.WebSocket = class {
+    constructor(url) { this.url = String(url); sockets.push(this) }
+    close() { this.closed = true }
+  }
+  const drill = { id: 'a'.repeat(32), href: '#quizzes/ear-training/bass-inversions?practice=inversion', title: 'Triad inversions' }
+  let items = []
+  const audio = installAudioMock(window, { fetch: async url =>
+    Response.json(url.endsWith('/queue') ? { items } : { results: [], imports: [] }) })
+  const root = createRoot(document.getElementById('root'))
+  const find = selector => document.querySelector(selector)
+  const click = selector => act(async () => find(selector).click())
+  try {
+    await act(async () => root.render(React.createElement(FeatureApp)))
+    const socket = sockets[0]
+    assert.equal(socket.url, 'wss://test.example/api/quiz-results/queue/events')
+    await click('.queue-wait')
+    assert.ok(find('.queue-waiting[role=status]'))
+    await click('.queue-cancel')
+    items = [drill]
+    await act(async () => socket.onmessage({ data: 'changed' }))
+    assert.equal(window.location.hash, plan)
+    assert.ok(find('.queue-start'))
+    items = []
+    await act(async () => socket.onopen())
+    await click('.queue-wait')
+    items = [drill, { ...drill, id: 'b'.repeat(32) }]
+    const navigated = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }))
+    await act(async () => socket.onmessage({ data: 'changed' }))
+    await act(async () => navigated)
+    assert.equal(window.location.hash, '#quizzes/queue/' + drill.id)
+    assert.ok(socket.closed)
+    assert.equal(find('.ear-meta span').textContent, 'Question 1 / 8')
+    assert.equal(find('.queue-wait'), null)
+    assert.equal(audio.sources.length, 0)
+    assert.ok(audio.fetches.every(f => !f.init.method))
   } finally {
     await act(async () => root.unmount())
     audio.restore()

@@ -1,8 +1,8 @@
-import { useContext, useMemo } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { Results } from './results/useResults'
 import { orderedTracks } from './planOrder'
 import PracticeQueue from './PracticeQueue'
-import { QueueContext } from './practiceQueueClient'
+import { QueueContext, queueHref } from './practiceQueueClient'
 import './practice-plan.css'
 
 type Drill = ReturnType<typeof orderedTracks>[number]['drills'][number]
@@ -31,6 +31,13 @@ function DrillLink({ drill }: { drill: Drill }) {
 export default function PracticePlan() {
   const { history } = useContext(Results)
   const { items, remove, busy, error } = useContext(QueueContext)
+  const [waiting, setWaiting] = useState(false)
+  const first = items[0]
+  useEffect(() => {
+    if (waiting && first && !busy && !error && window.location.hash.split('?')[0] === '#quizzes/practice-plan') {
+      window.location.hash = queueHref(first)
+    }
+  }, [waiting, first, busy, error])
   const practiceTracks = useMemo(() => orderedTracks(history.results), [history.results])
   const exerciseCount = practiceTracks.reduce((total, track) => total + track.drills.length, 0)
   return <main className="ear-training practice-plan">
@@ -43,7 +50,7 @@ export default function PracticePlan() {
         <p>{exerciseCount} exercises across {practiceTracks.length} tracks</p>
       </div>
     </header>
-    <PracticeQueue items={items} remove={remove} busy={busy} />
+    <PracticeQueue items={items} remove={remove} busy={busy} waiting={waiting} onWaitChange={setWaiting} />
     {error && <p className="queue-error" role="alert">{error}</p>}
     <div className="plan-tracks">
       {practiceTracks.map(track => (
