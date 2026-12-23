@@ -4,6 +4,7 @@ import { labels } from '../chordQuality'
 import { KEYS } from '../../transcription/model'
 import { cadences, contexts, isSecondary, lessons, resolutions, usesHome, type Settings } from '../dominantVoicings'
 import { approaches } from '../progressions'
+import type { readPractice } from '../practiceLinks'
 import type { QuizResult } from './schema'
 
 export type SavedSettings<Id extends QuizResult['quizId']> = Extract<QuizResult, { quizId: Id }>['data']['settings']
@@ -16,9 +17,13 @@ export function lessonFor({ plain, pool, context }: Settings) {
   return preset ? lessons.indexOf(preset) : -1
 }
 
-export function describeSetup(result: QuizResult) {
+function settingsOf<T>(source: { settings: T } | { data: { settings: T } }) {
+  return 'settings' in source ? source.settings : source.data.settings
+}
+
+export function describeSetup(result: QuizResult | NonNullable<ReturnType<typeof readPractice>>) {
   if (result.quizId === 'my-mistakes') {
-    const { mode, group, focus, padding } = result.data.settings
+    const { mode, group, focus, padding } = settingsOf(result)
     const timing = mode === 'Recordings' ? [padding.leadIn, padding.release] : []
     return {
       key: JSON.stringify([result.quizId, mode, group, focus, ...timing]),
@@ -27,7 +32,7 @@ export function describeSetup(result: QuizResult) {
     }
   }
   if (result.quizId === 'voice-separation') {
-    const { stage, randomKey, balance, instrument } = result.data.settings
+    const { stage, randomKey, balance, instrument } = settingsOf(result)
     return {
       key: JSON.stringify([result.quizId, stage, randomKey, balance, instrument]),
       title: titles[stage],
@@ -36,7 +41,7 @@ export function describeSetup(result: QuizResult) {
     }
   }
   if (result.quizId === 'chord-quality') {
-    const { pool, instrument, randomRoot, inversions, vary } = result.data.settings
+    const { pool, instrument, randomRoot, inversions, vary } = settingsOf(result)
     return {
       key: JSON.stringify([result.quizId, instrument, [...pool].sort(), randomRoot, inversions, vary]),
       title: pool.map(q => labels[q]).join(' · '),
@@ -44,16 +49,16 @@ export function describeSetup(result: QuizResult) {
     }
   }
   if (result.quizId === 'bass-inversions') {
-    const { task, instrument, randomKey, sevenths, vary, stage, boost } = result.data.settings
+    const { task, instrument, randomKey, sevenths, vary, stage, boost } = settingsOf(result)
     const extra = stage || boost ? [stage ?? '', boost ?? 0] : []
     return {
       key: JSON.stringify([result.quizId, instrument, task, randomKey, sevenths, vary, ...extra]),
-      title: stage ? bass.lessons[bass.lessonIndex(result.data.settings)].name : (task === 'degree' ? 'Bass degree' : 'Inversion') + (sevenths ? ' · Sevenths' : ' · Triads'),
+      title: stage ? bass.lessons[bass.lessonIndex(settingsOf(result))].name : (task === 'degree' ? 'Bass degree' : 'Inversion') + (sevenths ? ' · Sevenths' : ' · Triads'),
       detail: [instrument, randomKey ? 'Random keys' : 'C major', vary && 'Varied voicings', boost && '+' + boost + ' dB bass'].filter(Boolean).join(' · '),
     }
   }
   if (result.quizId === 'chord-progressions') {
-    const { instrument, pool, approach, predict, vary, key } = result.data.settings
+    const { instrument, pool, approach, predict, vary, key } = settingsOf(result)
     if (new Set(pool).size < 2) return
     return {
       key: JSON.stringify([result.quizId, instrument, [...pool].sort(), approach, predict, vary, key]),
@@ -62,7 +67,7 @@ export function describeSetup(result: QuizResult) {
         vary && 'Varied voicings'].filter(Boolean).join(' · '),
     }
   }
-  const settings = result.data.settings
+  const settings = settingsOf(result)
   const { instrument, pool, plain, combine, randomRoot, vary, arpeggio, context, quality } = settings
   const options = cadences(settings)
   if (!options.length || (pool.length === 1 && !plain)) return
