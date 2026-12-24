@@ -29,7 +29,7 @@ export function cueOffset(answer: Answer) {
 }
 
 export function fluencySeconds(row: QuizResult) {
-  if (Array.isArray(row.data.expected) && row.quizId !== 'dominant-colors') return 3 + row.data.expected.length
+  if (row.quizId === 'dictation') return 3 + row.data.expected.length
   if (row.quizId === 'chord-progressions') return row.data.settings.predict ? 5 : 4
   if (row.quizId === 'dominant-colors') return row.data.settings.combine ? 5 : 4
   if (row.quizId === 'voice-separation' && ['change', 'embedded'].includes(row.data.settings.stage)) return 4

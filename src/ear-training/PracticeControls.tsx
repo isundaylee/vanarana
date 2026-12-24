@@ -47,7 +47,7 @@ export function JudgmentControls({ recorder, index, answered, loading, manualCon
     <span role="status">First answer · {pending.label}. Replay or {manualConfirm ? 'submit your final answer.' : 'choose again to finish.'}</span>
     {!manualConfirm && <>
       <button className="ear-primary" aria-keyshortcuts="Enter" disabled={loading} onClick={() => pending.confirm(index)}>Confirm first answer</button>
-      <ResetAnswerButton reset={reset} />
+      {pending.canReset && <ResetAnswerButton reset={reset} />}
     </>}
   </div>
 }

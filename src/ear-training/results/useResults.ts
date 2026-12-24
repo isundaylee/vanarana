@@ -99,9 +99,10 @@ export function useRecorder() {
   })
   const [attempts, setAttempts] = useState<QuizResult[]>([])
   const [pending, setPending] = useState<Pending>()
-  const [heard, setHeard] = useState(false)
+  const [plays, setPlays] = useState(0)
+  const heard = plays > 0
   const state = useRef<{ sessionId: string; first: number; plays: number; offset?: number }>({ sessionId: '', first: 0, plays: 0 })
-  const last = useRef<{ result: QuizResult; plays: number; first: number } | null>(null)
+  const last = useRef<{ result: QuizResult; pending?: Pending; plays: number; first: number } | null>(null)
 
   function toggleFirst(enabled: boolean) {
     setMeasureFirst(enabled)
@@ -113,7 +114,7 @@ export function useRecorder() {
       state.current.first = performance.now()
       state.current.offset = offset
     }
-    setHeard(true)
+    setPlays(state.current.plays)
   }
 
   function record(questionIndex: number, answer: Answer, commit: () => void) {
@@ -137,14 +138,14 @@ export function useRecorder() {
     }
     save(result)
     if (pending) setAttempts(rows => [...rows, result])
-    last.current = { result, plays: current.plays, first: current.first }
+    last.current = { result, pending, plays: current.plays, first: current.first }
     setPending(undefined)
     commit()
   }
 
   function next() {
     setPending(undefined)
-    setHeard(false)
+    setPlays(0)
     state.current.plays = 0
     last.current = null
   }
@@ -153,13 +154,19 @@ export function useRecorder() {
     played, record, heard, attempts, measureFirst, toggleFirst, next,
     replayLocked: measureFirst && heard && !pending,
     pending: pending && {
+      canReset: plays === 1,
       label: labels(pending.answer)[1],
       confirm: (index: number) => record(index, pending.answer, pending.commit),
     },
     undo() {
-      setPending(undefined)
-      if (!last.current) return
-      const { result, first, plays } = last.current
+      // A replay makes it impossible to collect a new first hearing.
+      if (!last.current) {
+        if (state.current.plays === 1) setPending(undefined)
+        return
+      }
+      const { result, first, plays, pending } = last.current
+      setPending(pending)
+      setPlays(plays)
       const { id, sessionId, questionIndex, quizId } = result
       last.current = null
       state.current = { sessionId, first, plays, offset: result.cueOffsetMs }
