@@ -29,7 +29,7 @@ def setup(row):
                            settings["instrument"], "varied voicings" if settings["vary"] else "fixed spacing"])
     if row["quizId"] == "dictation":
         detail = [settings["task"], str(settings["length"]) + " steps"]
-        if settings["task"] != "rhythm":
+        if settings["task"] not in ("rhythm", "attacks"):
             detail.extend([settings["instrument"], "random keys" if settings["randomKey"] else "C major"])
             if settings["vary"]:
                 detail.append("varied spacing")
@@ -71,7 +71,21 @@ def stats(rows):
     hits = sum(r["correct"] for r in rows)
     seconds = median(r["responseTimeMs"] for r in rows) / 1000
     replays = sum(r["replayCount"] for r in rows)
-    return f"{hits}/{len(rows)} ({hits/len(rows):.1%}), median {seconds:.2f}s, {replays} replays"
+    summary = f"{hits}/{len(rows)} ({hits/len(rows):.1%}), median {seconds:.2f}s, {replays} replays"
+    measured = [r for r in rows if r.get("firstJudgment")]
+    if measured:
+        first = sum(r["firstJudgment"]["correct"] for r in measured)
+        final = sum(r["correct"] for r in measured)
+        summary += f", first {first}/{len(measured)} → final {final}/{len(measured)}"
+    timed = [r for r in rows if "cueOffsetMs" in r]
+    if timed:
+        offsets = [r.get("firstJudgment", r)["responseTimeMs"] - r["cueOffsetMs"] for r in timed]
+        valid = [ms for ms in offsets if ms >= 0]
+        if valid:
+            summary += f", after cue {median(valid)/1000:.2f}s"
+        if len(valid) < len(timed):
+            summary += f", {len(timed)-len(valid)} early"
+    return summary
 
 
 def report(rows):

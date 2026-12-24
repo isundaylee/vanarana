@@ -1,4 +1,4 @@
-import { taskNames } from '../dictationSchema'
+import { isRhythm, taskNames } from '../dictationSchema'
 import { titles } from '../voices'
 import * as bass from '../bass'
 import * as chromatic from '../chromatic'
@@ -51,9 +51,9 @@ export function describeSetup(result: QuizResult | NonNullable<ReturnType<typeof
   if (result.quizId === 'dictation') {
     const { task, length, instrument, randomKey, vary } = settingsOf(result)
     return {
-      key: JSON.stringify([result.quizId, task, length, instrument, randomKey, vary]),
-      title: taskNames[task] + ' · ' + length + (task === 'rhythm' ? ' beats' : ' steps'),
-      detail: task === 'rhythm' ? 'Subdivisions and rests' :
+      key: JSON.stringify([result.quizId, task, length, isRhythm(task) ? null : instrument, randomKey, vary]),
+      title: taskNames[task] + ' · ' + length + (isRhythm(task) ? ' beats' : ' steps'),
+      detail: isRhythm(task) ? 'Metronome · 60 BPM' :
         [instrument, randomKey ? 'Random keys' : 'C major', vary && 'Varied voicings'].filter(Boolean).join(' · '),
     }
   }

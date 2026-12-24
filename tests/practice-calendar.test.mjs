@@ -1,3 +1,4 @@
+import { isHarmony, isRhythm } from '../src/ear-training/dictationSchema.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { practiceWeek, dayKey } from '../src/ear-training/practiceCalendarData.ts'
@@ -73,7 +74,7 @@ test('progress needs repeat accuracy, fluency and a delayed check for retention'
   assert.equal(stages[progress(first, round(12, 8, { replayCount: 2 })).stage], 'Reliable')
   assert.equal(stages[progress(first, round(12, 8, { responseTimeMs: 8000 })).stage], 'Reliable')
   assert.equal(stages[progress(first, round(2, 7)).stage], 'Fluent')
-  const result = progress(first, round(12, 7))
+  const result = progress(first, round(25, 7))
   assert.equal(result.trend, '')
   assert.equal(result.rounds[0].median, 2.4)
   assert.equal(stages[result.stage], 'Retained')
@@ -132,8 +133,8 @@ test('milestones change keys or roots, vary available voicings and use no volume
       const { settings } = readPractice(id, href.split('?')[1])
       if (id === 'chord-progressions') assert.equal(settings.key, 'random', href)
       else if (id === 'dominant-colors' || id === 'chord-quality') assert.equal(settings.randomRoot, true, href)
-      else if (id !== 'dictation' || settings.task !== 'rhythm') assert.equal(settings.randomKey, true, href)
-      const pitchedChords = id === 'dictation' ? ['bass', 'top', 'outer'].includes(settings.task) :
+      else if (id !== 'dictation' || !isRhythm(settings.task)) assert.equal(settings.randomKey, true, href)
+      const pitchedChords = id === 'dictation' ? isHarmony(settings.task) :
         id !== 'chromatic-solfege' && id !== 'voice-separation'
       if (pitchedChords) assert.equal(settings.vary, true, href)
       assert.equal(settings.boost ?? 0, 0, href)
@@ -172,18 +173,20 @@ test('eight-round window compares two groups of four and drops older scores', ()
 
 test('response time pools individual answers and retention picks the latest cold check', () => {
   const first = round(0, 8, { responseTimeMs: 1000 })
-  const later = round(10, 8, { responseTimeMs: 3000 })
-  const latest = round(20, 7, { responseTimeMs: 5000 })
+  const later = round(24, 8, { responseTimeMs: 3000 })
+  const latest = round(48, 7, { responseTimeMs: 5000 })
   for (const group of [first, later]) group[7].responseTimeMs = 6000
   for (let i = 0; i < 3; i++) latest[i].responseTimeMs = 1000
-  const score = progress(first, later, latest, round(21, 8, { responseTimeMs: 3000 }))
+  const score = progress(first, later, latest, round(49, 8, { responseTimeMs: 3000 }))
   assert.equal(score.median, 3)
   assert.equal(progress(first, later).median, 3)
   assert.equal(score.delayed.correct, 7)
-  assert.equal(score.delayed.rows[0].sessionId, '20')
-  const warmup = round(19, 8, { data: { settings: { pool: ['b2', 'b3'], randomKey: false, instrument: 'Piano' } } })
+  assert.equal(score.delayed.rows[0].sessionId, '48')
+  const warmup = round(47, 8, { data: { settings: { pool: ['b2', 'b3'], randomKey: false, instrument: 'Piano' } } })
   assert.equal(progress(first, warmup, latest).delayed, undefined)
   assert.equal(progress(first, later, warmup, latest).delayed.correct, 8)
-  assert.equal(progress(first, round(8, 8)).delayed, undefined)
-  assert.equal(progress(first, round(8 + 7 / 3600, 8)).delayed.correct, 8)
+  const midnight = new Date(2025, 0, 2).getTime() / 3600000
+  assert.equal(progress(round(midnight, 8), round(midnight + 12, 8)).delayed, undefined)
+  assert.equal(progress(round(midnight - 8, 8), round(midnight, 8)).delayed, undefined)
+  assert.equal(progress(round(midnight - 8, 8), round(midnight + 7 / 3600, 8)).delayed.correct, 8)
 })

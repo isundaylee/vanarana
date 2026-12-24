@@ -1,6 +1,6 @@
 import { lessons as chromaticLessons, labels } from './chromatic.ts'
 import { quizCategories } from './quizRegistry.ts'
-import type { QuizResult } from './results/schema'
+import type { QuizResult } from './results/schema.ts'
 
 export type TrackId = Exclude<QuizResult['quizId'], 'my-mistakes'>
 type Drill = [name: string, detail: string, practice: string, milestone?: string]
@@ -124,6 +124,7 @@ export const practiceTracks = [
     ['All twelve in changing keys', 'Mixed spellings · random keys', '1,b2,2,b3,3,4,s4,5,b6,6,b7,7&randomKey=1', 'all-twelve'],
   ]),
   track('dictation', 'Follow one line at a time. Enter what you heard, then compare each position.', [
+    ['Bass motion', 'Up, down or same · random keys and varied spacing', 'motion&randomKey=1&vary=1', 'bass-motion'],
     ['Bass line', 'Two chords in C', 'bass&length=2'],
     ['Bass line', 'Four chords · random keys and varied spacing', 'bass&randomKey=1&vary=1', 'bass-line'],
     ['Top line', 'Four chords · random keys and varied spacing', 'top&randomKey=1&vary=1', 'top-line'],
@@ -132,6 +133,8 @@ export const practiceTracks = [
     ['Melodic contour', 'Up, down or same · random keys', 'contour&randomKey=1', 'contour'],
     ['Melody degrees', 'Two notes in C', 'melody&length=2'],
     ['Melody degrees', 'Four notes · random keys', 'melody&randomKey=1', 'melody'],
+    ['Onbeat and offbeat attacks', 'Two beats', 'attacks&length=2'],
+    ['Onbeat and offbeat attacks', 'Four beats · mark attacks and rests', 'attacks', 'attacks'],
     ['Beat subdivisions', 'Two beats', 'rhythm&length=2'],
     ['Beat subdivisions', 'Four beats with rests', 'rhythm', 'rhythm'],
   ]),

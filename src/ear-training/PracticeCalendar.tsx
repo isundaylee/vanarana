@@ -171,7 +171,7 @@ export default function PracticeCalendar({ results, milestones, selected, select
             <li>Developing · At least 75% accuracy.</li>
             <li>Reliable · At least two rounds averaging 7/8 or higher.</li>
             <li>Fluent · Also averaging at least 6/8 correct on first hearing, within the exercise’s median time target and at most 0.5 replays per answer.</li>
-            <li>Retained · Also fluent on the latest qualifying check. After a previous benchmark, the first round after 8 hours away from this track must match the target.</li>
+            <li>Retained · Also fluent on the latest qualifying check. After a previous benchmark, the first round on a later day after at least 8 hours away from this track must match the target.</li>
           </ol>
           <p>Timing starts at the target sound. We use your first judgment when recorded, otherwise the final answer. Early answers count toward accuracy only. Without a recorded first judgment, only correct answers without replay count toward first-hearing accuracy. Time targets are practice guidelines.</p>
         </details>

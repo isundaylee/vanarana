@@ -1,3 +1,4 @@
+import { dayKey } from './practiceCalendarData'
 import { fluencySeconds, judgmentTime } from './results/timing'
 import { setupKey } from './planOrder'
 import { curriculum, initialMilestones, milestonesFor } from './milestones'
@@ -50,7 +51,8 @@ function afterBreak(results: QuizResult[]) {
   for (const row of [...results].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))) {
     const time = Date.parse(row.timestamp)
     const previous = last.get(row.quizId)
-    if (previous !== undefined && time - previous >= breakMs) rested.add(row)
+    if (previous !== undefined && time - previous >= breakMs &&
+      dayKey(new Date(time)) !== dayKey(new Date(previous))) rested.add(row)
     last.set(row.quizId, time)
   }
   return rested
