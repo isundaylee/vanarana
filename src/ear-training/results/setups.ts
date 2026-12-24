@@ -1,3 +1,4 @@
+import { taskNames } from '../dictationSchema'
 import { titles } from '../voices'
 import * as bass from '../bass'
 import * as chromatic from '../chromatic'
@@ -39,6 +40,15 @@ export function describeSetup(result: QuizResult | NonNullable<ReturnType<typeof
       title: titles[stage],
       detail: [instrument, randomKey ? 'Random keys' : 'C major',
         balance ? (balance > 0 ? '+' : '') + balance + ' dB target' : 'Equal levels'].join(' · '),
+    }
+  }
+  if (result.quizId === 'dictation') {
+    const { task, length, instrument, randomKey, vary } = settingsOf(result)
+    return {
+      key: JSON.stringify([result.quizId, task, length, instrument, randomKey, vary]),
+      title: taskNames[task] + ' · ' + length + (task === 'rhythm' ? ' beats' : ' steps'),
+      detail: task === 'rhythm' ? 'Subdivisions and rests' :
+        [instrument, randomKey ? 'Random keys' : 'C major', vary && 'Varied voicings'].filter(Boolean).join(' · '),
     }
   }
   if (result.quizId === 'chromatic-solfege') {

@@ -1,3 +1,4 @@
+import { dictationSettings } from './dictationSchema.ts'
 import { cadences, destinations } from './dominantVoicings.ts'
 import { defaultContext } from './mistakes.ts'
 import { chromaticSettings, voiceSettings, bassSettings, qualitySettings, colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema.ts'
@@ -12,6 +13,13 @@ export function practiceQuery(result: QuizResult) {
     if (focus) params.set('focus', focus)
     params.set('leadIn', String(padding.leadIn))
     params.set('release', String(padding.release))
+  } else if (result.quizId === 'dictation') {
+    const { task, length, instrument, randomKey, vary } = result.data.settings
+    params.set('practice', task)
+    params.set('length', String(length))
+    params.set('instrument', instrument)
+    if (randomKey) params.set('randomKey', '1')
+    if (vary) params.set('vary', '1')
   } else if (result.quizId === 'chromatic-solfege') {
     const { pool, randomKey, instrument } = result.data.settings
     params.set('practice', pool.join(','))
@@ -80,6 +88,14 @@ export function readPractice(quizId: string, query: string) {
   if (new Set(choices).size !== choices.length) return
   const flag = (value = '0') => value === '1' ? true : value === '0' ? false : value
   const { instrument = 'Piano', vary, ...rest } = options
+  if (quizId === 'dictation') {
+    const { length = '4', randomKey, mode, ...other } = rest
+    if (!/^[234]$/.test(length) || (mode !== undefined && mode !== 'explore') || 'task' in other) return
+    const parsed = dictationSettings.strict().safeParse({ ...other, instrument, task: practice,
+      length: Number(length), randomKey: flag(randomKey), vary: flag(vary) })
+    if (parsed.success) return { quizId, settings: parsed.data, ...(mode === 'explore' && { explore: true }) } as const
+    return
+  }
   if (quizId === 'chromatic-solfege') {
     const { randomKey, mode, ...other } = rest
     if (vary !== undefined || (mode !== undefined && mode !== 'explore')) return

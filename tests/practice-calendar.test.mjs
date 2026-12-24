@@ -4,13 +4,13 @@ import { practiceWeek, dayKey } from '../src/ear-training/practiceCalendarData.t
 import { practiceTracks } from '../src/ear-training/practicePlanData.ts'
 import { trackProgress, stages } from '../src/ear-training/trackProgress.ts'
 
-test('the past week ends today and includes all six tracks in practice plan order', () => {
+test('the past week ends today and includes all seven tracks in practice plan order', () => {
   const today = new Date(2024, 2, 2, 22)
   const { days, tracks } = practiceWeek([], today)
   assert.deepEqual(days, [
     '2024-02-25', '2024-02-26', '2024-02-27', '2024-02-28', '2024-02-29', '2024-03-01', '2024-03-02',
   ])
-  assert.equal(tracks.length, 6)
+  assert.equal(tracks.length, 7)
   assert.deepEqual(tracks, practiceTracks.map(({ id, title }) => ({ id, title, counts: Array(7).fill(0) })))
   assert.equal(dayKey(today), '2024-03-02')
 })
@@ -132,8 +132,10 @@ test('milestones change keys or roots, vary available voicings and use no volume
       const { settings } = readPractice(id, href.split('?')[1])
       if (id === 'chord-progressions') assert.equal(settings.key, 'random', href)
       else if (id === 'dominant-colors' || id === 'chord-quality') assert.equal(settings.randomRoot, true, href)
-      else assert.equal(settings.randomKey, true, href)
-      if (id !== 'chromatic-solfege' && id !== 'voice-separation') assert.equal(settings.vary, true, href)
+      else if (id !== 'dictation' || settings.task !== 'rhythm') assert.equal(settings.randomKey, true, href)
+      const pitchedChords = id === 'dictation' ? ['bass', 'top', 'outer'].includes(settings.task) :
+        id !== 'chromatic-solfege' && id !== 'voice-separation'
+      if (pitchedChords) assert.equal(settings.vary, true, href)
       assert.equal(settings.boost ?? 0, 0, href)
       assert.equal(settings.balance ?? 0, 0, href)
     }

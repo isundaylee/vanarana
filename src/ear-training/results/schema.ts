@@ -1,3 +1,4 @@
+import { dictationData } from '../dictationSchema.ts'
 import { z } from 'zod'
 import { validQuality, type Quality } from '../../transcription/qualities.ts'
 import { choices, stages } from '../voices.ts'
@@ -102,6 +103,7 @@ export const resultSchema = z.discriminatedUnion('quizId', [
     question: z.object({ root: key, cadence: z.union([resolution, z.literal('i'), z.literal('isolated')]), voicing: count.max(3), phrase }),
     expected: colors, response: colors, errors: z.object({ missed: colors, added: colors }),
   }) }),
+  z.object({ ...common, quizId: z.literal('dictation'), data: dictationData }),
   z.object({ ...common, quizId: z.literal('voice-separation'), data: voiceData }),
   z.object({ ...common, quizId: z.literal('chromatic-solfege'), data: chromaticData }),
   z.object({ ...common, quizId: z.literal('chord-quality'), data: substitution(qualityName).extend({
@@ -132,7 +134,7 @@ export const resultSchema = z.discriminatedUnion('quizId', [
       clip: z.object({ start: seconds, target: seconds, end: seconds, stop: seconds }).optional(),
     }),
   }) }),
-]).refine(r => r.correct === (r.score === 1))
+]).refine(r => r.correct === (r.score === 1) && (r.quizId !== 'dictation' || r.correct === !r.data.errors.length))
 
 export type QuizResult = z.infer<typeof resultSchema>
 export const undoSchema = z.object({

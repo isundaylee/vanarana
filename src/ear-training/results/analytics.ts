@@ -7,6 +7,12 @@ import { bass } from '../mistakes'
 import type { Answer, QuizResult } from './schema'
 
 export function labels(r: Answer) {
+  if (r.quizId === 'dictation') {
+    const { expected, response, settings } = r.data
+    return [expected, response].map(line => settings.task === 'outer'
+      ? line.slice(0, settings.length).join(' ') + ' / ' + line.slice(settings.length).join(' ')
+      : line.map(x => x === '0' ? '–' : x).join(' '))
+  }
   if (r.quizId === 'chromatic-solfege') return [degreeNames[r.data.expected], degreeNames[r.data.response]]
   if (r.quizId === 'voice-separation') return [r.data.expected, r.data.response].map(c => voiceLabel(r.data.settings, c))
   if (r.quizId === 'chord-quality') return [qualityNames[r.data.expected], qualityNames[r.data.response]]

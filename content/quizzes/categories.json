@@ -44,6 +44,12 @@
         "title": "Chromatic Solfège",
         "href": "#quizzes/ear-training/chromatic-solfege",
         "detail": "Sing the chromatic scale and identify each pitch relative to Do."
+      },
+      {
+        "id": "dictation",
+        "title": "Dictation",
+        "href": "#quizzes/ear-training/dictation",
+        "detail": "Recover a bass line, outer voices, melodic contour or rhythm by ear."
       }
     ]
   }

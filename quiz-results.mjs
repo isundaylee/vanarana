@@ -8,7 +8,7 @@ import { changeMilestone, curriculum, initialMilestones, milestoneChange, milest
 import { queueChange, queueSchema, updateQueue } from './practice-queue.mjs'
 import { legacySchema, resultSchema, undoSchema } from './src/ear-training/results/schema.ts'
 
-const quizzes = ['dominant-colors', 'chord-progressions', 'my-mistakes', 'chord-quality', 'bass-inversions', 'voice-separation', 'chromatic-solfege']
+const quizzes = ['dominant-colors', 'chord-progressions', 'my-mistakes', 'chord-quality', 'bass-inversions', 'voice-separation', 'chromatic-solfege', 'dictation']
 function read(file) {
   return JSON.parse(readFileSync(file, 'utf8'))
 }

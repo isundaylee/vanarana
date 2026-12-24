@@ -58,7 +58,7 @@ test('feature navigation and quiz DOM interactions preserve the chords feature',
     assert.deepEqual([...document.querySelectorAll('.quiz-card')].map(a => a.hash),
       ['#quizzes/ear-training/my-mistakes', '#quizzes/ear-training/dominant-colors', '#quizzes/ear-training/chord-progressions',
         '#quizzes/ear-training/chord-quality', '#quizzes/ear-training/bass-inversions', '#quizzes/ear-training/voice-separation',
-        '#quizzes/ear-training/chromatic-solfege'])
+        '#quizzes/ear-training/chromatic-solfege', '#quizzes/ear-training/dictation'])
     assert.equal(document.querySelector('.feature-nav a[aria-current]').textContent, 'Quizzes')
     await navigate('#quizzes/ear-training/picardy-thirds')
     assert.ok(document.querySelector('.quiz-hub'))
@@ -687,7 +687,7 @@ test('practice plan groups valid links and returns from each track without start
     const page = find('main.practice-plan')
     assert.ok(page)
     const ids = practiceTracks.map(t => t.id).sort()
-    assert.deepEqual(ids, ['bass-inversions', 'chord-progressions', 'chord-quality', 'chromatic-solfege', 'dominant-colors', 'voice-separation'])
+    assert.deepEqual(ids, ['bass-inversions', 'chord-progressions', 'chord-quality', 'chromatic-solfege', 'dictation', 'dominant-colors', 'voice-separation'])
     assert.equal(page.querySelectorAll('.plan-track').length, ids.length)
     assert.equal(page.querySelectorAll('details').length, 0)
     assert.equal(page.querySelectorAll('.plan-drill').length, practiceTracks.flatMap(t => t.drills).length)
@@ -863,9 +863,9 @@ test('weekly calendar filters history by track and local date, excluding retries
     assert.equal(find('.quiz-card'), null)
     assert.equal(find('.play-queue').hash, '#quizzes/wait')
     assert.equal(find('.practice-calendar thead th:last-child').textContent, 'Target progress')
-    const tracks = ['dominant-colors', 'chord-quality', 'bass-inversions', 'voice-separation', 'chord-progressions', 'chromatic-solfege']
+    const tracks = ['dominant-colors', 'chord-quality', 'bass-inversions', 'voice-separation', 'chord-progressions', 'chromatic-solfege', 'dictation']
     const dates = Array.from({ length: 7 }, (_, i) => '2026-04-' + String(i + 4).padStart(2, '0'))
-    assert.equal(document.querySelectorAll('.practice-calendar tbody tr').length, 6)
+    assert.equal(document.querySelectorAll('.practice-calendar tbody tr').length, 7)
     for (const track of tracks) {
       const cells = document.querySelectorAll(`.calendar-day[data-track="${track}"]`)
       assert.deepEqual([...cells].map(button => button.dataset.day), dates)
@@ -892,14 +892,14 @@ test('weekly calendar filters history by track and local date, excluding retries
     })
     assert.equal(find('.calendar-day[aria-pressed=true]'), null)
     assert.equal(cell(7).disabled, false)
-    assert.equal(document.querySelectorAll('.calendar-day').length, 42)
+    assert.equal(document.querySelectorAll('.calendar-day').length, 49)
     assert.equal(rounds(), 1)
     assert.match(find('.history-round').textContent, /Bass & Inversions/)
     await changePage(() => find('.quiz-breadcrumb a[href="#quizzes"]').click())
     assert.ok(find('.quiz-card'))
     assert.ok(find('.practice-calendar').compareDocumentPosition(find('.quiz-card')) & window.Node.DOCUMENT_POSITION_FOLLOWING)
     assert.equal(find('.play-queue').hash, '#quizzes/wait')
-    assert.equal(document.querySelectorAll('.calendar-day').length, 42)
+    assert.equal(document.querySelectorAll('.calendar-day').length, 49)
   } finally {
     await act(async () => root.unmount())
     audio.restore()

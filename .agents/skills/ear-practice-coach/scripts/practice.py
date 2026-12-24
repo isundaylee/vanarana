@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 
 
-QUIZZES = ("dominant-colors", "chord-quality", "bass-inversions", "voice-separation", "chord-progressions", "chromatic-solfege")
+QUIZZES = ("dominant-colors", "chord-quality", "bass-inversions", "voice-separation", "chord-progressions", "chromatic-solfege", "dictation")
 
 
 def instant(value):
@@ -27,6 +27,13 @@ def setup(row):
                            "/".join(sorted(settings["pool"])),
                            "random keys" if settings["key"] == "random" else keys[settings["key"]] + " major",
                            settings["instrument"], "varied voicings" if settings["vary"] else "fixed spacing"])
+    if row["quizId"] == "dictation":
+        detail = [settings["task"], str(settings["length"]) + " steps"]
+        if settings["task"] != "rhythm":
+            detail.extend([settings["instrument"], "random keys" if settings["randomKey"] else "C major"])
+            if settings["vary"]:
+                detail.append("varied spacing")
+        return " · ".join(detail)
     if row["quizId"] == "chromatic-solfege":
         return " · ".join(["/".join(settings["pool"]), "random keys" if settings["randomKey"] else "C major",
                            settings["instrument"]])
@@ -89,6 +96,10 @@ def report(rows):
                     contexts["minor" if cadence in ("i", "ii", "iii", "vi") else "major"].append(row)
                 expected = "+".join(sorted(expected)) or "7"
                 response = "+".join(sorted(response)) or "7"
+            elif row["quizId"] == "dictation":
+                for error in data["errors"]:
+                    errors["Step " + str(error["position"]) + " " + error["expected"], error["response"]] += 1
+                continue
             elif row["quizId"] == "chord-progressions":
                 if data["settings"]["approach"] == "mixed":
                     contexts["ii–V" if question["pair"] else "V only"].append(row)

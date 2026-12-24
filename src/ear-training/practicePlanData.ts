@@ -118,4 +118,16 @@ export const practiceTracks = [
     ['Five chromatic tones in changing keys', 'Ra, Me, Fi, Le and Te', 'b2,b3,s4,b6,b7&randomKey=1', 'chromatic-five'],
     ['All twelve in changing keys', 'Mixed spellings · random keys', '1,b2,2,b3,3,4,s4,5,b6,6,b7,7&randomKey=1', 'all-twelve'],
   ]),
+  track('dictation', 'Follow one line at a time. Enter what you heard, then compare each position.', [
+    ['Bass line', 'Two chords in C', 'bass&length=2'],
+    ['Bass line', 'Four chords · random keys and varied spacing', 'bass&randomKey=1&vary=1', 'bass-line'],
+    ['Top line', 'Four chords · random keys and varied spacing', 'top&randomKey=1&vary=1', 'top-line'],
+    ['Both outer voices', 'Two chords in C', 'outer&length=2'],
+    ['Both outer voices', 'Four chords · random keys and varied spacing', 'outer&randomKey=1&vary=1', 'outer-lines'],
+    ['Melodic contour', 'Up, down or same · random keys', 'contour&randomKey=1', 'contour'],
+    ['Melody degrees', 'Two notes in C', 'melody&length=2'],
+    ['Melody degrees', 'Four notes · random keys', 'melody&randomKey=1', 'melody'],
+    ['Beat subdivisions', 'Two beats', 'rhythm&length=2'],
+    ['Beat subdivisions', 'Four beats with rests', 'rhythm', 'rhythm'],
+  ]),
 ]

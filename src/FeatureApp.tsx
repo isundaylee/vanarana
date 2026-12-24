@@ -1,3 +1,4 @@
+import Dictation from './ear-training/Dictation'
 import WaitingPractice from './ear-training/WaitingPractice'
 import { QueueContext, queueHref, usePracticeQueue } from './ear-training/practiceQueueClient'
 import { practiceQuery, readPractice } from './ear-training/practiceLinks'
@@ -113,6 +114,8 @@ function TrainingQuiz({ route }: { route: ReturnType<typeof currentRoute> }) {
     {(feature === 'chord-quality' || feature === 'bass-inversions' || feature === 'voice-separation' || feature === 'chromatic-solfege') &&
       <HarmonyQuiz key={feature + query} quizId={feature} explore={practice && 'explore' in practice && practice.explore}
         initial={practice?.quizId === feature ? practice.settings : undefined} />}
+    {feature === 'dictation' && <Dictation key={query} initial={practice?.quizId === 'dictation' ? practice.settings : undefined}
+      explore={practice?.quizId === 'dictation' && practice.explore} />}
     {feature === 'chord-progressions' && <ChordProgressions key={query} initial={practice?.quizId === 'chord-progressions' ? practice.settings : undefined} />}
     {feature === 'dominant-colors' && <DominantColors key={query} initial={practice?.quizId === 'dominant-colors' ? practice.settings : undefined} />}
   </>
