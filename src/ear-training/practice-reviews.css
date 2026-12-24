@@ -41,3 +41,11 @@
   white-space: nowrap;
   font-size: 14px;
 }
+.review-deferred {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 4px;
+  background: var(--green-soft);
+  border-radius: 8px;
+}

@@ -7,7 +7,10 @@ import './practice-reviews.css'
 
 const date = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' })
 
-function ReviewLink({ review, today, queued }: { review: Review, today: string, queued: boolean }) {
+function ReviewLink({ review, today, queued, deferred }: {
+  review: Review, today: string, queued: boolean, deferred: boolean
+}) {
+  const { append, busy } = useContext(QueueContext)
   const { dueOn, maintenance, last, reason, confusion } = review
   return <li>
     <a href={review.href}>
@@ -23,6 +26,12 @@ function ReviewLink({ review, today, queued }: { review: Review, today: string, 
         {dueOn === today ? 'Today' : (dueOn < today ? 'Due ' : '') + date.format(new Date(dueOn + 'T12:00'))}
       </time>}
     </a>
+    {deferred && <div className="review-deferred">
+      <small>Deferred · same track</small>
+      <button type="button" className="queue-add" disabled={busy}
+        aria-label={`Queue deferred review of ${review.name}`}
+        onClick={() => append({ href: review.href, title: review.name })}>+ Queue</button>
+    </div>}
   </li>
 }
 
@@ -46,19 +55,22 @@ export default function PracticeReviews({ queued }: { queued: (href: string) => 
   const due = reviews.filter(r => r.due)
   const upcoming = reviews.filter(r => !r.due && r.dueOn)
   const pending = pendingReviews(due, items)
-  const list = (checks: Review[]) => <ul>{checks.map(review =>
-    <ReviewLink key={review.href} review={review} today={today} queued={queued(review.href) > 0} />)}</ul>
+  const list = (checks: Review[]) => <ul>{checks.map(review => {
+    const inQueue = queued(review.href) > 0
+    const deferred = review.due && !inQueue && !pending.some(item => item.href === review.href)
+    return <ReviewLink key={review.href} review={review} today={today} queued={inQueue} deferred={deferred} />
+  })}</ul>
 
   return <section className="practice-reviews" aria-labelledby="reviews-title">
     <div className="reviews-heading">
       <h2 id="reviews-title">Spaced review · {due.length} due</h2>
       {!!due.length && <button type="button" className="ear-primary" disabled={busy || !pending.length}
         onClick={() => appendMany(pending)}>
-        {pending.length ? 'Queue due · ' + pending.length : 'All due reviews queued'}
+        {pending.length ? 'Queue due · ' + pending.length : 'All due tracks in queue'}
       </button>}
     </div>
     {due.length || upcoming.length ? <>
-      <p>Try each check before warming up. Only the first complete round each day can extend the interval, after 8 hours away from that track.</p>
+      <p>Queue due adds one check per track and skips tracks already queued. To extend an interval, take the first round of the day after 8 hours away from that track.</p>
       {!!due.length && list(due)}
       {!!upcoming.length && <>
         <button type="button" className="ear-text-button" aria-expanded={expanded} aria-controls="next-reviews"

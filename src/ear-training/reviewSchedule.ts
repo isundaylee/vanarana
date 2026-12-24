@@ -77,6 +77,10 @@ function schedule(rounds: Round[], completed: number | undefined) {
   return { dueOn, last, reason, confusion }
 }
 
+function byDueDate(a: { dueOn?: string, maintenance: boolean }, b: { dueOn?: string, maintenance: boolean }) {
+  return (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || Number(a.maintenance) - Number(b.maintenance)
+}
+
 export function reviewSchedule(results: QuizResult[], state = initialMilestones, today = dayKey(new Date())) {
   const rounds = completeRounds(results).reverse()
   return curriculum.flatMap(({ id, title }) => milestonesFor(id, state).flatMap(step => {
@@ -90,17 +94,19 @@ export function reviewSchedule(results: QuizResult[], state = initialMilestones,
     const check = schedule(matching, completed)
     return [{ track: id, title, milestone: step.id, name: step.name, href: step.href,
       maintenance: completed !== undefined, ...check, due: !!check.dueOn && check.dueOn <= today }]
-  })).sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'))
+  })).sort(byDueDate)
 }
 
 export type Review = ReturnType<typeof reviewSchedule>[number]
 
+// A warm-up also breaks the track's rest. Reserve a single spot for its
+// earliest due check, preferring the active target when dates match.
 export function pendingReviews(reviews: Review[], items: { href: string }[]) {
-  const seen = new Set(items.map(item => setupKey(item.href)))
-  return reviews.flatMap(({ due, href, name }) => {
-    const key = setupKey(href)
-    if (!due || !key || seen.has(key)) return []
-    seen.add(key)
+  const occupied = new Set(items.map(({ href }) => href.split('?')[0].split('/').at(-1)))
+  const due = reviews.filter(review => review.due).sort(byDueDate)
+  return due.flatMap(({ track, href, name }) => {
+    if (occupied.has(track)) return []
+    occupied.add(track)
     return [{ href, title: name }]
   })
 }

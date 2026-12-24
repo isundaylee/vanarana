@@ -88,12 +88,32 @@ test('queue due adds fresh setups once and skips equivalent queued links', () =>
   const pending = pendingReviews([due, due, first([round(1)], 1)], [])
   assert.deepEqual(pending, [{ title: due.name, href: due.href }])
   assert.deepEqual(pendingReviews([due], [{ href: due.href + '&instrument=Piano' }]), [])
-  assert.deepEqual(pendingReviews([due], [{ href: due.href.replace('randomKey=1', 'randomKey=0') }]), pending)
+  assert.deepEqual(pendingReviews([due], [{ href: due.href.replace('randomKey=1', 'randomKey=0') }]), [])
+  assert.deepEqual(pendingReviews([due], [{ href: '#quizzes/ear-training/bass-inversions?practice=degree' }]), pending)
   const history = { results: round(1), imports: [], milestones: initialMilestones }
   const html = renderToStaticMarkup(createElement(Results.Provider, { value: { history } }, createElement(PracticePlan)))
   assert.match(html, /Spaced review · 1 due/)
   assert.match(html, /Queue due · 1/)
   assert.ok(html.includes(due.href.replaceAll('&', '&amp;')))
+})
+
+test('due batches prioritize the oldest check per track and defer maintenance on ties', () => {
+  const milestones = { revision: 1, completed: { [quizId]: [{ id: 'ra-me', at: date(2, 8).toISOString() }] } }
+  const results = round(2, 8, { pool: ['b2', '2', 'b3', '3'] })
+  const [active, maintenance] = schedule(results, 3, milestones)
+  assert.equal(active.maintenance, false)
+  assert.equal(maintenance.maintenance, true)
+  assert.equal(active.dueOn, maintenance.dueOn)
+  assert.deepEqual(pendingReviews([maintenance, active], []), [{ href: active.href, title: active.name }])
+  assert.deepEqual(pendingReviews([{ ...active, dueOn: key(4) }, maintenance], []),
+    [{ href: maintenance.href, title: maintenance.name }])
+  const warmup = { href: '#quizzes/ear-training/chromatic-solfege?practice=b2,2' }
+  assert.deepEqual(pendingReviews([active, maintenance], [warmup]), [])
+  const history = { results, imports: [], milestones }
+  const html = renderToStaticMarkup(createElement(Results.Provider, { value: { history } }, createElement(PracticePlan)))
+  assert.match(html, /Spaced review · 2 due/)
+  assert.match(html, /Queue due · 1/)
+  assert.ok(html.includes('Queue deferred review of ' + maintenance.name))
 })
 
 test('coach CLI reads the same schedule without queue writes', async t => {
