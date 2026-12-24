@@ -2,6 +2,7 @@ import { useContext, useMemo } from 'react'
 import { Results } from './results/useResults'
 import { orderedTracks, queuedCounts } from './planOrder'
 import PracticeQueue from './PracticeQueue'
+import PracticeReviews from './PracticeReviews'
 import { QueueContext } from './practiceQueueClient'
 import './practice-plan.css'
 
@@ -48,6 +49,7 @@ export default function PracticePlan() {
     </header>
     <PracticeQueue items={items} remove={remove} busy={busy} />
     {error && <p className="queue-error" role="alert">{error}</p>}
+    <PracticeReviews queued={queued} />
     <div className="plan-tracks">
       {practiceTracks.map(track => (
         <section className="plan-track" key={track.id} aria-labelledby={'plan-' + track.id}>
