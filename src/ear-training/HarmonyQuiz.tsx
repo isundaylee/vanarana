@@ -62,12 +62,27 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
     </div>
     <details className="dc-options">
       <summary>Configuration</summary>
-      <div className="dc-fields">{instrumentSelect}</div>
+      <div className="dc-fields">
+        {instrumentSelect}
+        {solfege && <>
+          <label>Home key<select value={settings.grouped ? 'grouped' : settings.randomKey ? 'random' : 'fixed'}
+            onChange={event => setSettings({ ...settings, randomKey: event.target.value !== 'fixed', grouped: event.target.value === 'grouped' || undefined })}>
+            <option value="fixed">C major</option>
+            <option value="grouped">Change every 4 questions</option>
+            <option value="random">Change every question</option>
+          </select></label>
+          <label>Tonic reference<select value={settings.cadence ? 'cadence' : 'tonic'}
+            onChange={event => setSettings({ ...settings, cadence: event.target.value === 'cadence' || undefined })}>
+            <option value="tonic">Tonic chord</option>
+            <option value="cadence">IV–V7–I cadence</option>
+          </select></label>
+        </>}
+      </div>
       <div className="dc-checks">
         {qualityQuiz ? <>
           <label><input type="checkbox" checked={settings.randomRoot} onChange={() => setSettings({ ...settings, randomRoot: !settings.randomRoot })} />Random roots</label>
           <label><input type="checkbox" checked={settings.inversions} onChange={() => setSettings({ ...settings, inversions: !settings.inversions })} />Include inversions</label>
-        </> : <label><input type="checkbox" checked={settings.randomKey} onChange={() => setSettings({ ...settings, randomKey: !settings.randomKey })} />Random major keys</label>}
+        </> : !solfege && <label><input type="checkbox" checked={settings.randomKey} onChange={() => setSettings({ ...settings, randomKey: !settings.randomKey })} />Random major keys</label>}
         {!solfege && !separation && (qualityQuiz || settings.stage !== 'solo') && <label><input type="checkbox" checked={settings.vary} onChange={() => setSettings({ ...settings, vary: !settings.vary })} />Vary voicings</label>}
       </div>
       {solfege && <DegreePool pool={settings.pool} change={pool => setSettings({ ...settings, pool })} />}
@@ -88,7 +103,7 @@ export default function HarmonyQuiz({ quizId, initial, explore }: { quizId: Row[
       label={hint} answer={cue => label(settings, cue.expected)}>
       {separation && settings.stage === 'order' ? 'Place the single note in the chord.' :
         separation ? (settings.stage === 'change' ? 'Identify the moving voice.' : 'Listen for the spoken voice cue, then sing its scale degree.')
-        : solfege ? 'Sing the single note relative to the tonic chord.'
+        : solfege ? chromatic.directions(settings)
         : qualityQuiz ? (settings.inversions ? 'Hear the root, then name the chord quality.' : 'Name the chord quality.') : settings.task === 'degree' ? bass.directions(settings) :
         'Hear the root, then name the chord tone in the bass.'} Hear the answer after three seconds, then {separation && settings.stage === 'order' ? 'the notes from low to high' : 'the replay'}.
     </ListeningMix>}

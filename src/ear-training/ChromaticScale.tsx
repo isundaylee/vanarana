@@ -27,7 +27,7 @@ export function ChromaticScale({ prompt, audio }: { prompt: ChromaticPrompt; aud
   const [degree, setDegree] = useState(prompt.expected)
   const [playing, setPlaying] = useState<{ direction: Direction; index: number }>()
   const timers = useRef<number[]>([])
-  const { pool, randomKey } = prompt.settings
+  const { pool, randomKey, cadence } = prompt.settings
   useEffect(() => {
     const pending = timers.current
     return () => pending.forEach(id => window.clearTimeout(id))
@@ -54,10 +54,10 @@ export function ChromaticScale({ prompt, audio }: { prompt: ChromaticPrompt; aud
   function compare(choice: Degree) {
     stop()
     setDegree(choice)
-    void audio.play(player => player.playPhrase(makeQuestion(key, choice).phrase))
+    void audio.play(player => player.playPhrase(makeQuestion(key, choice, cadence).phrase))
   }
 
-  const { expected, ...question } = makeQuestion(key, degree)
+  const { expected, ...question } = makeQuestion(key, degree, cadence)
   return <>
     <h2>Chromatic scale in {KEYS[key]}</h2>
     <p>Sing along, or tap a syllable to hear it alone. The raised and lowered names share the same pitches.</p>
@@ -83,7 +83,11 @@ export function ChromaticScale({ prompt, audio }: { prompt: ChromaticPrompt; aud
       <button key={choice} disabled={audio.loading} aria-pressed={degree === choice}
         aria-keyshortcuts={'1234567890-='[i]} onClick={() => compare(choice)}>{labels[choice]}</button>)}</div>
     <div className="ear-player ear-player-row">
-      <button className="ear-play" disabled={audio.loading} aria-keyshortcuts="Space" onClick={() => compare(degree)}>Tonic + note</button>
+      <button className="ear-play" disabled={audio.loading} aria-keyshortcuts="Space" onClick={() => compare(degree)}>{cadence ? 'Cadence' : 'Tonic'} + note</button>
+      <button className="ear-text-button" disabled={audio.loading} onClick={() => {
+        stop()
+        void audio.play(player => player.playPhrase(makeQuestion(key, '1', cadence).phrase))
+      }}>Check Do</button>
       <span>{KEYS[key]} major</span>
       {randomKey && <button className="ear-text-button" disabled={audio.loading} onClick={() => {
         stop()
@@ -92,6 +96,6 @@ export function ChromaticScale({ prompt, audio }: { prompt: ChromaticPrompt; aud
     </div>
     {audio.error && <p role="alert">{audio.error}</p>}
     <AnswerPiano onPlay={pitch => { stop(); void audio.playNote(pitch) }}
-      label={labels[degree]} pitches={question.phrase[1]} spell={pitch => pianoNote({ ...prompt, expected, question }, pitch)} />
+      label={labels[degree]} pitches={question.phrase.at(-1)!} spell={pitch => pianoNote({ ...prompt, expected, question }, pitch)} />
   </>
 }

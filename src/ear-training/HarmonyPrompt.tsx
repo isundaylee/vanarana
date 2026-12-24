@@ -2,6 +2,7 @@ import VoiceBreakdown from './VoiceBreakdown'
 import { ResetAnswerButton } from './PracticeControls'
 import { ascending, isolate, voiceName, voicePitch } from './voicePractice'
 import { directions } from './bass'
+import { directions as chromaticDirections } from './chromatic'
 import AnswerPiano from './AnswerPiano'
 import { analysis, compare, hint, isChromatic, isVoice, label, options, pianoNote, playPrompt, upperVoice, type Prompt } from './harmony'
 import type { usePlayback } from './usePractice'
@@ -45,7 +46,7 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, rep
     : settings.stage === 'line' ? 'Where does the bass line end?' : 'What scale degree is in the bass?'
   return <>
     <h2>{title}</h2>
-    <p>{isChromatic(prompt) ? 'Hear the tonic chord, then sing the single note relative to Do.'
+    <p>{isChromatic(prompt) ? chromaticDirections(prompt.settings)
       : ordering ? 'Hear three notes together, then one of them alone. After you answer, hear all three from low to high.'
       : isVoice(prompt) ? (changing ? 'Compare both chords. Count the voices from bottom to top.' :
       'Hear the tonic chord, then identify the requested note by scale degree.')

@@ -42,9 +42,9 @@ export function bassPrompt(settings: SavedSettings<'bass-inversions'>, q: bass.Q
   return { settings, expected: answer as BassPrompt['expected'], question: { ...question, phrase } }
 }
 
-export function round(settings: Settings): Prompt[] {
+export function round(settings: Settings, previousKey?: number): Prompt[] {
   if ('balance' in settings) return voices.questions(settings).map(q => voicePrompt(settings, q))
-  if ('pool' in settings && 'randomKey' in settings) return chromatic.questions(settings).map(q => chromaticPrompt(settings, q))
+  if ('pool' in settings && 'randomKey' in settings) return chromatic.questions(settings, previousKey).map(q => chromaticPrompt(settings, q))
   if ('pool' in settings) return quality.questions(settings).map(({ pitches, answer, ...question }) =>
     ({ settings, expected: answer, question: { ...question, phrase: [pitches] } }))
   return bass.questions(settings).map(q => bassPrompt(settings, q))
@@ -65,7 +65,7 @@ export function label(s: Settings, choice: string) {
 export function compare(prompt: Prompt, choice: string, transpose = 0): Prompt {
   if (isVoice(prompt)) return varyVoice(prompt, choice, transpose)
   if (isChromatic(prompt)) {
-    return chromaticPrompt(prompt.settings, chromatic.makeQuestion((prompt.question.key + transpose) % 12, choice as chromatic.Degree))
+    return chromaticPrompt(prompt.settings, chromatic.makeQuestion((prompt.question.key + transpose) % 12, choice as chromatic.Degree, prompt.settings.cadence))
   }
   if (!isBass(prompt)) {
     const { question: q, settings } = prompt
@@ -202,7 +202,12 @@ export function withLevel(prompt: Prompt, boost?: number): Prompt {
 }
 
 export function buildTrack(s: Settings, signal: AbortSignal, instrument: Instrument) {
-  const items = Array.from({ length: 8 }, () => round(s)).flat().map(cue => {
+  const prompts: Prompt[] = []
+  for (let i = 0; i < 8; i++) {
+    const last = prompts.at(-1)
+    prompts.push(...round(s, last && isChromatic(last) && last.settings.grouped ? last.question.key : undefined))
+  }
+  const items = prompts.map(cue => {
     if (isVoice(cue)) {
       const prompt = phraseTiming(cue.question.phrase, [], false, voiceBoost(cue))
       return { cue, prompt, ...voiceCue(cue),

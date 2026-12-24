@@ -5,6 +5,7 @@ import { choices, stages } from '../voices.ts'
 import { major } from '../bass.ts'
 import { qualities } from '../chordQuality.ts'
 import { degrees, semitones, validPool } from '../chromatic.ts'
+import { cadence } from '../mistakes.ts'
 
 const qualityName = z.enum(qualities)
 const id = z.string().regex(/^[a-f0-9]{32}$/)
@@ -66,16 +67,19 @@ const voiceData = substitution(z.string().regex(/^[1-7]$/)).extend({
 const degree = z.enum(degrees)
 export const chromaticSettings = z.object({
   instrument, pool: z.array(degree).refine(validPool), randomKey: z.boolean(),
-})
+  grouped: z.boolean().optional(), cadence: z.boolean().optional(),
+}).refine(s => !s.grouped || s.randomKey)
 const chromaticData = substitution(degree).extend({
   settings: chromaticSettings,
-  question: z.object({ key, phrase: phrase.length(2) }),
+  question: z.object({ key, phrase: phrase.max(4) }),
 }).refine(({ settings, question, expected, response }) => {
-  const { key, phrase: [tonic, target] } = question
-  if (!tonic || !target) return false
-  return settings.pool.includes(expected) && settings.pool.includes(response) && (settings.randomKey || key === 0)
-    && tonic.length === 3 && [0, 4, 7].every((step, i) => (tonic[i] - key + 12) % 12 === step)
-    && target.length === 1 && (target[0] - key + 12) % 12 === semitones[expected]
+  const { key, phrase } = question
+  const target = phrase.at(-1)
+  if (!settings.pool.includes(expected) || !settings.pool.includes(response) || (!settings.randomKey && key !== 0)
+    || target?.length !== 1 || (target[0] - key + 12) % 12 !== semitones[expected]) return false
+  if (settings.cadence) return phrase.length === 4 && cadence(key).every((chord, i) =>
+    phrase[i].length === chord.length && chord.every((pitch, j) => phrase[i][j] === pitch))
+  return phrase.length === 2 && phrase[0].length === 3 && [0, 4, 7].every((step, i) => (phrase[0][i] - key + 12) % 12 === step)
 })
 export const qualitySettings = z.object({
   instrument, pool: z.array(qualityName).min(2).max(8).refine(p => new Set(p).size === p.length),
