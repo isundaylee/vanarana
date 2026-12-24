@@ -2,7 +2,7 @@ import { useAutoAdvance } from './usePractice'
 import AnswerPiano from './AnswerPiano'
 import type { SavedSettings } from './results/setups'
 import QuizPage from './QuizPage'
-import { NewRoundButton, ProgressBar, ResetAnswerButton } from './PracticeControls'
+import { JudgmentControls, NewRoundButton, ProgressBar, ResetAnswerButton } from './PracticeControls'
 import { Results, useRecorder } from './results/useResults'
 import { mistakeAnswer, totals } from './results/answers'
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -31,21 +31,23 @@ const descriptions: Record<Group, string> = {
   'Shared notes': 'Look for a missing, extra or replaced note. The labels describe your earlier entry relative to the reference.',
 }
 
-export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, padding, setPadding, onPlay, onGrade, onReset, onNext, last }: {
+export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, padding, setPadding, recorder, index, onGrade, onReset, onNext, last }: {
   autoPlay?: boolean
   onReset?: () => void
   savedPhrase?: number[][]
   group: Group
   padding: typeof defaultContext
   setPadding: (value: typeof defaultContext) => void
-  question: Question; mode: Mode; onPlay: () => void; onGrade: (choice: Chord) => void; onNext: () => void; last: boolean
+  question: Question; mode: Mode; recorder: ReturnType<typeof useRecorder>; index: number; onGrade: (choice: Chord, commit: () => void) => void; onNext: () => void; last: boolean
 }) {
   const { item, key, floor, target, options } = question
   const bassOnly = group === 'Different bass'
   const label = (chord: Chord) => bassOnly ? degreeName(bass(chord)) : degrees(chord)
   const clip = mode === 'Recordings' && item.clip ? clipWindow(item.clip, padding) : undefined
   const [answer, setAnswer] = useState<Chord>()
-  const [heard, setHeard] = useState(false)
+  const { heard } = recorder
+  const locked = recorder.replayLocked && !answer
+  const firstListen = recorder.measureFirst && !recorder.pending && !answer
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [position, setPosition] = useState<number>()
@@ -173,8 +175,7 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
         else await piano.current!.playPhrase(savedPhrase ?? [...cadence(key), targetPitches])
       }
       if (!signal.aborted) {
-        if (!compare && !answer) onPlay()
-        setHeard(true)
+        if (!compare && !answer) recorder.played(clip ? Math.max(0, Math.round((clip.target - (seek ?? clip.start)) * 1000)) : undefined)
       }
     } catch {
       if (!signal.aborted) setError(clip && !compare ? 'Recording unavailable. Retry or skip this passage.' : 'Piano unavailable. Try again.')
@@ -192,6 +193,7 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
   }, [autoPlay])
 
   return <>
+    <JudgmentControls recorder={recorder} index={index} answered={!!answer} loading={loading} reset={recorder.undo} />
     <h2>{bassOnly
       ? (clip ? 'Which bass note fits the target?' : 'What’s the bass of the last chord?')
       : (clip ? 'Which chord fits the target?' : 'Which chord did you hear last?')}</h2>
@@ -200,18 +202,18 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
     <div className="ear-player">
       {clip && item.clip ? <>
         <div className="ear-player-row clip-controls">
-          <button aria-keyshortcuts="Space" className="ear-play" onClick={() => position !== undefined || loading ? stop() : play()}>
+          <button aria-keyshortcuts="Space" className="ear-play" disabled={locked && position === undefined} onClick={() => position !== undefined || loading ? stop() : play()}>
             {loading ? 'Cancel' : position !== undefined ? 'Stop' : heard ? 'Replay' : 'Play'}
           </button>
           <span>1 = {KEYS[key]}</span>
-          <button className="ear-text-button" aria-pressed={loop} disabled={loading}
+          <button className="ear-text-button" aria-pressed={loop} disabled={loading || firstListen}
             onClick={() => adjust(padding, !loop)}>Loop</button>
           <button className="ear-text-button" disabled={loading} onClick={() => adjust(defaultContext)}>Reset</button>
         </div>
         <ClipTimeline clip={clip} duration={item.clip.duration} padding={padding} position={position}
-          disabled={loading} change={adjust} seek={time => void play(undefined, time)} />
+          disabled={loading || firstListen} change={adjust} seek={time => void play(undefined, time)} />
       </> : <div className="ear-player-row">
-        <button aria-keyshortcuts="Space" className="ear-play" disabled={loading} onClick={() => play()}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
+        <button aria-keyshortcuts="Space" className="ear-play" disabled={loading || locked} onClick={() => play()}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
         <span>1 = {KEYS[key]} · Piano</span>
         <button className="ear-text-button" onClick={stop}>Stop</button>
       </div>}
@@ -224,8 +226,7 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
         disabled={!heard || loading} onClick={() => {
           if (answer) return void play(comparisonPitches(choice))
           stop()
-          setAnswer(choice)
-          onGrade(choice)
+          onGrade(choice, () => { stop(); setAnswer(choice) })
         }}>
         <strong>{label(choice)}</strong>
         <span>
@@ -310,12 +311,13 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
     setRound(next)
   }
 
-  function grade(choice: Chord) {
-    recorder.record(index, mistakeAnswer({ mode, group, focus, padding }, question, choice))
-    const correct = choice === question.target
-    const next = results.slice()
-    next[index] = correct
-    setResults(next)
+  function grade(choice: Chord, commit: () => void) {
+    recorder.record(index, mistakeAnswer({ mode, group, focus, padding }, question, choice), () => {
+      commit()
+      const next = results.slice()
+      next[index] = choice === question.target
+      setResults(next)
+    })
   }
 
   const choosing = items && items.length > 0 && !round.length
@@ -361,7 +363,7 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
           <ProgressBar index={index} total={round.length} completed={index + Number(results[index] !== undefined)} score={score + ' correct'} />
           <div className="quiz-caption">{mode} · {group}</div>
           <Prompt key={index} autoPlay={index > 0} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode}
-            onPlay={recorder.played} onGrade={grade} onNext={advance} last={index === round.length - 1}
+            recorder={recorder} index={index} onGrade={grade} onNext={advance} last={index === round.length - 1}
             onReset={() => {
               recorder.undo()
               setResults(results.slice(0, index))

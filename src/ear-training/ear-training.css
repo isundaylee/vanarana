@@ -92,6 +92,8 @@
 .ear-meta span:first-child { font-weight: 600; color: var(--green); margin-right: auto; }
 .ear-progress { height: 5px; border-radius: 4px; overflow: hidden; background: var(--line); margin: 6px 0 24px; }
 .ear-progress > div { height: 100%; background: var(--green); }
+.ear-training .first-judgment { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: -8px 0 16px; color: var(--green); font-size: 13px; }
+.first-judgment .ear-primary { width: auto; padding: 6px 12px; margin: 0; }
 .ear-answers { display: grid; gap: 10px; }
 .ear-answer { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; border: 1px solid var(--edge); border-radius: 10px; background: #fffefa; padding: 14px 16px; text-align: left; }
 .ear-answer, .ear-answer strong { font: 500 19px Georgia, serif; }

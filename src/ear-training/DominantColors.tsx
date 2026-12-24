@@ -189,9 +189,9 @@ function Session({ initialSetup, instrument, settings, mode, selection, setSelec
 
   function submit(choice: Color[]) {
     const { score: credit } = grade(target.answer, choice)
-    session.record(index, colorAnswer(settings, instrument, target, choice))
-    session.submit(choice)
-    if (credit < 1) void play([notes(choice, target).full, notes(target.answer, target).full])
+    session.submit(choice, colorAnswer(settings, instrument, target, choice), () => {
+      if (credit < 1) void play([notes(choice, target).full, notes(target.answer, target).full])
+    })
   }
 
   if (mode === 'Listen') return null
@@ -249,10 +249,10 @@ function Session({ initialSetup, instrument, settings, mode, selection, setSelec
         <p>Play the base, sing the color, then check it with “Color only”.</p>
       </div>}
     </> : target ? <div className="dc-practice" ref={practice}>
-      <RoundProgress session={session} loading={loading} restart={() => start()} />
+      <RoundProgress manualConfirm={multi} session={session} loading={loading} restart={() => start()} />
       <h2 aria-live="polite">{correct ? '✓ Correct' : multi ? 'Which colors do you hear?' : 'Which sound do you hear?'}</h2>
       <div className="ear-player ear-player-row">
-        <button aria-keyshortcuts="Space" className="ear-play" disabled={loading || correct} onClick={() => playTarget(target.answer, target, 'question')}>
+        <button aria-keyshortcuts="Space" className="ear-play" disabled={loading || correct || session.replayLocked} onClick={() => playTarget(target.answer, target, 'question')}>
           {loading ? 'Loading…' : heard ? 'Replay' : 'Play'}
         </button>
         <span>{target.cadence === 'isolated' ? 'Root' : isSecondary(target.cadence) ? 'Beat 6 ·' : 'Middle chord'} {KEYS[target.root]}</span>
@@ -277,7 +277,7 @@ function Session({ initialSetup, instrument, settings, mode, selection, setSelec
             }}><strong>{label(choice)}</strong>{guess && <span>{state === 'correct' ? '✓ ' : state === 'wrong' ? '✗ ' : ''}▶</span>}</button>
         })}
       </div>
-      {multi && !guess && <button aria-keyshortcuts="Enter" className="ear-primary" disabled={!draft || loading} onClick={() => draft && submit(draft)}>Check answer</button>}
+      {multi && !guess && <button aria-keyshortcuts="Enter" className="ear-primary" disabled={!draft || loading} onClick={() => draft && submit(draft)}>{session.replayLocked ? 'Lock first answer' : 'Check answer'}</button>}
       {(guess || draft) && <ResetAnswerButton reset={session.resetAnswer} />}
       {guess && <AnswerPiano onPlay={playNote} pitches={notes(target.answer, target).full} dominant={target} />}
       {result && !correct && <>

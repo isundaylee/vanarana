@@ -2,6 +2,8 @@ import { watchRevisions } from '../../watchRevisions'
 import { milestoneState } from '../milestones'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { empty, load, merge, newId, Outbox, type Submission } from './client'
+import { cueOffset } from './timing'
+import { labels } from './analytics'
 import type { Answer, QuizResult } from './schema'
 
 export function useResults(active: boolean) {
@@ -83,37 +85,84 @@ export const Results = createContext<ReturnType<typeof useResults>>({
   history: empty, status: '', save: () => {},
 })
 
+const preference = 'vanarana.earTraining.firstJudgment'
+type Pending = {
+  answer: Answer
+  commit: () => void
+  first: NonNullable<QuizResult['firstJudgment']>
+}
+
 export function useRecorder() {
   const { save } = useContext(Results)
-  const state = useRef({ sessionId: '', first: 0, plays: 0 })
+  const [measureFirst, setMeasureFirst] = useState(() => {
+    try { return window.localStorage.getItem(preference) === '1' } catch { return false }
+  })
+  const [pending, setPending] = useState<Pending>()
+  const [heard, setHeard] = useState(false)
+  const state = useRef<{ sessionId: string; first: number; plays: number; offset?: number }>({ sessionId: '', first: 0, plays: 0 })
   const last = useRef<{ result: QuizResult; plays: number; first: number } | null>(null)
-  function played() {
-    if (!state.current.plays++) state.current.first = performance.now()
+
+  function toggleFirst(enabled: boolean) {
+    setMeasureFirst(enabled)
+    try { window.localStorage.setItem(preference, enabled ? '1' : '0') } catch { /* Keep this session's setting. */ }
   }
-  function record(questionIndex: number, answer: Answer, retryOf?: string) {
+
+  function played(offset?: number) {
+    if (!state.current.plays++) {
+      state.current.first = performance.now()
+      state.current.offset = offset
+    }
+    setHeard(true)
+  }
+
+  function record(questionIndex: number, answer: Answer, commit: () => void) {
     const current = state.current
+    const responseTimeMs = current.plays ? Math.round(performance.now() - current.first) : 0
+    const cueOffsetMs = current.offset ?? cueOffset(answer)
+    const premature = responseTimeMs < cueOffsetMs
+    const correct = answer.score === 1
+    if (measureFirst && !pending && current.plays === 1) {
+      const response = answer.quizId === 'my-mistakes' ? labels(answer)[1] : answer.data.response
+      setPending({ answer, commit, first: { response, correct, responseTimeMs, premature } })
+      return
+    }
+
     current.sessionId ||= newId()
     const result: QuizResult = {
       ...answer, version: 1, id: newId(), sessionId: current.sessionId, questionIndex,
-      timestamp: new Date().toISOString(), correct: answer.score === 1, retryOf,
+      timestamp: new Date().toISOString(), correct, cueOffsetMs, responseTimeMs, premature,
       replayCount: Math.max(0, current.plays - 1),
-      responseTimeMs: current.plays ? Math.round(performance.now() - current.first) : 0,
+      ...(pending && { firstJudgment: pending.first }),
     }
     save(result)
     last.current = { result, plays: current.plays, first: current.first }
-    current.plays = 0
+    setPending(undefined)
+    commit()
   }
+
+  function next() {
+    setPending(undefined)
+    setHeard(false)
+    state.current.plays = 0
+    last.current = null
+  }
+
   return {
-    played, record,
+    played, record, heard, measureFirst, toggleFirst, next,
+    replayLocked: measureFirst && heard && !pending,
+    pending: pending && {
+      label: labels(pending.answer)[1],
+      confirm: (index: number) => record(index, pending.answer, pending.commit),
+    },
     undo() {
+      setPending(undefined)
       if (!last.current) return
       const { result, first, plays } = last.current
       const { id, sessionId, questionIndex, quizId } = result
       last.current = null
-      state.current = { sessionId, first, plays }
+      state.current = { sessionId, first, plays, offset: result.cueOffsetMs }
       save({ id: newId(), undoOf: id, sessionId, questionIndex, quizId })
     },
-    reset: () => { state.current = { sessionId: '', first: 0, plays: 0 }; last.current = null },
-    next: () => { state.current.plays = 0; last.current = null },
+    reset: () => { next(); state.current.sessionId = '' },
   }
 }

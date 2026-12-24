@@ -23,10 +23,11 @@ export function Breakdown({ prompt, audio }: { prompt: Prompt; audio: Playback }
   </>
 }
 
-export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, submit, reset, next, last }: {
+export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, replayLocked, submit, reset, next, last }: {
   prompt: Prompt; audio: Playback; heard: boolean; guess?: string
   reset?: () => void
-  listen: () => void; submit: (choice: string) => void; next: () => void; last: boolean
+  replayLocked?: boolean
+  listen: () => void; submit: (choice: string, reveal: () => void) => void; next: () => void; last: boolean
 }) {
   const { settings, expected } = prompt
   const { error, loading } = audio
@@ -52,7 +53,7 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, sub
       ? directions(settings)
       : 'Sing the lowest note and relate it to the chord root.'}</p>
     <div className="ear-player ear-player-row">
-      <button aria-keyshortcuts="Space" className="ear-play" disabled={loading} onClick={listen}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
+      <button aria-keyshortcuts="Space" className="ear-play" disabled={loading || replayLocked} onClick={listen}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
       <span>{hint(prompt)}</span>
     </div>
     {error && <p role="alert" className="ear-error">{error}</p>}
@@ -62,8 +63,9 @@ export default function HarmonyPrompt({ prompt, audio, heard, guess, listen, sub
         return <button key={choice} aria-keyshortcuts={isVoice(prompt) ? choice : '1234567890-='[i]} className={'ear-answer' + state} disabled={loading || !heard}
           onClick={() => {
             if (!guess) {
-              submit(choice)
-              if (ordering) void audio.play(p => p.playPhrase(ascending(prompt)))
+              submit(choice, () => {
+                if (ordering) void audio.play(p => p.playPhrase(ascending(prompt)))
+              })
               return
             }
             if (isVoice(prompt)) return void audio.play(p => p.playPhrase(isolate(prompt, choice)))

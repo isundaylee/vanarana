@@ -193,16 +193,14 @@ function Session({ initialSetup, settings, mode, instrument }: { initialSetup: b
     <h2>{target.direct ? 'Which chord followed I?' : predict ? 'Where will it resolve?' : 'Where did it resolve?'}</h2>
     <p>{target.direct ? 'The first chord is home. Name the second chord relative to it.' : predict ? 'Sing the root before you choose.' : 'Name the last chord in the home key.'}</p>
     <div className="ear-player ear-player-row">
-      <button aria-keyshortcuts="Space" className="ear-play" disabled={loading} onClick={() => ask(target)}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
+      <button aria-keyshortcuts="Space" className="ear-play" disabled={loading || session.replayLocked} onClick={() => ask(target)}>{loading ? 'Loading…' : heard ? 'Replay' : 'Play'}</button>
       <span>Home · {KEYS[target.home]} major</span>
     </div>
     <div className="ear-answers piano-colors">
       {pool.map((a, i) => {
         const state = !guess ? '' : a === target.answer ? 'correct' : a === guess ? 'wrong' : ''
         return <button key={a} aria-keyshortcuts={String(i + 1)} className={'ear-answer ' + state} disabled={!heard || loading || !!guess} onClick={() => {
-          session.record(index, progressionAnswer(settings, instrument, target, a))
-          session.submit(a)
-          void sound([arrival])
+          session.submit(a, progressionAnswer(settings, instrument, target, a), () => void sound([arrival]))
         }}><strong>{a}</strong>{state && <span>{state === 'correct' ? '✓' : '✗'}</span>}</button>
       })}
     </div>

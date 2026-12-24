@@ -212,11 +212,8 @@ function Session({ initialSetup, settings, mode }: { initialSetup: boolean; sett
     </RoundResults> : <>
       <RoundProgress session={session} loading={audio.loading} restart={() => restart()} />
       <HarmonyPrompt prompt={withLevel(target, boost)} audio={audio} heard={heard} guess={guess} listen={() => ask(target)}
-        reset={session.resetAnswer}
-        submit={choice => {
-          session.record(index, grade(withLevel(target, heardBoost.current), choice))
-          session.submit(choice)
-        }} last={index + 1 === session.round.length} next={session.advance} />
+        reset={session.resetAnswer} replayLocked={session.replayLocked}
+        submit={(choice, reveal) => session.submit(choice, grade(withLevel(target, heardBoost.current), choice), reveal)} last={index + 1 === session.round.length} next={session.advance} />
     </>}
   </div>
 }
