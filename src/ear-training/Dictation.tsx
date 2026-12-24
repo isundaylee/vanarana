@@ -5,8 +5,8 @@ import { ModePicker, ResetAnswerButton, RoundProgress, RoundResults, type Mode }
 import QuizPage from './QuizPage'
 import { useInstrument } from './useInstrument'
 import { usePlayback, useRound } from './usePractice'
-import { degree, isHarmony, mistakes, taskNames, tasks, type Settings, type Task } from './dictationSchema'
-import { beatMs, choices, grade, instructions, label, playDrill, round, type Prompt } from './dictationDrills'
+import { degree, isHarmony, isRhythm, mistakes, taskNames, tasks, type Settings, type Task } from './dictationSchema'
+import { beatMs, choices, countIn, grade, instructions, label, playDrill, round, type Prompt } from './dictationDrills'
 import './dictation.css'
 
 export default function Dictation({ initial, explore }: { initial?: Settings; explore?: boolean }) {
@@ -21,16 +21,16 @@ export default function Dictation({ initial, explore }: { initial?: Settings; ex
     setup={<div className="dc-fields">
       <label>Lesson<select value={task} onChange={event => {
         const task = event.target.value as Task
-        change({ task, randomKey: task !== 'rhythm' && randomKey, vary: isHarmony(task) && vary })
+        change({ task, randomKey: !isRhythm(task) && randomKey, vary: isHarmony(task) && vary })
       }}>
         {tasks.map(t => <option key={t} value={t}>{taskNames[t]}</option>)}
       </select></label>
-      <label>{task === 'rhythm' ? 'Beats' : isHarmony(task) ? 'Chords' : 'Notes'}
+      <label>{isRhythm(task) ? 'Beats' : isHarmony(task) ? 'Chords' : 'Notes'}
         <select value={length} onChange={event => change({ length: Number(event.target.value) as Settings['length'] })}>
           {[2, 3, 4].map(n => <option key={n}>{n}</option>)}
         </select>
       </label>
-      {task !== 'rhythm' && <>
+      {!isRhythm(task) && <>
         {instrumentSelect}
         <div className="dc-checks">
           <label><input type="checkbox" checked={randomKey} onChange={() => change({ randomKey: !randomKey })} />Random keys</label>
@@ -47,7 +47,7 @@ type Audio = ReturnType<typeof usePlayback>
 function Breakdown({ prompt, audio }: { prompt: Prompt; audio: Audio }) {
   const { question: { key, phrase }, settings: { task }, expected } = prompt
   const [index, setIndex] = useState(0)
-  if (task === 'rhythm') return <div className="dc-actions">
+  if (isRhythm(task)) return <div className="dc-actions">
     {expected.map((value, i) => <button key={i} disabled={audio.loading}
       onClick={() => audio.play(p => playDrill(p, { ...prompt, expected: [value] }))}>
       Beat {i + 1} · {label(task, value)}
@@ -58,7 +58,7 @@ function Breakdown({ prompt, audio }: { prompt: Prompt; audio: Audio }) {
   return <>
     {isHarmony(task) ? <div className="dc-actions">
       {[0, -1].map(position => <button key={position} disabled={audio.loading}
-        onClick={() => audio.play(p => p.playPhrase(targets.map(chord => [chord.at(position)!])))}>
+        onClick={() => audio.play(p => p.playPhrase((task === 'motion' ? phrase : targets).map(chord => [chord.at(position)!])))}>
         {position === 0 ? 'Bass only' : 'Top only'}
       </button>)}
     </div> : <p>Contour · {targets.map(([pitch], i) => {
@@ -101,7 +101,7 @@ function Session({ settings, mode, initialSetup }: { settings: Settings; mode: M
   const prompt = explore ? example : session.target
   const replay = (q: Prompt) => audio.play(p => playDrill(p, q))
   async function ask(q: Prompt) {
-    if (await replay(q)) session.played(task === 'rhythm' ? beatMs * length : undefined)
+    if (await replay(q)) session.played(isRhythm(task) ? beatMs * (length + countIn(task)) : undefined)
   }
   function restart(order?: Prompt[]) {
     clear()
@@ -136,7 +136,7 @@ function Session({ settings, mode, initialSetup }: { settings: Settings; mode: M
     <div className="ear-player ear-player-row">
       <button className="ear-play" aria-keyshortcuts="Space" disabled={audio.loading || (!explore && session.replayLocked)}
         onClick={() => visible ? replay(prompt) : ask(prompt)}>{audio.loading ? 'Loading…' : !explore && heard ? 'Replay' : 'Play'}</button>
-      <span>{task === 'rhythm' ? '60 BPM' : KEYS[question.key] + ' major'}</span>
+      <span>{isRhythm(task) ? '60 BPM' : KEYS[question.key] + ' major'}</span>
       {!explore && (guess || draft.length > 0) && <ResetAnswerButton reset={session.resetAnswer} />}
     </div>
     {audio.error && <p role="alert">{audio.error}</p>}
@@ -153,6 +153,9 @@ function Session({ settings, mode, initialSetup }: { settings: Settings; mode: M
               disabled={visible || !heard} onClick={event => { setCursor(i); event.currentTarget.blur() }}>
               <small>{offset + 1}{visible && !explore && (wrong ? ' ✗' : ' ✓')}</small>
               <strong>{visible ? label(task, value) : answer ? label(task, answer) : '–'}</strong>
+              {visible && task === 'attacks' && <small aria-hidden="true">
+                {value === 'on' || value === 'both' ? '●' : '·'}&emsp;{value === 'off' || value === 'both' ? '●' : '·'}
+              </small>}
               {wrong && <s>{label(task, answer)}</s>}
             </button>
           })}

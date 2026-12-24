@@ -8,18 +8,20 @@ import Dictation from '../src/ear-training/Dictation.tsx'
 import { QueueContext } from '../src/ear-training/practiceQueueClient.ts'
 import { resultSchema } from '../src/ear-training/results/schema.ts'
 import { Results } from '../src/ear-training/results/useResults.ts'
-import { dictationData, dictationSettings, isHarmony, line, tasks } from '../src/ear-training/dictationSchema.ts'
+import { dictationData, dictationSettings, isHarmony, isRhythm, line, tasks } from '../src/ear-training/dictationSchema.ts'
 import { choices, grade, playDrill, round } from '../src/ear-training/dictationDrills.ts'
 
 const setup = { task: 'bass', length: 4, instrument: 'Piano', randomKey: false, vary: false }
 
 test('dictation grades both voices separately, preserves repeated tones and identifies contour', () => {
   const phrase = [[48, 52, 55], [48, 52, 57], [48, 53, 57], [47, 50, 55]]
+  assert.deepEqual(line('motion', 0, phrase), ['same', 'same', 'down'])
+  assert.deepEqual(line('motion', 0, [[48, 52, 55], [36, 52, 55], [48, 52, 55]]), ['down', 'up'])
   assert.deepEqual(line('outer', 0, phrase), ['1', '1', '7', '6', '6', '5'])
   assert.deepEqual(line('contour', 0, [[60], [59], [59], [62]]), ['down', 'same', 'up'])
   for (const task of tasks) {
     for (const length of [2, 3, 4]) {
-      const settings = { ...setup, task, length, vary: isHarmony(task), randomKey: task !== 'rhythm' }
+      const settings = { ...setup, task, length, vary: isHarmony(task), randomKey: !isRhythm(task) }
       const prompts = round(settings)
       assert.equal(prompts.length, 8)
       if (settings.randomKey) assert.equal(new Set(prompts.map(q => q.question.key)).size, 8)
@@ -128,4 +130,24 @@ test('dictation keyboard entry, feedback, editing, reset and Explore share one u
   }
   assert.equal(completed, 1)
   assert.ok(find('.queued-next'))
+})
+
+test('attack placement includes anticipations and uses a two-click count-in followed by an eighth-note grid', async () => {
+  const prompts = round({ ...setup, task: 'attacks' })
+  assert.ok(prompts.some(({ expected }) => expected.some((v, i) => v === 'off' && expected[i + 1] === 'rest')))
+  const prompt = { ...prompts[0], expected: ['on', 'off', 'both', 'rest'] }
+  const calls = []
+  await playDrill({
+    playPhrase: async notes => assert.deepEqual(notes, []),
+    startMetronome: (...args) => calls.push(args),
+  }, prompt)
+  const [tempo, duration, , pattern] = calls[0]
+  assert.equal(tempo, 60)
+  assert.ok(duration > 6)
+  assert.deepEqual(pattern.filter(e => e.accent).map(e => e.quarter), [0, 1, 2, 3, 4, 5, 6])
+  assert.deepEqual(pattern.filter(e => !e.accent).map(e => e.quarter), [2, 3.5, 4, 4.5])
+  const answer = grade(prompt, ['on', 'on', 'both', 'rest'])
+  assert.equal(answer.score, .75)
+  assert.deepEqual(answer.data.errors, [{ position: 2, expected: 'off', response: 'on' }])
+  assert.equal(dictationData.safeParse({ ...answer.data, response: ['1', 'on', 'both', 'rest'] }).success, false)
 })
