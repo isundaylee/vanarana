@@ -921,7 +921,10 @@ test('queued rounds wait for Enter on existing items and automatically open late
       if (init.method === 'POST') {
         const change = JSON.parse(init.body)
         changes.push(change.action)
-        if (change.action === 'complete') await completion.promise
+        if (change.action === 'complete' && changes.filter(action => action === 'complete').length === 1) {
+          await completion.promise
+          return new Response(null, { status: 503 })
+        }
         if (change.action === 'append') items.push({ ...change.items[0], id: String(++serial).padStart(32, '0') })
         else items = items.filter(i => i.id !== change.id)
       }
@@ -974,6 +977,12 @@ test('queued rounds wait for Enter on existing items and automatically open late
         await press('Enter')
         assert.ok(find('.ear-score'), 'Enter waits for the queue update')
         await act(async () => completion.resolve())
+        assert.ok(find('.queued-next button'))
+        await act(async () => window.dispatchEvent(new window.Event('focus')))
+        assert.match(find('.queued-next').textContent, /still in the queue/)
+        await press('Enter')
+        assert.equal(window.location.hash, first)
+        await click('.queued-next button')
         const next = find('.queued-next a').hash
         assert.notEqual(next, first)
         assert.equal(find('.quiz-activity [aria-keyshortcuts="Enter"]'), find('.queued-next a'))
@@ -983,7 +992,7 @@ test('queued rounds wait for Enter on existing items and automatically open late
       }
       assert.equal(items.length, 1 - round)
     }
-    assert.deepEqual(changes, ['append', 'append', 'append', 'remove', 'remove', 'complete', 'complete'])
+    assert.deepEqual(changes, ['append', 'append', 'append', 'remove', 'remove', 'complete', 'complete', 'complete'])
     assert.equal(find('.queued-next a').hash, plan)
     assert.equal(find('.quiz-activity [aria-keyshortcuts="Enter"]'), null)
     const score = find('.ear-score')

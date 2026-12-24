@@ -30,6 +30,7 @@ export function usePracticeQueue(id: string) {
   const [active, setActive] = useState<Item>()
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
+  const finishing = useRef(false)
   const writing = useRef(false)
   const revision = useRef(0)
   const refreshPending = useRef(false)
@@ -40,6 +41,7 @@ export function usePracticeQueue(id: string) {
     }
     const request = ++revision.current
     if (change) {
+      if (change.action === 'complete') finishing.current = true
       writing.current = true
       setBusy(true)
     }
@@ -56,7 +58,10 @@ export function usePracticeQueue(id: string) {
       const pending: Item[] = data.items
       setItems(pending)
       setActive(previous => previous ?? pending.find(item => item.id === id))
-      setError('')
+      // A refresh can succeed after a failed completion. Keep Retry visible
+      // until the server confirms that this exercise left the queue.
+      if (!pending.some(item => item.id === id)) finishing.current = false
+      setError(finishing.current ? 'This exercise is still in the queue. Retry completion.' : '')
     } catch {
       if (request === revision.current) setError(change ? 'Couldn’t update the queue. Check your connection and retry.' : 'Couldn’t load the queue.')
     } finally {
