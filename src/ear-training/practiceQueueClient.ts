@@ -13,13 +13,14 @@ type Queue = {
   busy: boolean
   error: string
   append: (item: Drill) => void
+  appendMany: (items: Drill[]) => void
   remove: (id: string) => void
   finish: () => void
 }
 
 export const queueHref = (item: Item) => '#quizzes/queue/' + item.id
 export const QueueContext = createContext<Queue>({
-  items: [], busy: false, error: '', append() {}, remove() {}, finish() {},
+  items: [], busy: false, error: '', append() {}, appendMany() {}, remove() {}, finish() {},
 })
 
 // The queue page is keyed by item ID. Keep its exercise mounted on completion
@@ -78,6 +79,7 @@ export function usePracticeQueue(id: string) {
   return {
     items, busy, error, active, next: items.find(item => item.id !== id),
     append: (item: Drill) => sync({ action: 'append', items: [item] }),
+    appendMany: (items: Drill[]) => items.length && sync({ action: 'append', items }),
     remove: (itemId: string) => sync({ action: 'remove', id: itemId }),
     finish: () => sync({ action: 'complete', id }),
     refresh: () => sync(),
