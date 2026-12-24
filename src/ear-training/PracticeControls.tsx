@@ -83,10 +83,11 @@ export function RoundResults<Q>({ session, restart, children }: {
   const { round, missed, score, queueComplete } = session
   const { active, busy } = useContext(QueueContext)
   const pending = queueComplete && busy
+  const comparison = firstSummary(session.recorder.attempts)
   return <>
     <h2>Round complete</h2>
     <div className="ear-score">{score} / {round.length}</div>
-    {!!session.recorder.attempts.length && <p>{firstSummary(session.recorder.attempts)}</p>}
+    {comparison && <p>{comparison}</p>}
     {queueComplete && <QueuedNext />}
     {children}
     {missed.length > 0 && <button className="ear-primary" disabled={pending} onClick={() => restart(shuffled(missed))}>Practice missed questions ({missed.length})</button>}

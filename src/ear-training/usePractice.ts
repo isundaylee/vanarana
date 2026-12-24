@@ -47,7 +47,9 @@ export function useRound<Q, A>(generate: () => Q[], grade: (question: Q, answer:
 
   function start(order = generate()) {
     setEligible(false)
-    recorder.reset()
+    // Missed questions reuse the prompt objects in shuffled order. A fresh
+    // round generates new objects, even when the notes happen to match.
+    recorder.reset(order.map(prompt => recorder.attempts[round.indexOf(prompt)]?.id))
     setRound(order)
     setIndex(0)
     setAnswers([])
