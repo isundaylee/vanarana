@@ -93,7 +93,8 @@ export const progressionSettings = z.object({
   key: z.union([key, z.literal('random')]), predict: z.boolean(), vary: z.boolean(),
 }).refine(s => s.approach !== 'direct' || !s.predict)
 export const mistakeSettings = z.object({
-  mode: z.enum(['Piano', 'Recordings']), group, focus: z.string(),
+  mode: z.enum(['Piano', 'Recordings', 'Transfer']), group, focus: z.string(),
+  sources: z.array(source.shape.chart).max(256).optional(), reviewSeen: z.boolean().optional(),
   padding: z.object({ leadIn: seconds, release: seconds }),
 })
 
@@ -133,6 +134,14 @@ export const resultSchema = z.discriminatedUnion('quizId', [
       source, key, floor: count.max(127), options: z.array(chord).length(2), phrase,
       clip: z.object({ start: seconds, target: seconds, end: seconds, stop: seconds }).optional(),
     }),
+  }).refine(({ settings, question, expected }) => {
+    if (settings.mode !== 'Transfer') return settings.sources === undefined && settings.reviewSeen === undefined
+    const { source, clip } = question
+    return (settings.group === 'Different bass' || settings.group === 'Root pairs') && !settings.focus
+      && !!settings.sources?.includes(source.chart) && !!source.clip && !!clip
+      && clip.target === source.clip.target && clip.end === source.clip.end
+      && expected.root === source.reference.root && expected.quality === source.reference.quality
+      && expected.bass === source.reference.bass
   }) }),
 ]).refine(r => r.correct === (r.score === 1) && (r.quizId !== 'dictation' || r.correct === !r.data.errors.length))
 
