@@ -1,3 +1,4 @@
+import { fluencySeconds, judgmentTime } from './results/timing'
 import { setupKey } from './planOrder'
 import { curriculum, initialMilestones, milestonesFor } from './milestones'
 import type { QuizResult } from './results/schema'
@@ -9,19 +10,30 @@ const windowSize = 8
 const breakMs = 8 * 60 * 60 * 1000
 
 function summarize(rows: QuizResult[]) {
-  const times = rows.map(row => row.responseTimeMs).sort((a, b) => a - b)
-  const mid = times.length / 2
+  const timing = rows.map(judgmentTime)
+  const times = timing.filter(t => !t.premature).map(t => t.seconds).sort((a, b) => a - b)
+  const mid = Math.floor(times.length / 2)
+  const measured = rows.filter(row => row.firstJudgment)
   return {
     correct: rows.filter(row => row.correct).length,
-    median: (times[mid - 1] + times[mid]) / 2000,
+    firstCount: measured.length,
+    firstCorrect: measured.filter(row => row.firstJudgment!.correct).length,
+    finalCorrect: measured.filter(row => row.correct).length,
+    independentCorrect: rows.filter((row, i) => !timing[i].premature
+      && (row.firstJudgment?.correct ?? (row.correct && !row.replayCount))).length,
+    premature: rows.length - times.length,
+    replayed: rows.filter(row => row.replayCount > 0).length,
+    fluencySeconds: fluencySeconds(rows[0]),
+    median: times.length ? (times[mid] + times[Math.floor((times.length - 1) / 2)]) / 2 : Infinity,
     replays: rows.reduce((total, row) => total + row.replayCount, 0),
   }
 }
 
 type Metrics = ReturnType<typeof summarize>
 
-function fluent(metrics: Metrics, count: number) {
-  return metrics.correct >= 7 * count && metrics.median <= 5 && metrics.replays <= 4 * count
+export function fluent(metrics: Metrics, count: number) {
+  return metrics.correct >= 7 * count && metrics.median <= metrics.fluencySeconds
+    && metrics.replays <= 4 * count && metrics.independentCorrect >= 6 * count
 }
 
 function stage(metrics: Metrics, count: number, delayed?: Metrics) {
@@ -59,7 +71,7 @@ function skillName(row: QuizResult, title: string) {
 }
 
 // Warm-ups remain in history but never replace a track's benchmark.
-export function trackProgress(results: QuizResult[], state = initialMilestones) {
+export function completeRounds(results: QuizResult[]) {
   const rested = afterBreak(results)
   const sessions = new Map<string, QuizResult[]>()
   for (const row of results) {
@@ -69,7 +81,7 @@ export function trackProgress(results: QuizResult[], state = initialMilestones) 
     rows.push(row)
     sessions.set(key, rows)
   }
-  const complete = [...sessions.values()].flatMap(rows => {
+  return [...sessions.values()].flatMap(rows => {
     if (rows.length !== roundSize || new Set(rows.map(r => r.questionIndex)).size !== roundSize) return []
     const id = rows[0].quizId
     if (id === 'my-mistakes') return []
@@ -80,7 +92,10 @@ export function trackProgress(results: QuizResult[], state = initialMilestones) 
     return [{ rows, id, skill: skillName(rows[0], setup.title), setup, ...summarize(rows),
       start: Math.min(...times), end: Math.max(...times), rested: rested.has(rows[0]) }]
   }).sort((a, b) => b.end - a.end)
+}
 
+export function trackProgress(results: QuizResult[], state = initialMilestones) {
+  const complete = completeRounds(results)
   return new Map(curriculum.map(({ id }) => {
     const steps = milestonesFor(id, state).map(step => {
       const key = setupKey(step.href)

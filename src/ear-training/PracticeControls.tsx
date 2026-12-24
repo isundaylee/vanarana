@@ -1,3 +1,4 @@
+import { firstSummary } from './results/analytics'
 import type { useRecorder } from './results/useResults'
 import { useContext } from 'react'
 import { QueueContext } from './practiceQueueClient'
@@ -77,7 +78,7 @@ export function ResetAnswerButton({ reset }: { reset: () => void }) {
 }
 
 export function RoundResults<Q>({ session, restart, children }: {
-  session: Progress & { missed: Q[]; queueComplete: boolean }; restart: (order?: Q[]) => void; children?: React.ReactNode
+  session: Progress & { recorder: Recorder; missed: Q[]; queueComplete: boolean }; restart: (order?: Q[]) => void; children?: React.ReactNode
 }) {
   const { round, missed, score, queueComplete } = session
   const { active, busy } = useContext(QueueContext)
@@ -85,6 +86,7 @@ export function RoundResults<Q>({ session, restart, children }: {
   return <>
     <h2>Round complete</h2>
     <div className="ear-score">{score} / {round.length}</div>
+    {!!session.recorder.attempts.length && <p>{firstSummary(session.recorder.attempts)}</p>}
     {queueComplete && <QueuedNext />}
     {children}
     {missed.length > 0 && <button className="ear-primary" disabled={pending} onClick={() => restart(shuffled(missed))}>Practice missed questions ({missed.length})</button>}

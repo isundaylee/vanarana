@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { stages, trackProgress } from './trackProgress'
 import { usePracticeQueue } from './practiceQueueClient'
-import { groupBy, labels } from './results/analytics'
+import { firstSummary, groupBy, labels } from './results/analytics'
 import { queuedCounts } from './planOrder'
 import { practiceWeek } from './practiceCalendarData'
 import type { QuizResult } from './results/schema'
@@ -21,6 +21,11 @@ const fullDate = new Intl.DateTimeFormat('en', { dateStyle: 'full' })
 const weekday = new Intl.DateTimeFormat('en', { weekday: 'short' })
 const accuracyBands = [100, 90, 85, 75, 60, 0]
 const thresholds = [72, 36, 12, 1, 0]
+
+function timing(round: { median: number; premature: number }) {
+  const median = Number.isFinite(round.median) ? round.median.toFixed(2) + 's median after cue' : 'No responses after cue'
+  return median + (round.premature ? ' · ' + round.premature + ' early' : '')
+}
 
 function QueueTarget({ href, skill }: { href: string, skill: string }) {
   const queue = usePracticeQueue('')
@@ -137,16 +142,20 @@ export default function PracticeCalendar({ results, milestones, selected, select
         {detail ? <>
           <p>{detail.setup.title} · {detail.setup.detail}</p>
           <p><b>{detail.correct}/{detail.rows.length} correct · {detail.rounds.length} {detail.rounds.length === 1 ? 'round' : 'rounds'}</b>
-            {' · '}{detail.median.toFixed(2)}s median · {(detail.replays / detail.rows.length).toFixed(2)} replays per answer</p>
+            {' · '}{timing(detail)} · {detail.fluencySeconds}s target</p>
+          {!!detail.firstCount && <p>{firstSummary(detail.rows)}</p>}
+          <p>{detail.independentCorrect}/{detail.rows.length} correct on first hearing after the cue
+            {' · '}{detail.replayed} questions replayed · {(detail.replays / detail.rows.length).toFixed(2)} replays per answer</p>
           {detail.trend && <p>Previous four {detail.earlier}/32 · Latest four {detail.recent}/32 {detail.trend}</p>}
           <p>After an 8-hour break · {detail.delayed
-            ? `${detail.delayed.correct}/8 on ${new Date(detail.delayed.end).toLocaleDateString()}`
+            ? [`${detail.delayed.correct}/8 on ${new Date(detail.delayed.end).toLocaleDateString()}`, firstSummary(detail.delayed.rows), timing(detail.delayed)].filter(Boolean).join(' · ')
             : 'No qualifying check yet'}</p>
           <details>
             <summary>Rounds counted</summary>
             {detail.rounds.map(r => <p key={r.rows[0].sessionId}>
               {new Date(r.end).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-              {' · '}{r.correct}/8 · {r.median.toFixed(2)}s median · {r.replays} {r.replays === 1 ? 'replay' : 'replays'}
+              {' · '}{r.correct}/8 · {timing(r)} · {r.replays} {r.replays === 1 ? 'replay' : 'replays'}
+              {!!r.firstCount && ' · ' + firstSummary(r.rows)}
               {r === detail.delayed && ' · Retention check'}
             </p>)}
           </details>
@@ -161,9 +170,10 @@ export default function PracticeCalendar({ results, milestones, selected, select
             <li>Learning · Below 75% accuracy.</li>
             <li>Developing · At least 75% accuracy.</li>
             <li>Reliable · At least two rounds averaging 7/8 or higher.</li>
-            <li>Fluent · Also within 5 seconds median and 0.5 replays per answer.</li>
+            <li>Fluent · Also averaging at least 6/8 correct on first hearing, within the exercise’s median time target and at most 0.5 replays per answer.</li>
             <li>Retained · Also fluent on the latest qualifying check. After a previous benchmark, the first round after 8 hours away from this track must match the target.</li>
           </ol>
+          <p>Timing starts at the target sound. We use your first judgment when recorded, otherwise the final answer. Early answers count toward accuracy only. Without a recorded first judgment, only correct answers without replay count toward first-hearing accuracy. Time targets are practice guidelines.</p>
         </details>
       </>}
     </div>

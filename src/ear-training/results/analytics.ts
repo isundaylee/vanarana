@@ -27,6 +27,22 @@ export function labels(r: Answer) {
   return [r.data.expected, r.data.response]
 }
 
+export function firstLabel(row: QuizResult) {
+  if (!row.firstJudgment) return
+  const { response } = row.firstJudgment
+  if (row.quizId === 'my-mistakes') return String(response)
+  return labels({ ...row, data: { ...row.data, response } } as QuizResult)[1]
+}
+
+export function firstSummary(rows: QuizResult[]) {
+  const measured = rows.filter(row => row.firstJudgment)
+  if (!measured.length) return
+  const first = measured.filter(row => row.firstJudgment?.correct).length
+  const final = measured.filter(row => row.correct).length
+  const replayed = measured.filter(row => row.replayCount > 0).length
+  return `First ${first}/${measured.length} · Final ${final}/${measured.length} · Replayed ${replayed}/${measured.length}`
+}
+
 export function groupBy(rows: QuizResult[], key: (r: QuizResult) => string) {
   const groups = new Map<string, QuizResult[]>()
   for (const row of rows) {

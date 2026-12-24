@@ -1,15 +1,24 @@
+import { judgmentTime } from './ear-training/results/timing'
 import PracticeCalendar from './ear-training/PracticeCalendar'
 import { dayKey } from './ear-training/practiceCalendarData'
 import { describeSetup } from './ear-training/results/setups'
 import { useContext, useState } from 'react'
 import { quizCategories } from './ear-training/quizRegistry'
-import { groupBy, labels, summary } from './ear-training/results/analytics'
+import { firstLabel, firstSummary, groupBy, labels, summary } from './ear-training/results/analytics'
 import { Results } from './ear-training/results/useResults'
 import type { QuizResult } from './ear-training/results/schema'
 
 const quizzes = quizCategories.flatMap(c => c.quizzes)
 const title = (r: QuizResult) => quizzes.find(q => q.id === r.quizId)?.title
 const date = (r: QuizResult) => new Date(r.timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+function answerTiming(row: QuizResult) {
+  const { seconds, premature } = judgmentTime(row)
+  const time = premature ? 'Before cue' : seconds.toFixed(1) + 's after cue'
+  if (!row.firstJudgment) return time
+  const final = row.premature ? 'before cue' : ((row.responseTimeMs - (row.cueOffsetMs ?? 0)) / 1000).toFixed(1) + 's'
+  return `First ${time} · Final ${final}`
+}
 
 function QuizIcon({ id }: { id: string }) {
   return <div className="quiz-card-art" aria-hidden="true">
@@ -67,6 +76,7 @@ export default function QuizHub({ restart, historyOnly }: { restart: (result: Qu
           {sessions.slice(0, limit).map(([id, attempts]) => {
             const latest = attempts[0]
             const setup = describeSetup(latest)
+            const measured = firstSummary(attempts)
             const mixed = latest.retryOf && attempts.some(r => describeSetup(r)?.key !== setup?.key)
             return <div className="history-round" key={id}>
               {setup && !mixed && <button onClick={() => restart(latest)}>Practice again</button>}
@@ -74,13 +84,15 @@ export default function QuizHub({ restart, historyOnly }: { restart: (result: Qu
                 <summary>{mixed ? 'Mixed review' : title(latest)}
                   {setup && !mixed && <small>{setup.title} · {setup.detail}</small>}
                   <small>{date(latest)} · {summary(attempts)}</small>
+                  {measured && <small>{measured}</small>}
                 </summary>
                 <ol className="history-answers">
                   {attempts.slice().sort((a, b) => a.questionIndex - b.questionIndex).map(r => <li key={r.id}>
                     <span>{r.correct ? '✓ ' + labels(r)[0] : '✗ ' + labels(r).join(' → ')}
+                      {r.firstJudgment && <small>First {firstLabel(r)} {r.firstJudgment.correct ? '✓' : '✗'} · Final {labels(r)[1]}</small>}
                       {r.quizId === 'my-mistakes' && <small>{r.data.question.source.name} · Bar {r.data.question.source.bar}, slot {r.data.question.source.slot}</small>}
                     </span>
-                    <small>{Math.round(r.score * 100)}% · {r.replayCount} {r.replayCount === 1 ? 'replay' : 'replays'} · {(r.responseTimeMs / 1000).toFixed(1)}s</small>
+                    <small>{Math.round(r.score * 100)}% · {r.replayCount} {r.replayCount === 1 ? 'replay' : 'replays'} · {answerTiming(r)}</small>
                   </li>)}
                 </ol>
               </details>

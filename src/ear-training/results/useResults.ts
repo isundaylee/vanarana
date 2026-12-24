@@ -97,6 +97,7 @@ export function useRecorder() {
   const [measureFirst, setMeasureFirst] = useState(() => {
     try { return window.localStorage.getItem(preference) === '1' } catch { return false }
   })
+  const [attempts, setAttempts] = useState<QuizResult[]>([])
   const [pending, setPending] = useState<Pending>()
   const [heard, setHeard] = useState(false)
   const state = useRef<{ sessionId: string; first: number; plays: number; offset?: number }>({ sessionId: '', first: 0, plays: 0 })
@@ -135,6 +136,7 @@ export function useRecorder() {
       ...(pending && { firstJudgment: pending.first }),
     }
     save(result)
+    if (pending) setAttempts(rows => [...rows, result])
     last.current = { result, plays: current.plays, first: current.first }
     setPending(undefined)
     commit()
@@ -148,7 +150,7 @@ export function useRecorder() {
   }
 
   return {
-    played, record, heard, measureFirst, toggleFirst, next,
+    played, record, heard, attempts, measureFirst, toggleFirst, next,
     replayLocked: measureFirst && heard && !pending,
     pending: pending && {
       label: labels(pending.answer)[1],
@@ -161,8 +163,9 @@ export function useRecorder() {
       const { id, sessionId, questionIndex, quizId } = result
       last.current = null
       state.current = { sessionId, first, plays, offset: result.cueOffsetMs }
+      if (result.firstJudgment) setAttempts(rows => rows.filter(row => row.id !== id))
       save({ id: newId(), undoOf: id, sessionId, questionIndex, quizId })
     },
-    reset: () => { next(); state.current.sessionId = '' },
+    reset: () => { next(); setAttempts([]); state.current.sessionId = '' },
   }
 }
