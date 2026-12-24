@@ -1,0 +1,29 @@
+.dictation-sequence {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-block: 8px 14px;
+}
+.dictation-sequence button {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  justify-items: center;
+  min-height: 64px;
+  padding: 8px 2px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 14px;
+}
+.dictation-sequence button[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.dictation-sequence button.hit, .dictation-sequence button.miss { background: var(--green-soft); color: var(--green); opacity: 1; }
+.dictation-sequence button.miss { background: #f7ebe2; color: #8b432f; }
+.dictation-choices { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
+.dictation-choices .ear-answer { justify-content: center; gap: 5px; padding: 12px 3px; font-family: inherit; font-weight: 550; font-size: 14px; }
+.dictation :is(.dc-actions, .mistake-groups) { margin-block: 14px; }
+@media (max-width: 460px) {
+  .dictation-sequence button { font-size: 12px; }
+  .dictation-choices { grid-template-columns: repeat(auto-fit, minmax(57px, 1fr)); }
+}
