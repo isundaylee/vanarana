@@ -35,8 +35,9 @@ def setup(row):
                 detail.append("varied spacing")
         return " · ".join(detail)
     if row["quizId"] == "chromatic-solfege":
-        return " · ".join(["/".join(settings["pool"]), "random keys" if settings["randomKey"] else "C major",
-                           settings["instrument"]])
+        keys = "four per key" if settings.get("grouped") else "random keys" if settings["randomKey"] else "C major"
+        cue = "IV–V7–I" if settings.get("cadence") else "tonic"
+        return " · ".join(["/".join(settings["pool"]), keys, cue, settings["instrument"]])
     if row["quizId"] == "voice-separation":
         return " · ".join([settings["stage"], "random keys" if settings["randomKey"] else "C major",
                            settings["instrument"], f"{settings['balance']:+d} dB target"])

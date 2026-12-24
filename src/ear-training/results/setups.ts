@@ -58,11 +58,13 @@ export function describeSetup(result: QuizResult | NonNullable<ReturnType<typeof
     }
   }
   if (result.quizId === 'chromatic-solfege') {
-    const { pool, instrument, randomKey } = settingsOf(result)
+    const { pool, instrument, randomKey, grouped, cadence } = settingsOf(result)
+    const assistance = grouped || cadence ? [!!grouped, !!cadence] : []
     return {
-      key: JSON.stringify([result.quizId, instrument, [...pool].sort(), randomKey]),
+      key: JSON.stringify([result.quizId, instrument, [...pool].sort(), randomKey, ...assistance]),
       title: chromatic.lessons[chromatic.lessonIndex({ pool })]?.name ?? pool.map(d => chromatic.syllables[d]).join(' · '),
-      detail: [instrument, randomKey ? 'Random keys' : 'C major'].join(' · '),
+      detail: [instrument, grouped ? 'Four per key' : randomKey ? 'Random keys' : 'C major',
+        cadence && 'IV–V7–I'].filter(Boolean).join(' · '),
     }
   }
   if (result.quizId === 'chord-quality') {

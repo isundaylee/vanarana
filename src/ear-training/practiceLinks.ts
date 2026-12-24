@@ -32,7 +32,9 @@ export function practiceQuery(result: QuizResult) {
     if (randomKey) params.set('randomKey', '1')
     if (vary) params.set('vary', '1')
   } else if (result.quizId === 'chromatic-solfege') {
-    const { pool, randomKey, instrument } = result.data.settings
+    const { pool, randomKey, instrument, grouped, cadence } = result.data.settings
+    if (grouped) params.set('grouped', '1')
+    if (cadence) params.set('cadence', '1')
     params.set('practice', pool.join(','))
     if (randomKey) params.set('randomKey', '1')
     params.set('instrument', instrument)
@@ -115,9 +117,10 @@ export function readPractice(quizId: string, query: string) {
     return
   }
   if (quizId === 'chromatic-solfege') {
-    const { randomKey, mode, ...other } = rest
+    const { randomKey, mode, cadence, grouped, ...other } = rest
     if (vary !== undefined || (mode !== undefined && mode !== 'explore')) return
-    const parsed = chromaticSettings.strict().safeParse({ ...other, instrument, pool: choices, randomKey: flag(randomKey) })
+    const parsed = chromaticSettings.strict().safeParse({ ...other, instrument, pool: choices, randomKey: flag(randomKey),
+      ...(grouped !== undefined && { grouped: flag(grouped) }), ...(cadence !== undefined && { cadence: flag(cadence) }) })
     if (parsed.success) return { quizId, settings: parsed.data, ...(mode === 'explore' && { explore: true }) } as const
     return
   }
