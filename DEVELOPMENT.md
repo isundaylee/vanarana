@@ -186,3 +186,7 @@ The API indexes session paths on first use per quiz. Restart the process after
 restoring files externally. Flat session files are ignored. The history endpoint
 still returns all matching sessions. To test date filtering, run
 `python3 -B tests/ear-practice-archive.py` alongside `npm test`.
+
+## Exercise development
+
+See the [ear-training checklist](EAR-TRAINING.md) for lesson design, shared components, data contracts, coaching integration and verification.
