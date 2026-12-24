@@ -1,7 +1,7 @@
 import { barKeys, barTime, chartVersions, degreeName, qualityDefinition, type Chart, type Chord } from '../transcription/model.ts'
 import { shuffled } from './shuffle.ts'
 
-export type Mode = 'Piano' | 'Recordings'
+export type Mode = 'Piano' | 'Recordings' | 'Transfer'
 export type History = Record<string, { correct: number; attempts: number }>
 type Passage = { target: number; end: number; duration: number }
 export const defaultContext = { leadIn: 1.5, release: .9 }
@@ -148,6 +148,7 @@ export function rankedTags(items: Mistake[], group: Group) {
 }
 
 export function practicePool(items: Mistake[], mode: Mode, group: Group, focus = '') {
+  if (mode === 'Transfer') return []
   return items.filter(item => (mode === 'Piano' || item.clip) &&
     (focus ? item.tags[group].includes(focus) : item.tags[group].length > 0))
 }
@@ -165,7 +166,7 @@ export function makeRound(items: Mistake[], mode: Mode, history: History, group:
   let remaining = pool.slice()
   for (const key of keys) {
     if (!remaining.length) {
-      if (mode === 'Recordings') break
+      if (mode !== 'Piano') break
       remaining = pool.slice()
     }
     // Multiple changed intervals still represent a single passage.

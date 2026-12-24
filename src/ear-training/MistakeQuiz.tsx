@@ -11,6 +11,10 @@ import { chordLabel, degreeName, KEYS, noteName, type Chord } from '../transcrip
 import { ChordPlayer } from '../transcription/player'
 import { cadence, clipWindow, defaultContext, bass, groups, makeRound, mistakes, practicePool, rankedTags, scoreKey, voicing, type Group, type Mistake, type Mode, type Question } from './mistakes'
 import ClipTimeline from './ClipTimeline'
+import { QueueContext } from './practiceQueueClient'
+import QueuedNext from './QueuedNext'
+import { TransferOptions, TransferSetup } from './TransferSetup'
+import { transferPool, transferRound, transferSources, transferTasks, type TransferSources } from './transfer'
 import { shuffled } from './shuffle'
 
 function degrees(c: Chord) { return chordLabel(c, 'degrees', 0) }
@@ -43,7 +47,7 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
   const { item, key, floor, target, options } = question
   const bassOnly = group === 'Different bass'
   const label = (chord: Chord) => bassOnly ? degreeName(bass(chord)) : degrees(chord)
-  const clip = mode === 'Recordings' && item.clip ? clipWindow(item.clip, padding) : undefined
+  const clip = mode !== 'Piano' && item.clip ? clipWindow(item.clip, padding) : undefined
   const [answer, setAnswer] = useState<Chord>()
   const { heard } = recorder
   const locked = recorder.replayLocked && !answer
@@ -246,7 +250,9 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
         <AnswerPiano onPlay={pitch => play([pitch])} label={clip ? 'Piano comparison' : 'Target voicing'}
           pitches={clip ? comparisonPitches(target) : targetPitches} />
         <p>{cue(question)} Tap either {bassOnly ? 'note' : 'chord'} to compare on piano, then replay.</p>
-        <p>{!clip && item.name + ' · Bar ' + item.bar + ' · '}Earlier transcription {degrees(item.entry)} · Reference {degrees(item.reference)}</p>
+        <p>{!clip && item.name + ' · Bar ' + item.bar + ' · '}
+          {mode !== 'Transfer' && 'Earlier transcription ' + degrees(item.entry) + ' · '}
+          Reference {degrees(item.reference)}</p>
       </div>
       <button aria-keyshortcuts="Enter" className="ear-primary" onClick={onNext}>{last ? 'See results' : 'Next question'}</button>
     </> : error && <button className="ear-text-button" onClick={onNext}>Skip without scoring</button>}
@@ -255,6 +261,10 @@ export function Prompt({ autoPlay = false, savedPhrase, question, mode, group, p
 
 export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?: boolean; initial?: SavedSettings<'my-mistakes'> }) {
   const [items, setItems] = useState<Mistake[]>()
+  const [library, setLibrary] = useState<TransferSources>([])
+  const [sources, setSources] = useState(initial?.sources ?? [])
+  const [reviewSeen, setReviewSeen] = useState(initial?.reviewSeen ?? false)
+  const [retry, setRetry] = useState(false)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [selectedMode, setMode] = useState<Mode | undefined>(initial?.mode)
@@ -266,10 +276,16 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
   const [index, setIndex] = useState(0)
   const [results, setResults] = useState<boolean[]>([])
   const recorder = useRecorder()
-  const history = totals(useContext(Results).history)
+  const { history } = useContext(Results)
+  const stats = totals(history)
+  const transfer = mode === 'Transfer'
+  const ready = !!history.milestones
+  const clips = transferPool(library, sources, history.results, reviewSeen)
+  const skill = transfer ? transferTasks[group === 'Different bass' ? group : 'Root pairs'] : group
   const resume = useEffectEvent((loaded: Mistake[]) => {
-    if (initial) setRound(makeRound(loaded, initial.mode, history, initial.group, initial.focus))
+    if (initial && initial.mode !== 'Transfer') setRound(makeRound(loaded, initial.mode, stats, initial.group, initial.focus))
   })
+
   useEffect(() => {
     const controller = new AbortController()
     loadLibrary(controller.signal).then(({ charts }) => {
@@ -283,6 +299,9 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
           if (!matches.some(item => item.clip)) setMode('Piano')
         }
       }
+      const recordings = transferSources(charts)
+      setSources(previous => previous.filter(id => recordings.some(chart => chart.id === id)))
+      setLibrary(recordings)
       setItems(loaded)
       resume(loaded)
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
@@ -292,11 +311,24 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
   const available = practicePool(items ?? [], mode, group)
   const pool = focus ? practicePool(available, mode, group, focus) : available
   const count = mode === 'Piano' ? 12 : Math.min(12, pool.length)
-  const newRound = () => start(makeRound(items ?? [], mode, history, group, focus))
+  const newRound = () => start(transfer ? transferRound(clips, group)
+    : makeRound(items ?? [], mode, stats, group, focus))
   const question = round[index]
   const missed = round.filter((_, i) => results[i] === false)
   const score = results.filter(Boolean).length
   const answered = score + missed.length
+
+  const queue = useContext(QueueContext)
+  const finished = useRef(false)
+  const queueComplete = queue.active && initial?.mode === 'Transfer' && transfer && !retry &&
+    group === initial.group && reviewSeen === !!initial.reviewSeen &&
+    sources.length === initial.sources?.length && sources.every(id => initial.sources?.includes(id)) &&
+    round.length > 0 && index === round.length && answered === round.length
+  useEffect(() => {
+    if (!queueComplete || queue.busy || finished.current) return
+    finished.current = true
+    queue.finish()
+  }, [queueComplete, queue])
 
   function advance() {
     recorder.next()
@@ -304,7 +336,8 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
   }
   useAutoAdvance(results[index] === true, advance)
 
-  function start(next: Question[]) {
+  function start(next: Question[], retrying = false) {
+    setRetry(retrying)
     recorder.reset()
     setIndex(0)
     setResults([])
@@ -312,7 +345,8 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
   }
 
   function grade(choice: Chord, commit: () => void) {
-    recorder.record(index, mistakeAnswer({ mode, group, focus, padding }, question, choice), () => {
+    const settings = { mode, group, focus, padding, ...(transfer && { sources, reviewSeen: reviewSeen || retry }) }
+    recorder.record(index, mistakeAnswer(settings, question, choice), () => {
       commit()
       const next = results.slice()
       next[index] = choice === question.target
@@ -320,14 +354,20 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
     })
   }
 
-  const choosing = items && items.length > 0 && !round.length
+  const choosing = items && !round.length
   return <QuizPage title="My Mistakes"
     controls={choosing ? <div className="mistake-modes" role="group" aria-label="Audio source">
-      {(['Piano', 'Recordings'] as const).map(m =>
-        <button key={m} aria-pressed={m === mode} onClick={() => { setMode(m); setFocus('') }}>{m}</button>)}
+      {(['Piano', 'Recordings', 'Transfer'] as const).map(m =>
+        <button key={m} aria-pressed={m === mode} onClick={() => {
+          setMode(m)
+          setFocus('')
+          if (m === 'Transfer' && group !== 'Different bass') setGroup('Root pairs')
+        }}>{m}</button>)}
     </div> : !!round.length && <button className="ear-text-button" onClick={() => start([])}>Change practice</button>}
-    summary={group}
-    setup={choosing && <>
+    summary={skill}
+    setup={choosing && (transfer
+      ? <TransferOptions group={group} change={setGroup} review={reviewSeen} setReview={setReviewSeen} />
+      : <>
       <h3>Listening skill</h3>
       <div className="mistake-groups" role="group" aria-label="Listening skill">
         {groups.map(g => <button key={g} aria-pressed={group === g} onClick={() => { setGroup(g); setFocus('') }}>
@@ -335,10 +375,12 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
         </button>)}
       </div>
       <p>{items.length} major mistakes across {new Set(items.map(m => m.chart)).size} charts. Unknowns and blanks are excluded.</p>
-    </>}>
+    </>)}>
       {failed ? <p>Couldn’t load your transcriptions. <button className="ear-text-button" onClick={() => { setFailed(false); setAttempt(attempt + 1) }}>Retry</button></p>
         : !items ? <p>Reading your transcriptions…</p>
-        : !items.length ? <p>No comparable major mistakes yet. <a href="#transcription">Open Transcription</a> to practice a chart with a hidden reference.</p>
+        : transfer && !round.length ? <TransferSetup library={library} sources={sources} setSources={setSources}
+          review={reviewSeen} ready={ready} count={clips.pool.length} start={newRound} group={group} padding={padding} />
+        : !transfer && !items.length ? <p>No comparable major mistakes yet. <a href="#transcription">Open Transcription</a> to practice a chart with a hidden reference.</p>
         : !round.length ? <>
           <h2>{group}</h2>
           <p>{descriptions[group]}</p>
@@ -348,7 +390,7 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
               <div><span>Focus</span><span>Misses</span><span>Songs</span><span>Quiz score</span></div>
               <button aria-pressed={!focus} onClick={() => setFocus('')}>All</button>
               {rankedTags(available, group).map(({ tag, count, songs }) => {
-                const stat = history[scoreKey(mode, group, tag)]
+                const stat = stats[scoreKey(mode, group, tag)]
                 return <button key={tag} aria-pressed={focus === tag} onClick={() => setFocus(tag)}>
                   <strong>{tag}</strong><span>{count}</span><span>{songs}</span><span>{stat ? stat.correct + ' / ' + stat.attempts : '—'}</span>
                 </button>
@@ -361,7 +403,7 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
           </> : <p>No matching {mode === 'Recordings' ? 'recordings' : 'mistakes'} for this skill yet. Choose another skill in Setup.</p>}
         </> : question ? <>
           <ProgressBar index={index} total={round.length} completed={index + Number(results[index] !== undefined)} score={score + ' correct'} />
-          <div className="quiz-caption">{mode} · {group}</div>
+          <div className="quiz-caption">{mode} · {skill}{transfer && (reviewSeen || retry ? ' · Review' : ' · Unseen')}</div>
           <Prompt key={index} autoPlay={index > 0} group={group} padding={padding} setPadding={setPadding} question={question} mode={mode}
             recorder={recorder} index={index} onGrade={grade} onNext={advance} last={index === round.length - 1}
             onReset={() => {
@@ -371,9 +413,15 @@ export default function MistakeQuiz({ bassSeven = false, initial }: { bassSeven?
         </> : <>
           <h2>Round complete</h2>
           <div className="ear-score">{score} / {answered}</div>
+          {queueComplete && <QueuedNext />}
           {answered < round.length && <p>{round.length - answered} skipped</p>}
-          {!!missed.length && <button className="ear-primary" onClick={() => start(shuffled(missed).map(q => ({ ...q, options: shuffled(q.options) })))}>Retry missed questions ({missed.length})</button>}
-          <NewRoundButton secondary={missed.length > 0} start={newRound} />
+          {transfer && <ol>{round.map(({ item, target }, i) =>
+            <li key={i}>{item.name} · Bar {item.bar}, slot {item.slot} · {results[i] === undefined ? 'Skipped'
+              : (results[i] ? '✓ ' : '✗ ') + (group === 'Different bass' ? degreeName(bass(target)) : degrees(target))}</li>)}</ol>}
+          {!!missed.length && <button className="ear-primary" onClick={() => start(shuffled(missed).map(q => ({ ...q, options: shuffled(q.options) })), true)}>Retry missed questions ({missed.length})</button>}
+          {transfer && !clips.pool.length
+            ? <button className="ear-primary" aria-keyshortcuts={queueComplete ? undefined : 'Enter'} onClick={() => start([])}>Choose more recordings</button>
+            : <NewRoundButton enter={!queueComplete} secondary={missed.length > 0} start={newRound} />}
         </>}
   </QuizPage>
 }

@@ -1,0 +1,19 @@
+.transfer-sources {
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.transfer-sources label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.transfer-sources label + label { border-top: 1px solid var(--line); }
+.transfer-sources label:has(:checked) { background: var(--green-soft); }
+.transfer-sources small { margin-left: auto; white-space: nowrap; color: var(--muted); }
+.transfer-sources input { accent-color: var(--green); }
