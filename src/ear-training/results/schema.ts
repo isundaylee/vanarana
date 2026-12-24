@@ -30,6 +30,11 @@ const common = {
   version: z.literal(1), id, sessionId: id, timestamp: z.iso.datetime(), questionIndex: count,
   score: z.number().min(0).max(1), correct: z.boolean(), tags: strings,
   replayCount: count, responseTimeMs: count, retryOf: id.optional(),
+  cueOffsetMs: count.optional(), premature: z.boolean().optional(),
+  firstJudgment: z.object({
+    response: z.union([z.string().max(256), strings]), correct: z.boolean(),
+    responseTimeMs: count, premature: z.boolean(),
+  }).optional(),
 }
 const substitution = <T extends z.ZodType>(value: T) => z.object({
   expected: value, response: value,
