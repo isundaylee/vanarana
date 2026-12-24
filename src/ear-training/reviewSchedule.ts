@@ -1,7 +1,7 @@
 import { curriculum, initialMilestones, milestonesFor } from './milestones'
 import { setupKey } from './planOrder'
 import { dayKey } from './practiceCalendarData'
-import { labels } from './results/analytics'
+import { firstLabel, labels } from './results/analytics'
 import type { QuizResult } from './results/schema'
 import { completeRounds, fluent } from './trackProgress'
 
@@ -20,8 +20,7 @@ function errors(round: Round) {
     if (!row.correct) pairs.add(labels(row).join(' → '))
     // A corrected answer still tells us what was hard on first hearing.
     if (row.firstJudgment && !row.firstJudgment.correct) {
-      const data = { ...row.data, response: row.firstJudgment.response }
-      pairs.add(labels({ ...row, data } as QuizResult).join(' → '))
+      pairs.add(labels(row)[0] + ' → ' + firstLabel(row))
     }
   }
   return pairs
