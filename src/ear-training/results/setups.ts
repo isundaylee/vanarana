@@ -25,7 +25,13 @@ function settingsOf<T>(source: { settings: T } | { data: { settings: T } }) {
 
 export function describeSetup(result: QuizResult | NonNullable<ReturnType<typeof readPractice>>) {
   if (result.quizId === 'my-mistakes') {
-    const { mode, group, focus, padding } = settingsOf(result)
+    const { mode, group, focus, padding, sources, reviewSeen } = settingsOf(result)
+    if (mode === 'Transfer') return {
+      key: JSON.stringify([result.quizId, mode, group, [...(sources ?? [])].sort(), !!reviewSeen, padding.leadIn, padding.release]),
+      title: group === 'Different bass' ? 'Transfer · Bass' : 'Transfer · Harmony',
+      detail: [reviewSeen ? 'Review' : 'Unseen', (sources?.length ?? 0) + ' selected',
+        padding.leadIn + 's before', padding.release + 's after'].join(' · '),
+    }
     const timing = mode === 'Recordings' ? [padding.leadIn, padding.release] : []
     return {
       key: JSON.stringify([result.quizId, mode, group, focus, ...timing]),

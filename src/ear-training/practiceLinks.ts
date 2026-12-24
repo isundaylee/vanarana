@@ -3,11 +3,22 @@ import { cadences, destinations } from './dominantVoicings.ts'
 import { defaultContext } from './mistakes.ts'
 import { chromaticSettings, voiceSettings, bassSettings, qualitySettings, colorSettings, mistakeSettings, progressionSettings, type QuizResult } from './results/schema.ts'
 
+type MistakeSetup = Extract<QuizResult, {quizId: 'my-mistakes'}>['data']['settings']
+
+export function transferQuery({ group, sources, reviewSeen, padding }: MistakeSetup) {
+  const params = new URLSearchParams({ practice: 'Transfer', group,
+    leadIn: String(padding.leadIn), release: String(padding.release) })
+  if (sources?.length) params.set('sources', sources.join(','))
+  if (reviewSeen !== undefined) params.set('reviewSeen', reviewSeen ? '1' : '0')
+  return '?' + params.toString()
+}
+
 /** Hash query parameters are local to a quiz and don't affect other routes. */
 export function practiceQuery(result: QuizResult) {
   const params = new URLSearchParams()
   if (result.quizId === 'my-mistakes') {
     const { mode, group, focus, padding } = result.data.settings
+    if (mode === 'Transfer') return transferQuery(result.data.settings)
     params.set('practice', mode)
     params.set('group', group)
     if (focus) params.set('focus', focus)
@@ -75,9 +86,16 @@ export function readPractice(quizId: string, query: string) {
   params.delete('practice')
   const options = Object.fromEntries(params)
   if (quizId === 'my-mistakes') {
-    const { leadIn, release, ...rest } = options
+    const { leadIn, release, sources, reviewSeen, ...rest } = options
+    if (practice !== 'Transfer' && (sources !== undefined || reviewSeen !== undefined)) return
+    if (practice === 'Transfer' && (rest.focus || (rest.group !== undefined &&
+      !['Root pairs', 'Different bass'].includes(rest.group)))) return
+    if (reviewSeen !== undefined && !/^[01]$/.test(reviewSeen)) return
+    const ids = sources?.split(',')
+    if (ids && new Set(ids).size !== ids.length) return
     const parsed = mistakeSettings.strict().safeParse({
       group: 'Root pairs', focus: '', ...rest, mode: practice,
+      ...(ids && { sources: ids }), ...(reviewSeen !== undefined && { reviewSeen: reviewSeen === '1' }),
       padding: { leadIn: Number(leadIn ?? defaultContext.leadIn), release: Number(release ?? defaultContext.release) },
     })
     if (parsed.success && parsed.data.padding.leadIn <= 10 && parsed.data.padding.release <= 10)

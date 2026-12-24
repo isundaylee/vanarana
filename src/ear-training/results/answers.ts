@@ -34,7 +34,7 @@ type MistakeSettings = Extract<QuizResult, { quizId: 'my-mistakes' }>['data']['s
 export function mistakeAnswer(settings: MistakeSettings, q: MistakeQuestion, response: Chord): Answer {
   const { item: source, target, key, floor, options } = q
   const { mode, group, focus, padding } = settings
-  const clip = mode === 'Recordings' && source.clip ? clipWindow(source.clip, padding) : undefined
+  const clip = mode !== 'Piano' && source.clip ? clipWindow(source.clip, padding) : undefined
   return {
     quizId: 'my-mistakes', score: Number(target === response), tags: focus ? [focus] : source.tags[group],
     data: { settings, question: { source, key, floor, options, clip, phrase: [...cadence(key), voicing(target, key, floor)] },

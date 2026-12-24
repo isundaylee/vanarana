@@ -50,6 +50,8 @@ export default function PracticePlan() {
     <PracticeQueue items={items} remove={remove} busy={busy} />
     {error && <p className="queue-error" role="alert">{error}</p>}
     <PracticeReviews queued={queued} />
+    <p>Recording transfer · <a href="#quizzes/ear-training/my-mistakes?practice=Transfer&group=Different+bass">Bass</a>
+      {' · '}<a href="#quizzes/ear-training/my-mistakes?practice=Transfer">Harmony</a> · Choose trusted recordings first.</p>
     <div className="plan-tracks">
       {practiceTracks.map(track => (
         <section className="plan-track" key={track.id} aria-labelledby={'plan-' + track.id}>

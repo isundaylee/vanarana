@@ -125,7 +125,7 @@ test('only local coach commands change milestones and a restart keeps state sepa
   restart()
   const saved = await get('/milestones')
   assert.equal(saved.completed['dominant-colors'][0].id, 'ninths')
-  assert.equal(saved.curriculum.length, 6)
+  assert.equal(saved.curriculum.length, 7)
   assert.equal((await get('')).milestones.revision, 1)
   assert.deepEqual((await get('')).results, [])
   assert.deepEqual(await get(), { items: [] })
